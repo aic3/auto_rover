@@ -1,4 +1,5 @@
-# TwinRover v1 after iteration 7: ASA reprint, sealing and RTK GNSS.
+# TwinRover v1 after iteration 7: ASA reprint and sealing. No GNSS (ADR 0004):
+# outdoors it localizes with lidar SLAM. The GNSS add-on sets sensors.gnss.enabled: true.
 extends: twinrover_v1.yaml
 
 name: twinrover_v1_outdoor
@@ -9,8 +10,6 @@ materials:
   rigid: ASA
 
 sensors:
-  gnss:
-    enabled: true
   tof_left:
     params: {zones: 4}       # 4x4 mode holds up better in bright light
   tof_right:

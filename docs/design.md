@@ -61,7 +61,7 @@ A four-wheel skid-steer, about 240 × 238 × 166 mm and under 3.5 kg. Skid-steer
 
 - **Drive:** Ø 100 × 36 mm TPU lug tires on dished hubs; the motor pods nest inside the hubs, so they add no width. Wheelbase 140 mm, track 202 mm, 40 mm ground clearance. No caster, which would dig into grass and gravel.
 - **Body:** an electronics tub (190 × 160 × 50 mm) whose lid doubles as the sensor deck, with an M3 grid at 10 mm pitch. A one-piece shell clips over the lid with quarter-turn latches and a TPU edge seal. Four fenders clip to the pods. A translucent light pipe at the shoulder shows mode and fleet colour.
-- **Height stack:** tub floor 40 mm, lid 90 mm, shell top 122 mm, lidar top 158 mm, rain hood 166 mm. Add-ons (speaker, mic, GNSS, e-stop) sit on the lid under the shell; the lidar's scan plane clears the shell.
+- **Height stack:** tub floor 40 mm, lid 90 mm, shell top 122 mm, lidar top 158 mm, rain hood 166 mm. Add-ons (speaker, mic, e-stop, and space reserved for a GNSS antenna) sit on the lid under the shell; the lidar's scan plane clears the shell.
 
 Exact geometry and sensor poses live in the robot profile, [`twinrover_v1.yaml`](../ros2_ws/src/twinrover_description/profiles/twinrover_v1.yaml). The design boards in [design-boards/](design-boards/) show the general arrangement, exterior, exploded view and joints.
 
@@ -76,7 +76,7 @@ Each sensor has a published spec we copy into its Unity twin.
 | 9-axis IMU (BNO085 class) | Heading and yaw rate for odometry | Bias, noise density, rate from datasheet | I2C / SPI |
 | Wheel encoders | Wheel odometry | Counts per wheel rev, radius, track | ESP32 PCNT |
 | Bumper microswitches | Contact stop | Binary | GPIO |
-| RTK GNSS (u-blox ZED-F9P class) | Outdoor position (iteration 7) | Fix states, noise, multipath | UART |
+| RTK GNSS (u-blox ZED-F9P class) | Optional add-on, not in v1: position in open outdoor areas ([ADR 0004](adr/0004-gnss-as-optional-add-on.md)) | Fix states, noise, multipath | UART |
 | Mic array, I2S amp + speaker | Voice in, audio out | — | USB / I2S |
 
 ### Electronics
@@ -100,10 +100,10 @@ One chassis serves both. The profile's `environment` switches localization, spee
 | Sealing | Not needed | TPU lid gasket, printed glands, membrane vent, shell edge seal; splash- and dust-resistant goal, not a certified IP rating |
 | Lidar | LD19 | LD19 is rated for 30 klux ambient light; the cheaper LD06 can't work outdoors ([driver notes](https://github.com/Myzhar/ldrobot-lidar-ros2)). Rain hood on slim pillars whose angles are masked |
 | ToF | 8×8 | Trusted less in sun: users report about 30 cm outdoors ([ST community](https://community.st.com/imaging-sensors-49/vl53l5cx-outdoor-performance-or-a-suggested-alternative-155954)). 4×4 mode, used mainly for curb detection |
-| Positioning | slam_toolbox map + EKF | RTK GNSS + dual EKF + `navsat_transform`, rolling global costmap |
+| Positioning | slam_toolbox map + EKF | slam_toolbox map + EKF, as indoors. Works where walls, fences or buildings are within lidar range (about 12 m); open fields need the GNSS add-on (global EKF + `navsat_transform`) |
 | Links | Wi-Fi | Wi-Fi plus long-range RC for manual drive and an e-stop that works if Wi-Fi drops |
 
-Mode switching is automatic on RTK fix quality, with a manual override, and is announced by voice. A 2D lidar can't see slopes, holes or tall grass; v1 handles that with lower outdoor speeds, the curb-watching ToF row and IMU tilt limits. A depth camera or 3D lidar is the later upgrade.
+The environment comes from the profile, with a manual override, and changes are announced by voice. With the GNSS add-on fitted, switching can follow RTK fix quality. A 2D lidar can't see slopes, holes or tall grass; v1 handles that with lower outdoor speeds, the curb-watching ToF row and IMU tilt limits. A depth camera or 3D lidar is the later upgrade.
 
 ## Software
 
@@ -122,7 +122,7 @@ Mode switching is automatic on RTK fix quality, with a manual override, and is a
 - **ToF:** 8×8 (or 4×4) ray grid over a 45° frustum, 4 m, 15 Hz, nearest return per zone; sun-angle degradation outdoors.
 - **IMU:** rigidbody acceleration and rate plus bias, random walk and noise from the datasheet.
 - **Encoders:** joint angle quantised to real counts per revolution, with slip per surface.
-- **GNSS:** fix states, noise and multipath near buildings.
+- **GNSS (add-on):** fix states, noise and multipath near buildings.
 - **Latency:** each twin publishes with a delay measured on the real rover.
 
 All twin parameters come from the profile's `sensors.<name>.params`.

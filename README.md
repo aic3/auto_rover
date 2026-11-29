@@ -21,7 +21,7 @@ The rover navigates with a 2D lidar, two 8×8 time-of-flight imagers, an IMU and
 | Size | 240 × 238 × 166 mm, under 3.5 kg |
 | Drive | 4WD skid-steer, Ø 100 mm TPU lug tires, motor pods nested in dished hubs, 40 mm clearance |
 | Body | Sealed tub, lid doubles as sensor deck, latched printed shell, fenders, light pipe |
-| Sensors | LDROBOT LD19 2D lidar, 2 × ST VL53L5CX 8×8 ToF, 9-axis IMU, wheel encoders, bumper switches; RTK GNSS outdoors |
+| Sensors | LDROBOT LD19 2D lidar, 2 × ST VL53L5CX 8×8 ToF, 9-axis IMU, wheel encoders, bumper switches. No GNSS in v1; RTK GNSS is an optional add-on for open outdoor areas |
 | Compute | ESP32-S3 (micro-ROS, real-time) + Raspberry Pi 5 (ROS 2 Lyrical, Nav2, voice, policy) |
 | Materials | PLA for iterations 0–6 (indoor), ASA for iteration 7 (outdoor); TPU for tires, bumper and seals |
 
@@ -40,7 +40,7 @@ Each iteration adds one capability with the sensors it needs, updates the Unity 
 | 4 | Voice, remote, shell | "Stop" acts in under 1 s; 9 of 10 commands understood in a quiet room |
 | 5 | Learned policy | Beats the Nav2 baseline in sim and on the rover |
 | 6 | Second rover, fleet | Two rovers share one map and pass each other without contact |
-| 7 | Outdoor | Outdoor course on GNSS; splash tests pass |
+| 7 | Outdoor | Mapped outdoor course on lidar SLAM; splash tests pass |
 
 ## Repository layout
 

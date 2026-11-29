@@ -11,3 +11,4 @@ Short records of decisions that shape the project, so later changes know what th
 | [0001](0001-ros2-contract-as-spine.md) | One ROS 2 contract for sim, rover and replay | Accepted |
 | [0002](0002-pla-first-asa-for-outdoor.md) | PLA for iterations 0–6, ASA for outdoor | Accepted |
 | [0003](0003-profiles-as-single-source-of-truth.md) | Robot profiles are the single source of truth | Accepted |
+| [0004](0004-gnss-as-optional-add-on.md) | No GNSS in v1; RTK GNSS is an optional add-on | Accepted |

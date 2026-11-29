@@ -23,14 +23,14 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | 0 Sim first | Tolerance coupons | Nothing; PC with Unity and ROS 2 | World, URDF, sensor twins, CI | about $20 filament |
 | 1 Rolling chassis | P01, P02, P04, P05, P18, P19; P06 tires in TPU | ESP32-S3, 4 gearmotors + encoders, 2 drivers, IMU, 3S pack + charger, power board, RC receiver, e-stop | System ID; load into twins | about $250 |
-| 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $215 |
+| 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $255 |
 | 3 Near-field safety | P12 bezels; P11 bumper in TPU | 2 × VL53L5CX, 2 microswitches | ToF twin tuned; Hybrid mode | about $70 |
 | 4 Voice, remote, shell | P07, P08, P14–P17, P21, P23 | Mic array, I2S amp + speaker, LED strip | Text-injected voice, spatial audio | about $60 |
 | 5 Learned policy | None | None | Domain randomization, training, held-out worlds | $0 |
-| 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $600 per rover |
-| 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | RTK GNSS + antenna, membrane vent, ToF cover windows | Terrain, sun-degraded ToF, GNSS twin | about $300, plus an enclosed printer for ASA |
+| 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $640 per rover |
+| 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | Membrane vent, ToF cover windows, sealed connectors | Terrain worlds, sun-degraded ToF | about $50, plus an enclosed printer for ASA |
 
-One complete rover is roughly $900 across iterations 1–4 and 7. Prices are estimates; check current listings.
+One complete rover is roughly $710 across iterations 1–4 and 7. GNSS is not included; it is an optional add-on (about $250, see the end of this page). Prices are estimates; check current listings.
 
 ## Printing in PLA first
 
@@ -120,8 +120,19 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 
 - [ ] Enclosed printer; ASA tolerance coupon
 - [ ] Reprint exposed parts in ASA; print P03 gasket, P13 glands, P22 seal, P10 hood
-- [ ] RTK GNSS, global EKF, `navsat_transform`, outdoor overlay; `twinrover_v1_outdoor.yaml`
-- [ ] Unity terrain worlds, sun-degraded ToF, GNSS twin
+- [ ] Outdoor overlay without GNSS: slam_toolbox outdoor map, local EKF, lower speed limits, IMU tilt limits; `twinrover_v1_outdoor.yaml`
+- [ ] Unity terrain worlds with walls and fences in lidar range; sun-degraded ToF
 - [ ] Splash test with a garden hose spray; inspect inside the tub
 
-**Gate:** completes an outdoor course on GNSS; tub stays dry after the splash test.
+**Gate:** completes a mapped outdoor course (a yard or patio with walls, fences or buildings in lidar range) on lidar SLAM; tub stays dry after the splash test.
+
+## Later — GNSS add-on (optional)
+
+Not part of v1 ([ADR 0004](adr/0004-gnss-as-optional-add-on.md)). Add it when a rover must work in open areas with nothing in lidar range. The mount (P16), the `gnss` sensor entry and the `gnss/fix` topic are already reserved, so no redesign is needed.
+
+- [ ] Buy an RTK GNSS board + antenna (about $250, ZED-F9P class) and arrange NTRIP corrections
+- [ ] Print P16; set `sensors.gnss.enabled: true` in the outdoor profile
+- [ ] `twinrover_gnss`: driver config, global EKF, `navsat_transform`, rolling global costmap
+- [ ] Unity GNSS twin
+
+**Gate:** completes an open outdoor course on RTK GNSS.

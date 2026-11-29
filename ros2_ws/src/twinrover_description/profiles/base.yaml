@@ -93,7 +93,7 @@ sensors:
     rpy: [0.0, 0.0, 0.0]
     topic: bumper
     params: {}
-  gnss:
+  gnss:                        # optional add-on, not in v1 (ADR 0004)
     type: gnss
     model: u-blox ZED-F9P
     enabled: false
