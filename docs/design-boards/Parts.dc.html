@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TwinRover v1 print plan and parts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#B4501A}a:hover{color:#7A3410}
+td{padding:7px 8px;border-bottom:1px solid #EEECE6;vertical-align:top}
+th{padding:7px 8px;border-bottom:1px solid #DEDBD3;font-weight:500;text-align:left}
+</style>
+</helmet>
+<div style="width: 1600px; height: 1400px; box-sizing: border-box; padding: 48px 56px; background: #F5F4F0; color: #16181A; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; color: #8A4A1F">TWINROVER · V1 · PRINT PLAN AND PARTS</div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 40px; font-weight: 700; letter-spacing: -0.01em">Twenty-three printed parts, all within a 220 × 220 mm bed</h1>
+<p style="margin: 0; font-size: 16px; color: #4A4F55; max-width: 1120px">ASA for the shell and everything that sees sun and rain, TPU for seals, tires and the bumper, PETG inside the tub and for the light pipe. Early iterations print everything rigid in PLA. The Joins column links each part to the joint letters on the exploded and joints boards.</p>
+</div>
+
+<div style="display: flex; gap: 24px; align-items: flex-start">
+
+<div style="flex: 1.75; background: #FFFFFF; border: 1px solid #DEDBD3; border-radius: 12px; padding: 18px 22px">
+<table style="width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.35">
+<thead><tr style="color: #5C6167; font-size: 12px"><th>ID</th><th>Part</th><th>Material</th><th>Qty</th><th>Joins</th><th>Print note</th></tr></thead>
+<tbody>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P01</td><td style="font-weight: 600;">Electronics tub, 190 × 160 × 50 mm</td><td style="">ASA</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">A B C H</td><td style="color: #4A4F55;">Open side up, 5 walls; gland bosses, P12 pockets, pod slots</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P02</td><td style="font-weight: 600;">Lid deck with M3 grid</td><td style="">ASA</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">A E F J</td><td style="color: #4A4F55;">Gasket groove down; latch bosses and mast socket up</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P03</td><td style="font-weight: 600;">Lid gasket</td><td style="">TPU 95A</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">A</td><td style="color: #4A4F55;">Flat, 100% infill</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P04</td><td style="font-weight: 600;">Motor pod, nests in hub</td><td style="">ASA</td><td style="">4</td><td style="color: #B4501A; font-weight: 600;">C K</td><td style="color: #4A4F55;">Ribs along layers; fender slot on top</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P05</td><td style="font-weight: 600;">Dished wheel hub</td><td style="">ASA</td><td style="">4</td><td style="color: #B4501A; font-weight: 600;">D</td><td style="color: #4A4F55;">Dish up; ream D-bore; set-screw insert</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P06</td><td style="font-weight: 600;">Tire, Ø 100 × 36 lug tread</td><td style="">TPU 95A</td><td style="">4</td><td style="color: #B4501A; font-weight: 600;">D</td><td style="color: #4A4F55;">No supports; drive keys on the inside</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P07</td><td style="font-weight: 600;">Shell, 205 × 176 × 32 mm</td><td style="">ASA</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">E F</td><td style="color: #4A4F55;">Top face on the bed for a clean finish; 2 mm wall</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P08</td><td style="font-weight: 600;">Fender</td><td style="">ASA, charcoal</td><td style="">4</td><td style="color: #B4501A; font-weight: 600;">K</td><td style="color: #4A4F55;">Arc flat on the bed; snap arm printed in plane</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P09</td><td style="font-weight: 600;">Lidar mast</td><td style="">ASA</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">F G</td><td style="color: #4A4F55;">Key tab down; pillar sockets on top</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P10</td><td style="font-weight: 600;">Rain hood + 3 pillars</td><td style="">ASA</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">G</td><td style="color: #4A4F55;">Dome up; pillars printed flat, snap in</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P11</td><td style="font-weight: 600;">Front bumper</td><td style="">TPU 95A</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">H</td><td style="color: #4A4F55;">Flat, flexure tabs in the print plane</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P12</td><td style="font-weight: 600;">ToF bezel</td><td style="">ASA</td><td style="">2</td><td style="color: #5C6167;">tub pocket</td><td style="color: #4A4F55;">Holds sensor and bought cover window; lower one tilted for curbs</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P13</td><td style="font-weight: 600;">Cable gland body + cap</td><td style="">ASA + TPU ring</td><td style="">4</td><td style="color: #B4501A; font-weight: 600;">B</td><td style="color: #4A4F55;">Threads printed vertical</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P14</td><td style="font-weight: 600;">Speaker box</td><td style="">ASA</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">J</td><td style="color: #4A4F55;">Sealed box; fires at the flank grille</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P15</td><td style="font-weight: 600;">Mic pod</td><td style="">ASA + TPU</td><td style="">1 + 4</td><td style="color: #B4501A; font-weight: 600;">J</td><td style="color: #4A4F55;">Under the top mic holes; TPU isolators</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P16</td><td style="font-weight: 600;">GNSS antenna mount</td><td style="">ASA</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">J</td><td style="color: #4A4F55;">Antenna sees sky through the 2 mm shell</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P17</td><td style="font-weight: 600;">E-stop body + collar</td><td style="">ASA, red cap</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">J</td><td style="color: #4A4F55;">Collar seals where the button meets the shell</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P18</td><td style="font-weight: 600;">Battery tray</td><td style="">PETG</td><td style="">1</td><td style="color: #5C6167;">tub floor</td><td style="color: #4A4F55;">Internal; sized to the 3S pack</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P19</td><td style="font-weight: 600;">Electronics plate</td><td style="">PETG</td><td style="">1</td><td style="color: #5C6167;">tub floor</td><td style="color: #4A4F55;">Pi 5, ESP32, drivers, GNSS board, RC receiver</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P20</td><td style="font-weight: 600;">Vent cover</td><td style="">ASA</td><td style="">1</td><td style="color: #5C6167;">tub rear</td><td style="color: #4A4F55;">Shields the bought membrane vent</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P21</td><td style="font-weight: 600;">Shell latch, quarter-turn</td><td style="">ASA</td><td style="">4</td><td style="color: #B4501A; font-weight: 600;">E</td><td style="color: #4A4F55;">Print upright for a strong shank</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500;">P22</td><td style="font-weight: 600;">Shell edge seal</td><td style="">TPU 95A</td><td style="">1</td><td style="color: #B4501A; font-weight: 600;">E</td><td style="color: #4A4F55;">Flat strip, pressed into the shell rim</td></tr>
+<tr><td style="font-family: 'JetBrains Mono', monospace; font-weight: 500; border-bottom: none;">P23</td><td style="font-weight: 600; border-bottom: none;">Light pipe</td><td style=" border-bottom: none;">Translucent PETG</td><td style=" border-bottom: none;">1</td><td style="color: #5C6167; border-bottom: none;">shell channel</td><td style="color: #4A4F55; border-bottom: none;">Snaps into the shoulder groove; easy to replace if it yellows</td></tr>
+</tbody>
+</table>
+</div>
+
+<div style="flex: 1; display: flex; flex-direction: column; gap: 18px">
+
+<div style="background: #FFFFFF; border: 1px solid #DEDBD3; border-radius: 12px; padding: 18px 22px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 600; font-size: 15px">Height stack</div>
+<div style="display: flex; flex-direction: column; gap: 5px; font-size: 13px">
+<div style="display: flex; gap: 14px; padding: 7px 12px; border-radius: 8px; background: #F1ECE2"><span style="font-family: 'JetBrains Mono', monospace; width: 60px; flex-shrink: 0">166 mm</span><span><strong>Hood top</strong> · P10</span></div>
+<div style="display: flex; gap: 14px; padding: 7px 12px; border-radius: 8px; background: #E3EDF4"><span style="font-family: 'JetBrains Mono', monospace; width: 60px; flex-shrink: 0">158 mm</span><span><strong>Lidar top</strong> · scan plane just above the shell</span></div>
+<div style="display: flex; gap: 14px; padding: 7px 12px; border-radius: 8px; background: #F1ECE2"><span style="font-family: 'JetBrains Mono', monospace; width: 60px; flex-shrink: 0">122 mm</span><span><strong>Shell top</strong> · P07, add-ons underneath</span></div>
+<div style="display: flex; gap: 14px; padding: 7px 12px; border-radius: 8px; background: #F1ECE2"><span style="font-family: 'JetBrains Mono', monospace; width: 60px; flex-shrink: 0">90 mm</span><span><strong>Lid deck</strong> · P02 on gasket P03</span></div>
+<div style="display: flex; gap: 14px; padding: 7px 12px; border-radius: 8px; background: #F1ECE2"><span style="font-family: 'JetBrains Mono', monospace; width: 60px; flex-shrink: 0">40 mm</span><span><strong>Tub floor</strong> · P01, ground clearance</span></div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DEDBD3; border-radius: 12px; padding: 18px 22px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 600; font-size: 15px">Not printed</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 18px; font-size: 13px; line-height: 1.4; color: #2C3035">
+<div>LD19 lidar</div><div>2 × VL53L5CX + cover windows</div>
+<div>4 × 12 V gearmotor + encoder</div><div>2 × dual motor driver</div>
+<div>Raspberry Pi 5 (8 GB)</div><div>ESP32-S3 board</div>
+<div>RTK GNSS board + antenna</div><div>Long-range RC receiver</div>
+<div>9-axis IMU</div><div>3S Li-ion pack + BMS</div>
+<div>Mic array, I2S amp, speaker</div><div>E-stop switch, 2 microswitches</div>
+<div>Membrane vent, mesh for grilles</div><div>About 40 M3 heat-set inserts</div>
+<div>M3 screws, captive nuts</div><div>Wiring, sealed connectors</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DEDBD3; border-radius: 12px; padding: 18px 22px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 600; font-size: 15px">Starting print settings</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; color: #2C3035">
+<div><strong>Iterations 0–6: PLA</strong> · same CAD with PLA tolerance offsets; indoor use only, since PLA softens around 60 °C. Tires and bumper stay TPU; gasket, glands and edge seal wait for iteration 7</div>
+<div><strong>ASA, iteration 7</strong> · needs an enclosed printer to avoid warping; 0.2 mm layers, 4–5 perimeters, 40% gyroid on load paths</div>
+<div><strong>TPU 95A</strong> · slow and dry filament; gasket at 100% infill, tires 3 perimeters</div>
+<div><strong>PETG</strong> · internal parts only</div>
+<div><strong>Shell</strong> · print top face down on a textured plate for a finished surface with no sanding</div>
+<div><strong>First print</strong> · tolerance coupon for insert bores, gland threads, latch fit and the gasket groove</div>
+</div>
+</div>
+
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":1400}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

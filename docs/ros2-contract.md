@@ -1,0 +1,53 @@
+# ROS 2 contract
+
+**Version 1.0.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+
+## Rules
+
+- **Same names everywhere.** Sim and rover publish identical topics, types, frames and units. Code must not know which it is talking to.
+- **Units:** SI (REP-103). **Frames:** `map` → `odom` → `base_link` (REP-105), `base_footprint` on the ground below `base_link`.
+- **Namespaces:** every rover topic is relative and lives under the profile's `namespace` (e.g. `/rover_1/scan`). Fleet-wide topics start with `/fleet/`.
+- **Prefer standard messages.** Add a custom message to `twinrover_interfaces` only when nothing standard fits.
+- **Sensor topics and frames come from the profile:** a sensor's `topic` and `<name>_link` frame are defined there.
+
+## Changing the contract
+
+1. Open a pull request that edits this file first, using the "contract change" checkbox in the PR template.
+2. **Additive** changes (new topic, new optional field) bump the minor version (1.0 → 1.1).
+3. **Breaking** changes (rename, type change, unit change, removal) bump the major version and need an ADR. Keep the old topic for one iteration where practical.
+4. Update firmware, Unity twins and the CHANGELOG in the same PR.
+
+## Topics (per rover)
+
+| Topic | Type | Real source | Sim source | Since |
+| --- | --- | --- | --- | --- |
+| `scan` | sensor_msgs/LaserScan | LD19 driver | Unity lidar twin | 1.0 |
+| `tof/left`, `tof/right` | twinrover_interfaces/TofGrid | ESP32 | Unity ToF twin | 1.0 |
+| `imu/data` | sensor_msgs/Imu | ESP32 | Unity IMU twin | 1.0 |
+| `wheel/odom` | nav_msgs/Odometry | ESP32 encoders | Unity wheel joints | 1.0 |
+| `joint_states` | sensor_msgs/JointState | ESP32 | Unity | 1.0 |
+| `bumper` | std_msgs/Bool | ESP32 | Unity colliders | 1.0 |
+| `battery` | sensor_msgs/BatteryState | ESP32 (INA219) | Unity battery model | 1.0 |
+| `e_stop` | std_msgs/Bool | ESP32 (hardware + RC) | Unity console | 1.0 |
+| `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/Twist | Command sources | Same | 1.0 |
+| `cmd_vel_mux` | geometry_msgs/Twist | twist_mux output | Same | 1.0 |
+| `cmd_vel` | geometry_msgs/Twist | Collision monitor → ESP32 | Collision monitor → Unity drive | 1.0 |
+| `odometry/filtered` | nav_msgs/Odometry | robot_localization | Same | 1.0 |
+| `robot_description`, `tf`, `tf_static` | URDF, TF | robot_state_publisher | Same | 1.0 |
+| `gnss/fix` | sensor_msgs/NavSatFix | GNSS driver | Unity GNSS twin | 1.0 (iteration 7) |
+| `audio/in`, `audio/out` | TBD (iteration 4) | Mic / speaker nodes | Unity text injection, spatial audio | planned |
+| `ground_truth/pose` | geometry_msgs/PoseStamped | Mocap / AprilTags | Unity | 1.0 |
+
+## Fleet topics
+
+| Topic | Type | Purpose | Since |
+| --- | --- | --- | --- |
+| `/fleet/poses` | TBD (iteration 6) | Every rover's pose in the shared `map` | planned |
+| `/fleet/events` | TBD (iteration 6) | "found object", "need help", "blocked" | planned |
+
+## Services and actions
+
+| Name | Type | Purpose | Since |
+| --- | --- | --- | --- |
+| `set_mode` | TBD (iteration 4) | autonomous, assisted, manual | planned |
+| `navigate_to_pose` | nav2_msgs/action/NavigateToPose | Goals from Nav2 clients, voice, fleet | 1.0 |

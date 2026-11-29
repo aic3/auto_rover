@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!-- Chassis: tub, lid deck and shell. base_link is on the axle plane, centred between the wheels. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="chassis">
+    <xacro:property name="r" value="${g['wheel_radius']}"/>
+    <xacro:property name="tub" value="${g['tub']}"/>
+    <xacro:property name="shell" value="${g['shell']}"/>
+    <!-- Heights below are from the ground; subtract r to place them relative to base_link. -->
+    <xacro:property name="tub_z" value="${g['ground_clearance'] + tub['height'] / 2 - r}"/>
+    <xacro:property name="lid_z" value="${g['ground_clearance'] + tub['height'] + g['lid_thickness'] / 2 - r}"/>
+    <xacro:property name="shell_z" value="${shell['z_bottom'] + shell['height'] / 2 - r}"/>
+    <xacro:property name="body_bottom" value="${g['ground_clearance'] - r}"/>
+    <xacro:property name="body_top" value="${shell['z_bottom'] + shell['height'] - r}"/>
+
+    <link name="base_footprint"/>
+
+    <link name="base_link">
+      <visual name="tub">
+        <origin xyz="0 0 ${tub_z}"/>
+        <geometry><box size="${tub['length']} ${tub['width']} ${tub['height']}"/></geometry>
+        <material name="charcoal"/>
+      </visual>
+      <visual name="lid">
+        <origin xyz="0 0 ${lid_z}"/>
+        <geometry><box size="${tub['length']} ${tub['width']} ${g['lid_thickness']}"/></geometry>
+        <material name="asa_light"/>
+      </visual>
+      <visual name="shell">
+        <origin xyz="0 0 ${shell_z}"/>
+        <geometry><box size="${shell['length']} ${shell['width']} ${shell['height']}"/></geometry>
+        <material name="asa_light"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${(body_bottom + body_top) / 2}"/>
+        <geometry><box size="${shell['length']} ${shell['width']} ${body_top - body_bottom}"/></geometry>
+      </collision>
+      <xacro:box_inertia m="${p['mass']['body']}" x="${tub['length']}" y="${tub['width']}" z="${body_top - body_bottom}"/>
+    </link>
+
+    <joint name="base_footprint_joint" type="fixed">
+      <parent link="base_footprint"/>
+      <child link="base_link"/>
+      <origin xyz="0 0 ${r}"/>
+    </joint>
+  </xacro:macro>
+</robot>

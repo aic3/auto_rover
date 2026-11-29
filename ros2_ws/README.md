@@ -1,0 +1,45 @@
+# ROS 2 workspace
+
+Target: ROS 2 Lyrical Luth (LTS) on Ubuntu 26.04, on the Raspberry Pi 5 and the development PC.
+
+```bash
+cd ros2_ws
+rosdep install --from-paths src --ignore-src -y
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch twinrover_bringup bringup.launch.py joint_state_publisher:=true
+```
+
+## Packages
+
+| Package | Holds | Since |
+| --- | --- | --- |
+| `twinrover_description` | Robot profiles (single source of truth), URDF built from them, profile loader | Iteration 0 |
+| `twinrover_bringup` | Launch files; config layered as `base/` then `env/<environment>/` | Iteration 0 |
+| `twinrover_interfaces` | Custom messages (only where no standard message fits) | Iteration 0 |
+
+## Planned packages
+
+Create each when its iteration starts, with the `twinrover_` prefix, so the layout stays predictable.
+
+| Package | Purpose | Iteration |
+| --- | --- | --- |
+| `twinrover_base` | micro-ROS agent launch, joint_states, battery, safety watchdog glue | 1 |
+| `twinrover_drivers` | Lidar driver config, ToF grid adapters, masked-angle filter | 2–3 |
+| `twinrover_navigation` | slam_toolbox, Nav2 and collision monitor config per environment | 2–3 |
+| `twinrover_sim_bridge` | ROS-TCP-Endpoint launch and Unity mode switching (Sim, Shadow, Hybrid, Replay) | 0–2 |
+| `twinrover_voice` | Wake word, speech-to-text, intent grammar, TTS, earcons | 4 |
+| `twinrover_teleop` | Gamepad and web teleop, mode service | 4 |
+| `twinrover_policy` | ONNX policy runtime node | 5 |
+| `twinrover_fleet` | Coordinator, `/fleet/*` topics, Zenoh router config | 6 |
+| `twinrover_gnss` | GNSS driver config, global EKF, navsat_transform | 7 |
+
+## Profiles
+
+Profiles live in `src/twinrover_description/profiles/`. Validate them all:
+
+```bash
+PYTHONPATH=src/twinrover_description python3 -m twinrover_description.profile --check src/twinrover_description/profiles
+```
+
+Every launch file takes `profile:=<path>`, so a new variant needs no code changes.

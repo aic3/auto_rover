@@ -1,0 +1,17 @@
+# Example variant (iteration 6): a faster explorer built on the v1 core.
+# Variants change only what differs. Keep drive geometry to a few set sizes so
+# each one is system-identified once.
+extends: ../twinrover_v1.yaml
+
+name: scout
+namespace: scout
+variant: scout
+
+drive:
+  max_speed: 0.9
+
+voice:
+  wake_word: scout
+
+status_light:
+  color: "#F2A541"

@@ -1,0 +1,144 @@
+"""Load, merge and validate TwinRover robot profiles.
+
+A profile may name a parent with ``extends: <relative path>``. Dicts merge key by
+key; lists and scalars in the child replace the parent's. The resolved profile
+gains ``enabled_sensors``: the sorted names of sensors with ``enabled: true``.
+
+Usage:
+    python -m twinrover_description.profile PROFILE.yaml            # print resolved YAML
+    python -m twinrover_description.profile PROFILE.yaml --out X    # write resolved YAML
+    python -m twinrover_description.profile --check DIR_OR_FILE...  # validate only
+"""
+
+import argparse
+import copy
+import os
+import sys
+
+import yaml
+
+SCHEMA_VERSION = 1
+ENVIRONMENTS = ("indoor", "outdoor")
+REQUIRED_KEYS = ("schema_version", "name", "namespace", "environment", "geometry", "mass", "sensors")
+REQUIRED_GEOMETRY = ("wheel_radius", "wheel_width", "wheelbase", "track", "tub", "lid_thickness", "shell")
+REQUIRED_SENSOR_KEYS = ("type", "parent", "xyz", "rpy")
+
+# Sensor types the URDF knows how to draw. Add a type here and a macro in
+# urdf/sensors/sensor_frames.xacro together.
+KNOWN_SENSOR_TYPES = ("lidar_2d", "tof_imager", "imu", "contact", "gnss", "microphone", "speaker", "camera")
+
+
+class ProfileError(ValueError):
+    pass
+
+
+def deep_merge(base, override):
+    out = copy.deepcopy(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = deep_merge(out[key], value)
+        else:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
+def _load(path, chain):
+    path = os.path.abspath(path)
+    if path in chain:
+        raise ProfileError(f"'extends' cycle: {' -> '.join(chain + [path])}")
+    with open(path, encoding="utf-8") as handle:
+        data = yaml.safe_load(handle) or {}
+    if not isinstance(data, dict):
+        raise ProfileError(f"{path}: top level must be a mapping")
+    parent = data.pop("extends", None)
+    if parent:
+        base = _load(os.path.join(os.path.dirname(path), parent), chain + [path])
+        data = deep_merge(base, data)
+    return data
+
+
+def validate(profile, source="profile"):
+    errors = []
+    for key in REQUIRED_KEYS:
+        if key not in profile:
+            errors.append(f"missing '{key}'")
+    if profile.get("schema_version") != SCHEMA_VERSION:
+        errors.append(f"schema_version must be {SCHEMA_VERSION}, got {profile.get('schema_version')!r}")
+    if profile.get("environment") not in ENVIRONMENTS:
+        errors.append(f"environment must be one of {ENVIRONMENTS}")
+    geometry = profile.get("geometry", {})
+    for key in REQUIRED_GEOMETRY:
+        if key not in geometry:
+            errors.append(f"geometry missing '{key}'")
+    for name, sensor in (profile.get("sensors") or {}).items():
+        for key in REQUIRED_SENSOR_KEYS:
+            if key not in sensor:
+                errors.append(f"sensor '{name}' missing '{key}'")
+        if sensor.get("type") not in KNOWN_SENSOR_TYPES:
+            errors.append(f"sensor '{name}' has unknown type {sensor.get('type')!r}; known: {KNOWN_SENSOR_TYPES}")
+        for key in ("xyz", "rpy"):
+            value = sensor.get(key)
+            if value is not None and (not isinstance(value, list) or len(value) != 3):
+                errors.append(f"sensor '{name}' {key} must be a list of 3 numbers")
+    if errors:
+        raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
+
+
+def load_profile(path):
+    """Return the resolved, validated profile at ``path``."""
+    profile = _load(path, [])
+    validate(profile, source=path)
+    sensors = profile["sensors"]
+    profile["enabled_sensors"] = sorted(name for name, s in sensors.items() if s.get("enabled", True))
+    profile["profile_path"] = os.path.abspath(path)
+    return profile
+
+
+def write_resolved(path, out_path):
+    profile = load_profile(path)
+    with open(out_path, "w", encoding="utf-8") as handle:
+        yaml.safe_dump(profile, handle, sort_keys=False)
+    return profile
+
+
+def _profile_files(targets):
+    for target in targets:
+        if os.path.isdir(target):
+            for root, _dirs, files in os.walk(target):
+                for name in sorted(files):
+                    # base.yaml is a parent, not a buildable rover, but it must still validate.
+                    if name.endswith((".yaml", ".yml")):
+                        yield os.path.join(root, name)
+        else:
+            yield target
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("profiles", nargs="+")
+    parser.add_argument("--out", help="write the resolved profile here")
+    parser.add_argument("--check", action="store_true", help="validate every profile given (files or directories)")
+    args = parser.parse_args(argv)
+
+    if args.check:
+        failed = 0
+        for path in _profile_files(args.profiles):
+            try:
+                profile = load_profile(path)
+                print(f"ok    {path}  ({profile['name']}, sensors: {', '.join(profile['enabled_sensors'])})")
+            except (ProfileError, OSError, yaml.YAMLError) as exc:
+                failed += 1
+                print(f"FAIL  {path}\n{exc}", file=sys.stderr)
+        return 1 if failed else 0
+
+    if len(args.profiles) != 1:
+        parser.error("give exactly one profile unless --check")
+    if args.out:
+        write_resolved(args.profiles[0], args.out)
+    else:
+        yaml.safe_dump(load_profile(args.profiles[0]), sys.stdout, sort_keys=False)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

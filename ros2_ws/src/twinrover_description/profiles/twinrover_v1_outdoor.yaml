@@ -1,0 +1,17 @@
+# TwinRover v1 after iteration 7: ASA reprint, sealing and RTK GNSS.
+extends: twinrover_v1.yaml
+
+name: twinrover_v1_outdoor
+environment: outdoor
+iteration: 7
+
+materials:
+  rigid: ASA
+
+sensors:
+  gnss:
+    enabled: true
+  tof_left:
+    params: {zones: 4}       # 4x4 mode holds up better in bright light
+  tof_right:
+    params: {zones: 4}

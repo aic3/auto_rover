@@ -1,0 +1,28 @@
+# Command arbitration: the highest-priority input that is still publishing wins.
+# Output (cmd_vel_mux) goes to Nav2's collision monitor, which publishes cmd_vel to the base.
+# Add a new command source: add a topic here with a priority, and document it in
+# docs/ros2-contract.md.
+twist_mux:
+  ros__parameters:
+    topics:
+      teleop:
+        topic: cmd_vel/teleop      # gamepad, web panel, Unity console
+        timeout: 0.5
+        priority: 100
+      voice:
+        topic: cmd_vel/voice       # short voice-commanded moves
+        timeout: 0.5
+        priority: 80
+      navigation:
+        topic: cmd_vel/nav         # Nav2 and fleet tasks
+        timeout: 0.5
+        priority: 50
+      policy:
+        topic: cmd_vel/policy      # learned policy (iteration 5)
+        timeout: 0.5
+        priority: 40
+    locks:
+      e_stop:
+        topic: e_stop              # std_msgs/Bool; true blocks everything below 255
+        timeout: 0.0
+        priority: 255

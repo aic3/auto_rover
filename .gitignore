@@ -1,0 +1,48 @@
+# ROS 2 / colcon
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+
+# Unity
+unity/**/[Ll]ibrary/
+unity/**/[Tt]emp/
+unity/**/[Oo]bj/
+unity/**/[Bb]uild/
+unity/**/[Bb]uilds/
+unity/**/[Ll]ogs/
+unity/**/[Uu]ser[Ss]ettings/
+unity/**/*.csproj
+unity/**/*.sln
+unity/**/*.unityproj
+unity/**/.vs/
+
+# Firmware (ESP-IDF)
+firmware/build/
+firmware/sdkconfig.old
+firmware/managed_components/
+
+# Training
+training/results/
+training/**/summaries/
+
+# Recordings (store large datasets outside git)
+*.mcap
+*.db3
+
+# CAD temp and backup files
+*.FCStd1
+*.FCBak
+*~
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

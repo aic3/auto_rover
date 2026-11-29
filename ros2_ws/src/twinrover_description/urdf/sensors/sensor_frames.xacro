@@ -1,0 +1,68 @@
+<?xml version="1.0"?>
+<!--
+  Sensor frames. Each enabled sensor in the profile becomes a link "<name>_link"
+  joined to its parent at the profile's xyz/rpy.
+
+  Add a sensor type: write a <type>_visual macro below, add one xacro:if line in
+  sensor_visual, and add the type to KNOWN_SENSOR_TYPES in profile.py.
+  Unknown visuals fall back to a small marker cube.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="lidar_2d_visual">
+    <visual>
+      <geometry><cylinder radius="0.0193" length="0.0335"/></geometry>
+      <material name="sensor_blue"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="tof_imager_visual">
+    <visual>
+      <geometry><box size="0.004 0.010 0.006"/></geometry>
+      <material name="sensor_blue"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="gnss_visual">
+    <visual>
+      <geometry><cylinder radius="0.022" length="0.008"/></geometry>
+      <material name="charcoal"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="marker_visual">
+    <visual>
+      <geometry><box size="0.008 0.008 0.008"/></geometry>
+      <material name="charcoal"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="sensor_visual" params="type">
+    <xacro:if value="${type == 'lidar_2d'}"><xacro:lidar_2d_visual/></xacro:if>
+    <xacro:if value="${type == 'tof_imager'}"><xacro:tof_imager_visual/></xacro:if>
+    <xacro:if value="${type == 'gnss'}"><xacro:gnss_visual/></xacro:if>
+    <xacro:if value="${type not in ('lidar_2d', 'tof_imager', 'gnss')}"><xacro:marker_visual/></xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="sensor_frame" params="name type parent x y z roll pitch yaw">
+    <link name="${name}_link">
+      <xacro:sensor_visual type="${type}"/>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${name}_link"/>
+      <origin xyz="${x} ${y} ${z}" rpy="${roll} ${pitch} ${yaw}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Walk the profile's enabled_sensors list by index (xacro has no for-loop). -->
+  <xacro:macro name="add_sensors" params="i">
+    <xacro:if value="${int(i) &lt; len(sensor_names)}">
+      <xacro:property name="s" value="${p['sensors'][sensor_names[int(i)]]}"/>
+      <xacro:sensor_frame name="${sensor_names[int(i)]}" type="${s['type']}" parent="${s['parent']}"
+                          x="${s['xyz'][0]}" y="${s['xyz'][1]}" z="${s['xyz'][2]}"
+                          roll="${s['rpy'][0]}" pitch="${s['rpy'][1]}" yaw="${s['rpy'][2]}"/>
+      <xacro:add_sensors i="${int(i) + 1}"/>
+    </xacro:if>
+  </xacro:macro>
+</robot>

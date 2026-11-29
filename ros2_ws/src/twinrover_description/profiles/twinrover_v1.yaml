@@ -1,0 +1,10 @@
+# TwinRover v1: the first rover, as built for iterations 0-6 (indoor, PLA).
+extends: base.yaml
+
+name: twinrover_v1
+namespace: rover_1
+environment: indoor
+iteration: 0
+
+materials:
+  rigid: PLA

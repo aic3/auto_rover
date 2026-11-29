@@ -1,0 +1,127 @@
+# Iteration plan
+
+Build in eight iterations. Each adds one capability with the sensors it needs, updates the Unity twin to match, and ends at a measured gate. Iterations 0–6 print in PLA; iteration 7 reprints the exposed parts in ASA for outdoor use.
+
+Gate numbers are proposed targets; tighten them once the first rover is measured. Iteration 5 can run in parallel with 4 or 6, since it needs no new hardware.
+
+**Adding or reordering iterations:** iterations are numbered by order of work, not by size. To add one, insert a section here, renumber the ones after it, update the profile's `iteration` field meaning in [design.md](design.md), and record why in an ADR. Track each iteration as a GitHub milestone with an issue per checklist item.
+
+```mermaid
+flowchart TB
+  I0[0 · Sim first] -->|Nav2 clears seeded sim courses| I1[1 · Rolling chassis]
+  I1 -->|odometry < 5% on 5 m square; e-stop < 0.5 s| I2[2 · Lidar autonomy]
+  I2 -->|maps a room, reaches 10 goals| I3[3 · Near-field safety]
+  I3 -->|stops for low objects and drop-offs| I4[4 · Voice, remote, shell]
+  I4 -->|stop < 1 s; 9/10 commands| I5[5 · Learned policy]
+  I5 -->|beats Nav2 in sim and real| I6[6 · Second rover, fleet]
+  I6 -->|two rovers share a map, pass safely| I7[7 · Outdoor]
+```
+
+## Summary
+
+| Iteration | Print (PLA unless noted) | Buy | Sim and twin work | Added cost, approx. |
+| --- | --- | --- | --- | --- |
+| 0 Sim first | Tolerance coupons | Nothing; PC with Unity and ROS 2 | World, URDF, sensor twins, CI | about $20 filament |
+| 1 Rolling chassis | P01, P02, P04, P05, P18, P19; P06 tires in TPU | ESP32-S3, 4 gearmotors + encoders, 2 drivers, IMU, 3S pack + charger, power board, RC receiver, e-stop | System ID; load into twins | about $250 |
+| 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $215 |
+| 3 Near-field safety | P12 bezels; P11 bumper in TPU | 2 × VL53L5CX, 2 microswitches | ToF twin tuned; Hybrid mode | about $70 |
+| 4 Voice, remote, shell | P07, P08, P14–P17, P21, P23 | Mic array, I2S amp + speaker, LED strip | Text-injected voice, spatial audio | about $60 |
+| 5 Learned policy | None | None | Domain randomization, training, held-out worlds | $0 |
+| 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $600 per rover |
+| 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | RTK GNSS + antenna, membrane vent, ToF cover windows | Terrain, sun-degraded ToF, GNSS twin | about $300, plus an enclosed printer for ASA |
+
+One complete rover is roughly $900 across iterations 1–4 and 7. Prices are estimates; check current listings.
+
+## Printing in PLA first
+
+PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is heat: standard PLA softens roughly between 55 and 65 °C ([JLC3DP](https://jlc3dp.com/blog/pla-temperature-resistance)), and parts left in the sun on a hot day can warp within hours ([MFG Robots](https://www.mfgrobots.com/Article/mfg/3dprinting/28765.html)).
+
+- Keep PLA rovers indoors and out of hot cars until iteration 7.
+- In iteration 1, log motor-pod temperature on a long run. If pods soften or creep, reprint P04 in PETG.
+- Motor pods carry load through ribs and slots, never clamp preload, because PLA creeps.
+- Heat-set inserts go in at a lower iron temperature than in ASA; test on the coupon.
+- Tires and bumper are TPU from the start; seals wait for iteration 7.
+- One CAD model, two materials: per-material tolerance offsets live in the profile.
+
+---
+
+## Iteration 0 — Sim first
+
+**Goal:** the whole software loop running in Unity before any hardware is bought.
+
+- [ ] Install ROS 2 Lyrical and Unity 6 LTS; build `ros2_ws`
+- [ ] Unity project with the `com.twinrover.sim` package skeleton and `IRosBridge`
+- [ ] Import the URDF generated from `twinrover_v1.yaml`
+- [ ] Sensor twins: lidar, ToF, IMU, encoders, reading parameters from the profile
+- [ ] Seeded world generator with a set of test courses
+- [ ] Nav2 + slam_toolbox + EKF running against the sim
+- [ ] Print tolerance coupons in PLA and TPU; record offsets in the profile
+- [ ] CI: profile check, URDF render (done), headless Unity smoke test (when the project exists)
+
+**Gate:** Nav2 finishes the seeded sim courses with no collisions.
+
+## Iteration 1 — Rolling chassis
+
+**Goal:** a drivable rover with trustworthy odometry and safety.
+
+- [ ] CAD and print P01 tub, P02 lid, P04 pods, P05 hubs, P18–P19; P06 tires in TPU
+- [ ] Firmware: motor PID, encoders, IMU, RC receiver, e-stop, watchdog, micro-ROS
+- [ ] `twinrover_base` package: micro-ROS agent, joint_states, battery
+- [ ] System identification: wheel step response, IMU bias, encoder counts; update profile and twins
+- [ ] Log motor-pod temperature on a 20-minute run
+
+**Gate:** odometry error under 5% on a 5 m square; e-stop halts the rover in under 0.5 s.
+
+## Iteration 2 — Lidar autonomy
+
+- [ ] Print P09 mast; fit Pi 5 and LD19
+- [ ] Lidar driver config, slam_toolbox, Nav2 (indoor overlay)
+- [ ] MCAP recording with metadata; Foxglove layout
+- [ ] Unity Shadow mode; compare real and twin scans of the same pose
+
+**Gate:** maps a room and reaches 10 goals; the same config passes in sim.
+
+## Iteration 3 — Near-field safety
+
+- [ ] Print P12 bezels and P11 bumper; fit ToF imagers and microswitches
+- [ ] `TofGrid` publishing from firmware; collision monitor; twist_mux live
+- [ ] Curb detection from the lower ToF row
+- [ ] Unity Hybrid mode with virtual obstacles
+
+**Gate:** stops for low objects and drop-offs the lidar cannot see.
+
+## Iteration 4 — Voice, remote, shell
+
+- [ ] Print P07 shell, P08 fenders, P14–P17, P21 latches, P23 light pipe
+- [ ] `twinrover_voice`: wake word, speech-to-text, grammar, TTS, earcons
+- [ ] `twinrover_teleop`: gamepad, web panel, mode service
+- [ ] Light pipe shows mode; control changes announced
+
+**Gate:** "stop" acts in under 1 s; 9 of 10 commands understood in a quiet room.
+
+## Iteration 5 — Learned policy
+
+- [ ] Randomization ranges from measured system-ID values
+- [ ] Train with ML-Agents; export ONNX; `twinrover_policy` node
+- [ ] Evaluate on held-out worlds and real courses against Nav2
+
+**Gate:** the policy beats the Nav2 baseline in sim and on the rover.
+
+## Iteration 6 — Second rover, fleet
+
+- [ ] Write a variant profile; print and build the second rover
+- [ ] `rmw_zenoh` with routers; namespaces from profiles
+- [ ] `twinrover_fleet`: coordinator, `/fleet/poses`, `/fleet/events`
+- [ ] Unity spawns N rovers from profiles; Shadow mode shows the fleet
+
+**Gate:** two rovers share one map and pass each other without contact.
+
+## Iteration 7 — Outdoor
+
+- [ ] Enclosed printer; ASA tolerance coupon
+- [ ] Reprint exposed parts in ASA; print P03 gasket, P13 glands, P22 seal, P10 hood
+- [ ] RTK GNSS, global EKF, `navsat_transform`, outdoor overlay; `twinrover_v1_outdoor.yaml`
+- [ ] Unity terrain worlds, sun-degraded ToF, GNSS twin
+- [ ] Splash test with a garden hose spray; inspect inside the tub
+
+**Gate:** completes an outdoor course on GNSS; tub stays dry after the splash test.

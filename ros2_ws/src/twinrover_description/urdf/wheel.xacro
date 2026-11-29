@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!-- One driven wheel (tire + dished hub; the motor pod nests inside and is part of base_link). -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="wheel" params="prefix x y">
+    <xacro:property name="r" value="${g['wheel_radius']}"/>
+    <xacro:property name="w" value="${g['wheel_width']}"/>
+    <link name="${prefix}_wheel">
+      <visual>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${r}" length="${w}"/></geometry>
+        <material name="tpu_black"/>
+      </visual>
+      <collision>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${r}" length="${w}"/></geometry>
+      </collision>
+      <xacro:cylinder_inertia m="${p['mass']['wheel']}" r="${r}" h="${w}"/>
+    </link>
+    <joint name="${prefix}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${prefix}_wheel"/>
+      <origin xyz="${x} ${y} 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+</robot>

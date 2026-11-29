@@ -1,0 +1,13 @@
+# Architecture decision records
+
+Short records of decisions that shape the project, so later changes know what they are changing and why.
+
+- Copy [template.md](template.md) to `NNNN-short-title.md` with the next number.
+- Write one when a decision is hard to reverse, affects more than one subsystem, or changes the ROS 2 contract, a joint, or the iteration plan.
+- Never delete an ADR. To change course, write a new one that supersedes it and mark the old one "Superseded by NNNN".
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-ros2-contract-as-spine.md) | One ROS 2 contract for sim, rover and replay | Accepted |
+| [0002](0002-pla-first-asa-for-outdoor.md) | PLA for iterations 0–6, ASA for outdoor | Accepted |
+| [0003](0003-profiles-as-single-source-of-truth.md) | Robot profiles are the single source of truth | Accepted |

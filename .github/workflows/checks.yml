@@ -1,0 +1,29 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  profiles-and-urdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: pip install pyyaml xacro
+      - name: Validate every robot profile
+        working-directory: ros2_ws/src/twinrover_description
+        run: PYTHONPATH=. python -m twinrover_description.profile --check profiles
+      - name: Render the URDF for every buildable profile
+        working-directory: ros2_ws/src/twinrover_description
+        run: |
+          set -e
+          for profile in $(find profiles -name '*.yaml' ! -name 'base.yaml'); do
+            PYTHONPATH=. python -m twinrover_description.profile "$profile" --out /tmp/resolved.yaml
+            xacro urdf/twinrover.urdf.xacro profile:=/tmp/resolved.yaml > /tmp/out.urdf
+            python -c "import xml.etree.ElementTree as E; r=E.parse('/tmp/out.urdf').getroot(); print('$profile', len(r.findall('link')), 'links')"
+          done

@@ -1,0 +1,31 @@
+# Local EKF: fuses wheel odometry and IMU into odom -> base_link (REP-105).
+# Indoor and outdoor share this; outdoor adds a global EKF + navsat_transform in env/outdoor/.
+# Frame names are relative so they work under a rover namespace.
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    two_d_mode: true
+    publish_tf: true
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+
+    # Wheel odometry: trust forward velocity and yaw rate (skid-steer slips sideways).
+    odom0: wheel/odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, true,
+                   false, false, false]
+    odom0_differential: false
+
+    # IMU: yaw rate and forward acceleration. Absolute yaw stays off until the
+    # magnetometer is calibrated away from the motors.
+    imu0: imu/data
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,
+                  true,  false, false]
+    imu0_remove_gravitational_acceleration: true

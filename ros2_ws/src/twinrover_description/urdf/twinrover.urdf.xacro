@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+  TwinRover URDF, generated from a resolved robot profile.
+  Pass a profile resolved by twinrover_description.profile (the launch files do this):
+    xacro twinrover.urdf.xacro profile:=/tmp/twinrover_v1_resolved.yaml
+  Geometry, masses and sensor poses all come from the profile; nothing is hard-coded here.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="twinrover">
+  <xacro:arg name="profile" default=""/>
+  <xacro:property name="p" value="${xacro.load_yaml('$(arg profile)')}"/>
+  <xacro:property name="g" value="${p['geometry']}"/>
+  <xacro:property name="sensor_names" value="${p['enabled_sensors']}"/>
+
+  <xacro:include filename="common.xacro"/>
+  <xacro:include filename="chassis.xacro"/>
+  <xacro:include filename="wheel.xacro"/>
+  <xacro:include filename="sensors/sensor_frames.xacro"/>
+
+  <xacro:chassis/>
+
+  <xacro:wheel prefix="front_left"  x="${g['wheelbase'] / 2}"  y="${g['track'] / 2}"/>
+  <xacro:wheel prefix="front_right" x="${g['wheelbase'] / 2}"  y="${-g['track'] / 2}"/>
+  <xacro:wheel prefix="rear_left"   x="${-g['wheelbase'] / 2}" y="${g['track'] / 2}"/>
+  <xacro:wheel prefix="rear_right"  x="${-g['wheelbase'] / 2}" y="${-g['track'] / 2}"/>
+
+  <xacro:add_sensors i="0"/>
+</robot>

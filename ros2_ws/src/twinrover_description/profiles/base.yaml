@@ -1,0 +1,130 @@
+# TwinRover base profile: the common core every rover inherits.
+#
+# A profile is the single source of truth for one rover: it drives the URDF,
+# the Unity twin, the CAD parameters and the runtime config.
+# Units: metres, radians, kilograms, seconds (REP-103). Frames follow REP-105.
+#
+# Child profiles say `extends: <relative path>` and override only what differs.
+# Dicts merge key by key; lists and scalars replace. See CONTRIBUTING.md.
+
+schema_version: 1
+
+name: twinrover_base
+namespace: rover
+environment: indoor            # indoor | outdoor
+iteration: 0                   # current build iteration, see docs/iterations.md
+
+geometry:
+  # base_link sits on the wheel axle plane, centred between the four wheels.
+  wheel_radius: 0.050
+  wheel_width: 0.036
+  wheelbase: 0.140             # front-to-rear axle distance
+  track: 0.202                 # left-to-right wheel centre distance
+  ground_clearance: 0.040
+  tub: {length: 0.190, width: 0.160, height: 0.050}
+  lid_thickness: 0.004
+  shell: {length: 0.205, width: 0.176, height: 0.060, z_bottom: 0.062}   # z from ground
+
+mass:
+  body: 2.6                    # tub, lid, shell, electronics, battery (estimate; weigh and update)
+  wheel: 0.15                  # tire + hub + share of pod (estimate)
+
+drive:
+  type: skid_steer
+  motors: 4
+  encoder_counts_per_wheel_rev: null   # set from the chosen gearmotor in iteration 1
+  max_speed: 0.6               # m/s, proposed
+  max_yaw_rate: 2.0            # rad/s, proposed
+
+materials:
+  rigid: PLA                   # PLA for iterations 0-6, ASA for iteration 7
+  flexible: TPU95A
+  # Per-material offsets measured from the tolerance coupon (iteration 0).
+  tolerances:
+    PLA: {hole_offset: null, insert_bore: null, latch_clearance: null}
+    ASA: {hole_offset: null, insert_bore: null, latch_clearance: null}
+
+# Every sensor is a frame on the robot plus parameters its driver and Unity twin share.
+# Add a sensor: one entry here, one xacro macro (if a new type), one Unity twin, one
+# contract entry. See CONTRIBUTING.md "Add a sensor".
+sensors:
+  lidar:
+    type: lidar_2d
+    model: LDROBOT LD19
+    enabled: true
+    parent: base_link
+    xyz: [0.0, 0.0, 0.095]
+    rpy: [0.0, 0.0, 0.0]
+    topic: scan
+    params: {range_min: 0.02, range_max: 12.0, rate_hz: 10, samples_per_scan: 450, noise_std: 0.010, masked_angles_deg: []}
+  tof_left:
+    type: tof_imager
+    model: ST VL53L5CX
+    enabled: true
+    parent: base_link
+    xyz: [0.100, 0.049, 0.020]
+    rpy: [0.0, 0.17, 0.349]
+    topic: tof/left
+    params: {zones: 8, fov_deg: 45, range_max: 4.0, rate_hz: 15}
+  tof_right:
+    type: tof_imager
+    model: ST VL53L5CX
+    enabled: true
+    parent: base_link
+    xyz: [0.100, -0.049, 0.020]
+    rpy: [0.0, 0.17, -0.349]
+    topic: tof/right
+    params: {zones: 8, fov_deg: 45, range_max: 4.0, rate_hz: 15}
+  imu:
+    type: imu
+    model: BNO085
+    enabled: true
+    parent: base_link
+    xyz: [0.0, 0.0, 0.010]
+    rpy: [0.0, 0.0, 0.0]
+    topic: imu/data
+    params: {rate_hz: 100}
+  bumper:
+    type: contact
+    model: microswitch x2
+    enabled: true
+    parent: base_link
+    xyz: [0.105, 0.0, -0.015]
+    rpy: [0.0, 0.0, 0.0]
+    topic: bumper
+    params: {}
+  gnss:
+    type: gnss
+    model: u-blox ZED-F9P
+    enabled: false
+    parent: base_link
+    xyz: [0.046, 0.041, 0.060]
+    rpy: [0.0, 0.0, 0.0]
+    topic: gnss/fix
+    params: {rate_hz: 5}
+  mic:
+    type: microphone
+    model: mic array
+    enabled: true
+    parent: base_link
+    xyz: [-0.048, 0.045, 0.060]
+    rpy: [0.0, 0.0, 0.0]
+    topic: audio/in
+    params: {}
+  speaker:
+    type: speaker
+    model: 3 W + I2S amp
+    enabled: true
+    parent: base_link
+    xyz: [0.0, 0.075, 0.035]
+    rpy: [0.0, 0.0, 1.5708]
+    topic: audio/out
+    params: {}
+
+voice:
+  wake_word: rover
+  fleet_wake_word: all rovers
+  tts_voice: null
+
+status_light:
+  color: "#7FD1C7"
