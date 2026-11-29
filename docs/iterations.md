@@ -23,14 +23,14 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | 0 Sim first | Tolerance coupons | Nothing; PC with Unity and ROS 2 | World, URDF, sensor twins, CI | about $20 filament |
 | 1 Rolling chassis | P01, P02, P04, P05, P18, P19; P06 tires in TPU | ESP32-S3, 4 gearmotors + encoders, 2 drivers, IMU, 3S pack + charger, power board, RC receiver, e-stop | System ID; load into twins | about $250 |
-| 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $255 |
+| 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $215 |
 | 3 Near-field safety | P12 bezels; P11 bumper in TPU | 2 × VL53L5CX, 2 microswitches | ToF twin tuned; Hybrid mode | about $70 |
 | 4 Voice, remote, shell | P07, P08, P14–P17, P21, P23 | Mic array, I2S amp + speaker, LED strip | Text-injected voice, spatial audio | about $60 |
 | 5 Learned policy | None | None | Domain randomization, training, held-out worlds | $0 |
-| 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $640 per rover |
+| 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $600 per rover |
 | 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | Membrane vent, ToF cover windows, sealed connectors | Terrain worlds, sun-degraded ToF | about $50, plus an enclosed printer for ASA |
 
-One complete rover is roughly $710 across iterations 1–4 and 7. GNSS is not included; it is an optional add-on (about $250, see the end of this page). Prices are estimates; check current listings.
+One complete v1 rover is roughly $640 across iterations 1–4 and 7. The later GNSS add-on (about $250, see the end of this page) brings it to about $890. Prices are estimates; check current listings.
 
 ## Printing in PLA first
 
