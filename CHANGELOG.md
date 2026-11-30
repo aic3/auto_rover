@@ -6,6 +6,8 @@ All notable changes, newest first. Group entries by iteration; note contract ver
 
 ### Iteration 0 — Sim first
 
+- Added a writing style (US English, plain words) to CONTRIBUTING.md, a `CLAUDE.md` that applies it to Claude Code, and a CI prose check, `tools/check_prose.py`. Converted the existing British spellings.
+- Took GNSS out of the v1 platform. RTK GNSS is now an optional add-on for later ([ADR 0004](docs/adr/0004-gnss-as-optional-add-on.md)), and in iteration 7 the rover uses lidar SLAM outdoors. The BOM still lists the GNSS board and the Pi camera as later-phase items, so a v1 rover comes to about $640.
 - Seeded the repository with the design, iteration plan, ROS 2 contract v1.0, parts registry (P01–P23, joints A–K), BOM and design boards.
 - Robot profiles with inheritance: `base`, `twinrover_v1`, `twinrover_v1_outdoor`, `variants/scout`; validator in `twinrover_description.profile`.
 - URDF generated from the profile, with sensors as plug-in frames.

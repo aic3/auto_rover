@@ -1,5 +1,5 @@
 # Local EKF: fuses wheel odometry and IMU into odom -> base_link (REP-105).
-# Indoor and outdoor share this; outdoor adds a global EKF + navsat_transform in env/outdoor/.
+# Indoor and outdoor share this file. Only the optional GNSS add-on adds a global EKF + navsat_transform, in env/outdoor/.
 # Frame names are relative so they work under a rover namespace.
 ekf_filter_node:
   ros__parameters:

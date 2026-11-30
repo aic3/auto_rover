@@ -5,7 +5,7 @@
 
 ## Context
 
-The rover must eventually run outdoors, where UV and heat rule out PLA and favour ASA. But early iterations change parts often, ASA needs an enclosed printer, and most work is indoors.
+The rover must eventually run outdoors, where UV and heat rule out PLA and favor ASA. But early iterations change parts often, ASA needs an enclosed printer, and most work is indoors.
 
 ## Decision
 

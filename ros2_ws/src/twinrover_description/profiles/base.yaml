@@ -2,7 +2,7 @@
 #
 # A profile is the single source of truth for one rover: it drives the URDF,
 # the Unity twin, the CAD parameters and the runtime config.
-# Units: metres, radians, kilograms, seconds (REP-103). Frames follow REP-105.
+# Units: meters, radians, kilograms, seconds (REP-103). Frames follow REP-105.
 #
 # Child profiles say `extends: <relative path>` and override only what differs.
 # Dicts merge key by key; lists and scalars replace. See CONTRIBUTING.md.
@@ -15,11 +15,11 @@ environment: indoor            # indoor | outdoor
 iteration: 0                   # current build iteration, see docs/iterations.md
 
 geometry:
-  # base_link sits on the wheel axle plane, centred between the four wheels.
+  # base_link sits on the wheel axle plane, centered between the four wheels.
   wheel_radius: 0.050
   wheel_width: 0.036
   wheelbase: 0.140             # front-to-rear axle distance
-  track: 0.202                 # left-to-right wheel centre distance
+  track: 0.202                 # left-to-right wheel center distance
   ground_clearance: 0.040
   tub: {length: 0.190, width: 0.160, height: 0.050}
   lid_thickness: 0.004
@@ -93,7 +93,7 @@ sensors:
     rpy: [0.0, 0.0, 0.0]
     topic: bumper
     params: {}
-  gnss:
+  gnss:                        # optional add-on, not in v1 (ADR 0004)
     type: gnss
     model: u-blox ZED-F9P
     enabled: false

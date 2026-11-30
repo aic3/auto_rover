@@ -20,9 +20,9 @@ Prices are approximate estimates in USD unless a source is linked; check current
 | Mic array | 1 | 35 | 4 | ReSpeaker class |
 | I2S amp + 3 W speaker | 1 | 12 | 4 | MAX98357A class |
 | LED strip for light pipe, mesh for grilles | 1 | 10 | 4 | |
-| RTK GNSS board + antenna | 1 | 250 | 7 | Needs NTRIP or your own base for corrections |
 | ASA filament | ~1 kg | 30 | 7 | Enclosed printer required |
 | Membrane vent, ToF cover windows, sealed connectors | 1 set | 20 | 7 | |
-| Pi Camera Module 3 (optional) | 1 | 25 | later | Vision policies |
+| RTK GNSS board + antenna | 1 | 250 | Later: GNSS add-on | Only needed for open outdoor areas ([ADR 0004](adr/0004-gnss-as-optional-add-on.md)). Needs NTRIP or your own base station for corrections |
+| Pi Camera Module 3 | 1 | 25 | Later | Vision policies |
 
-**Approximate total:** about $900 for a complete indoor-and-outdoor rover with voice, excluding the optional camera, an RC transmitter and a gamepad. The base station is any laptop or mini PC running ROS 2.
+**Approximate total:** a v1 rover comes to about $640. That covers iterations 0–7, indoor and outdoor, with voice. Adding the GNSS brings it to about $890, and the camera to about $915. The RC transmitter and gamepad aren't included. The base station is any laptop or mini PC running ROS 2.

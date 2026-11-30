@@ -6,9 +6,23 @@ This project grows in iterations ([docs/iterations.md](docs/iterations.md)) and 
 
 - Work on a branch named `it<N>/<short-topic>` (e.g. `it1/motor-pid`) or `fix/<topic>`; open a pull request to `main`.
 - One iteration = one GitHub milestone; each checklist item in the iteration plan is an issue.
-- Fill in the PR template. CI must pass: profile validation and URDF render.
+- Fill in the PR template. CI must pass: profile validation, URDF render and the prose check.
 - Add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 - Decisions that are hard to reverse or cross subsystems get an ADR ([docs/adr/](docs/adr/)).
+
+## Writing style
+
+Everything we write goes in this repository's voice: docs, ADRs, code comments, YAML comments, commit messages, and PR and issue text. Write it the way you'd explain it to a teammate. That applies whether a person or a tool wrote the first draft.
+
+- **US English.** color, center, meter, gray, tire, aluminum, license, favor, behavior, catalog. Use -ize (randomize, quantize, organize), -yze (analyze) and a single l (modeled, labeling, traveled).
+- **Plain words.** Say "use", not "utilize" or "leverage". Drop filler such as "in order to", "it's worth noting" and "seamless". Skip hype words like "cutting-edge", "game-changer" and "state-of-the-art". If something is good, say what it does. <!-- prose-ok: lists the words to avoid -->
+- **Full sentences in prose.** One idea per sentence, and keep most sentences short. Don't chain clauses with semicolons. Tables, checklists and code comments can stay terse.
+- **Talk to the reader.** Write "we" for project decisions ("We print in PLA first") and "you" for instructions ("Run the profile check").
+- **Be concrete.** Give numbers with units (12 m, 0.5 s, about $250), name the part or file, and say what's measured versus proposed.
+- **Sentence-case headings**, ISO dates (2026-11-29), SI units with a space before the symbol.
+- **No emoji or exclamation marks** in docs.
+
+CI runs `python3 tools/check_prose.py`, which flags British spellings and the filler phrases above. It can't judge tone, so reviewers still read for that. If a line has to keep a flagged word, such as a product name or a quote, add `prose-ok` to that line.
 
 ## Add a sensor
 

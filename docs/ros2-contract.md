@@ -34,7 +34,7 @@
 | `cmd_vel` | geometry_msgs/Twist | Collision monitor → ESP32 | Collision monitor → Unity drive | 1.0 |
 | `odometry/filtered` | nav_msgs/Odometry | robot_localization | Same | 1.0 |
 | `robot_description`, `tf`, `tf_static` | URDF, TF | robot_state_publisher | Same | 1.0 |
-| `gnss/fix` | sensor_msgs/NavSatFix | GNSS driver | Unity GNSS twin | 1.0 (iteration 7) |
+| `gnss/fix` | sensor_msgs/NavSatFix | GNSS driver | Unity GNSS twin | 1.0, reserved for the GNSS add-on |
 | `audio/in`, `audio/out` | TBD (iteration 4) | Mic / speaker nodes | Unity text injection, spatial audio | planned |
 | `ground_truth/pose` | geometry_msgs/PoseStamped | Mocap / AprilTags | Unity | 1.0 |
 

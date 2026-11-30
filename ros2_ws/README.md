@@ -32,7 +32,7 @@ Create each when its iteration starts, with the `twinrover_` prefix, so the layo
 | `twinrover_teleop` | Gamepad and web teleop, mode service | 4 |
 | `twinrover_policy` | ONNX policy runtime node | 5 |
 | `twinrover_fleet` | Coordinator, `/fleet/*` topics, Zenoh router config | 6 |
-| `twinrover_gnss` | GNSS driver config, global EKF, navsat_transform | 7 |
+| `twinrover_gnss` | GNSS driver config, global EKF, navsat_transform | GNSS add-on |
 
 ## Profiles
 
