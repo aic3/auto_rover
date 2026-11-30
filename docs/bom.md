@@ -22,7 +22,7 @@ Prices are approximate estimates in USD unless a source is linked; check current
 | LED strip for light pipe, mesh for grilles | 1 | 10 | 4 | |
 | ASA filament | ~1 kg | 30 | 7 | Enclosed printer required |
 | Membrane vent, ToF cover windows, sealed connectors | 1 set | 20 | 7 | |
-| RTK GNSS board + antenna | 1 | 250 | Later: GNSS add-on | For open outdoor areas ([ADR 0004](adr/0004-gnss-as-optional-add-on.md)); needs NTRIP or your own base for corrections |
+| RTK GNSS board + antenna | 1 | 250 | Later: GNSS add-on | Only needed for open outdoor areas ([ADR 0004](adr/0004-gnss-as-optional-add-on.md)). Needs NTRIP or your own base station for corrections |
 | Pi Camera Module 3 | 1 | 25 | Later | Vision policies |
 
-**Approximate total:** about $640 for the v1 rover (iterations 0–7: indoor and outdoor, with voice). The later phases add the GNSS (about $890 in total) and the camera (about $915). RC transmitter and gamepad are not included. The base station is any laptop or mini PC running ROS 2.
+**Approximate total:** a v1 rover comes to about $640. That covers iterations 0–7, indoor and outdoor, with voice. Adding the GNSS brings it to about $890, and the camera to about $915. The RC transmitter and gamepad aren't included. The base station is any laptop or mini PC running ROS 2.

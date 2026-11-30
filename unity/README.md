@@ -12,7 +12,7 @@ unity/
       Runtime/
         Bridge/                     IRosBridge interface + ROS-TCP-Connector implementation
         Robot/                      Profile loader, URDF import glue, skid-steer drive model
-        Sensors/                    One twin per sensor type: Lidar2D, TofImager, Imu, Encoder; Gnss for the add-on
+        Sensors/                    One twin per sensor type: Lidar2D, TofImager, Imu, Encoder, plus Gnss for the add-on
         Modes/                      Sim, Shadow, Hybrid, Replay
         World/                      Seeded procedural world generator
         Fleet/                      Spawn N rovers from profiles

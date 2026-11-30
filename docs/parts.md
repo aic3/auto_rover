@@ -28,7 +28,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P13 | Cable gland body + cap | ASA + TPU ring | 4 | B | rA | It 7 | Threads printed vertical |
 | P14 | Speaker box | ASA | 1 | J | rA | It 4 | Sealed box, fires at flank grille |
 | P15 | Mic pod | ASA + TPU | 1 + 4 | J | rA | It 4 | Under top mic holes; TPU isolators |
-| P16 | GNSS antenna mount | ASA | 1 | J | rA | Add-on | Optional; print only with the GNSS add-on. Antenna sees sky through 2 mm shell |
+| P16 | GNSS antenna mount | ASA | 1 | J | rA | Add-on | Optional: print it only with the GNSS add-on. The antenna sees the sky through the 2 mm shell |
 | P17 | E-stop body + collar | ASA, red cap | 1 | J | rA | It 1 | Collar seals at the shell |
 | P18 | Battery tray | PETG | 1 | tub floor | rA | It 1 | Sized to the 3S pack |
 | P19 | Electronics plate | PETG | 1 | tub floor | rA | It 1 | Pi 5, ESP32, drivers, RC receiver; space for the GNSS add-on |

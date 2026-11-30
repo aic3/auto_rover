@@ -30,7 +30,7 @@ flowchart TB
 | 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $600 per rover |
 | 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | Membrane vent, ToF cover windows, sealed connectors | Terrain worlds, sun-degraded ToF | about $50, plus an enclosed printer for ASA |
 
-One complete v1 rover is roughly $640 across iterations 1–4 and 7. The later GNSS add-on (about $250, see the end of this page) brings it to about $890. Prices are estimates; check current listings.
+A complete v1 rover costs roughly $640 across iterations 1–4 and 7. The GNSS add-on (about $250, described at the end of this page) brings that to about $890. Prices are estimates; check current listings.
 
 ## Printing in PLA first
 
@@ -124,11 +124,11 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [ ] Unity terrain worlds with walls and fences in lidar range; sun-degraded ToF
 - [ ] Splash test with a garden hose spray; inspect inside the tub
 
-**Gate:** completes a mapped outdoor course (a yard or patio with walls, fences or buildings in lidar range) on lidar SLAM; tub stays dry after the splash test.
+**Gate:** completes a mapped outdoor course on lidar SLAM (a yard or patio with walls, fences or buildings within lidar range), and the tub stays dry after the splash test.
 
 ## Later — GNSS add-on (optional)
 
-Not part of v1 ([ADR 0004](adr/0004-gnss-as-optional-add-on.md)). Add it when a rover must work in open areas with nothing in lidar range. The mount (P16), the `gnss` sensor entry and the `gnss/fix` topic are already reserved, so no redesign is needed.
+This isn't part of v1 ([ADR 0004](adr/0004-gnss-as-optional-add-on.md)). Add it when a rover needs to work in open areas where nothing is within lidar range. The mount (P16), the `gnss` sensor entry and the `gnss/fix` topic are already reserved, so it won't need a redesign.
 
 - [ ] Buy an RTK GNSS board + antenna (about $250, ZED-F9P class) and arrange NTRIP corrections
 - [ ] Print P16; set `sensors.gnss.enabled: true` in the outdoor profile
