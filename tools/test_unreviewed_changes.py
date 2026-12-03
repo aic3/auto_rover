@@ -1,5 +1,6 @@
 """Tests for tools/unreviewed_changes.sh, each in a scratch git repo."""
 
+import os
 import pathlib
 import subprocess
 
@@ -139,3 +140,14 @@ def test_non_ascii_status_files_pass(repo):
     reviewed = reviewed_head(repo)
     commit(repo, "status review", {"docs/status/0001-ü.md": "review\n"})
     assert check(repo, reviewed) == (0, "")
+
+
+def test_a_failing_sort_fails_closed(repo, tmp_path_factory):
+    reviewed = reviewed_head(repo)
+    commit(repo, "sneaky", {"src/core.py": "changed\n"})
+    fake = tmp_path_factory.mktemp("bin")
+    (fake / "sort").write_text("#!/bin/sh\nexit 3\n")
+    (fake / "sort").chmod(0o755)
+    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}"}
+    result = subprocess.run(["bash", str(SCRIPT), reviewed, "main"], cwd=repo, capture_output=True, text=True, env=env)
+    assert result.returncode == 2

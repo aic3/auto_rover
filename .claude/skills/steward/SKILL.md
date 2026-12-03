@@ -37,16 +37,20 @@ Merge it yourself once all of these hold:
 - The branch has a status review for this stage, and nothing changed after the last reviewed commit except `docs/status/` and clean merges from `main`. Find the reviewed commit and run the check:
 
   ```bash
+  HEAD_SHA=$(gh api repos/aic3/auto_rover/pulls/N --jq .head.sha)
   REVIEWED=$(gh api repos/aic3/auto_rover/pulls/N/reviews --paginate \
     --jq '[.[] | select(.body | test("^## PR [0-9]+ (re-)?review"))] | last | .commit_id')
-  git fetch origin main
+  git fetch origin main "pull/N/head"
+  git checkout -q --detach "$HEAD_SHA"
   tools/unreviewed_changes.sh "$REVIEWED"
   ```
+
+  Read `HEAD_SHA` once and use it for every condition below and for the merge, so a push that lands while you check can't slip through.
 
   Every reply on a review thread is also a review in that API, with the head commit at the time of the reply as its `commit_id`, so filter on the `pr-review` heading as above. The script must exit 0. It exits 1 and prints each unreviewed change if there is one: a file outside `docs/status/` (renames included), a merge that isn't from `main`, an octopus merge, or a hand edit inside a merge. Re-review those first. It exits 2 if `REVIEWED` isn't a commit on the branch, for example `null` when no review matched, or if git fails.
 - Each of the four CI jobs, `prose`, `profiles-and-urdf`, `python-tests` and `ros2-build`, has a run with conclusion `success` on the head commit (`gh api repos/aic3/auto_rover/commits/HEAD_SHA/check-runs`). A `skipped` run doesn't count: the `pull_request` run skips its jobs for our own branches, because the `push` run covers that commit.
 - The branch contains the current `main` (`gh api repos/aic3/auto_rover/compare/main...HEAD_SHA` shows `behind_by` 0). Push runs test the branch head, not the merge, so if `main` moved, merge it into the branch and wait for CI again.
-- GitHub reports no conflict (`mergeable_state` is `clean`).
+- GitHub reports no conflict (`mergeable_state` is `clean`). GitHub works this out in the background, so if it reads `unstable` while all four jobs show `success`, ask again after a minute before you treat it as a block.
 - The latest review's verdict is Approve or Approve with suggestions, no `issue` finding is unresolved, and every review thread is answered.
 - No one asked in chat or on the PR to hold it.
 

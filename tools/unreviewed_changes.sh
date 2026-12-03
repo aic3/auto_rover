@@ -32,7 +32,7 @@ report() { echo "$1"; found=1; }
 
 # Capture each git call first: a failure inside a process substitution or a
 # for-loop word list wouldn't stop the script.
-if ! files="$(g log --first-parent --no-merges --no-renames --format= --name-only "$reviewed..HEAD")"; then
+if ! files="$(g log --first-parent --no-merges --no-renames --format= --name-only "$reviewed..HEAD" | sort -u)"; then
   exit 2
 fi
 if ! merges="$(g rev-list --first-parent --merges "$reviewed..HEAD")"; then
@@ -46,12 +46,14 @@ while IFS= read -r file; do
     "" | docs/status/*) ;;
     *) report "changed: $file" ;;
   esac
-done <<<"$(sort -u <<<"$files")"
+done <<<"$files"
 
 # Merges must bring in main and nothing else, with no hand edits.
 for merge in $merges; do
-  parents="$(g rev-list --no-walk --parents "$merge" | wc -w)"
-  if [ "$parents" -gt 3 ]; then
+  if ! parents="$(g rev-list --no-walk --parents "$merge")"; then
+    exit 2
+  fi
+  if [ "$(wc -w <<<"$parents")" -gt 3 ]; then
     report "octopus merge: $merge"      # --remerge-diff can't check these
     continue
   fi
