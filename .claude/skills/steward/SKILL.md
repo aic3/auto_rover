@@ -20,7 +20,7 @@ Each time you're woken on the PR, read it at its head commit and deal with every
 
 - **Merge conflict.** Merge `main` into the branch and push. Never rebase, amend or force-push a branch with a PR open.
 - **Red CI.** Find the root cause from the job log (`gh api repos/aic3/auto_rover/actions/jobs/JOB_ID/logs`). Reproduce it locally when you can, fix it, and show the same check passing before you push. "Flaky" isn't a root cause. Re-run a job at most once. Never skip, disable or loosen a test to get green.
-- **Review findings.** Fix every `issue (blocking)` and `issue (non-blocking)`, answer every `question`, and take the suggestions that are worth it. Reply on each thread either way. Then re-review the new commits with the `pr-review` skill.
+- **Review findings.** Fix every `issue (blocking)` and `issue (non-blocking)`, answer every `question`, and take the suggestions that are worth it. Reply on each thread either way, but leave review threads open: the re-review resolves each one once it has checked the fix. Then re-review the new commits with the `pr-review` skill.
 - **Comments from people.** Do small asks, reply on the thread with what changed and the commit, and resolve the thread. If someone asks for a larger change, such as a redesign or a contract change, reply with a proposal and ask the owner in chat before doing it.
 - **Bot comments.** Check the finding before acting on it. Fix what's real, and reply with what you traced when it isn't.
 
@@ -34,7 +34,13 @@ Once the findings are fixed and the re-review is done, write the stage's status 
 
 Merge it yourself once all of these hold:
 
-- The branch has a status review for this stage, and nothing but `docs/status/` and merges from `main` changed after the last reviewed commit. Check with `git diff --name-only <last reviewed head>..HEAD`, after `git fetch origin main`, and ignore files that came in with a merge from `main`.
+- The branch has a status review for this stage, and nothing but `docs/status/` changed after the last reviewed commit, apart from clean merges from `main`. The reviewed commit is the `commit_id` of the latest `pr-review` review (`gh api repos/aic3/auto_rover/pulls/N/reviews`). Run both checks below. The first must list only `docs/status/` files, and the second must print nothing. The second catches edits made inside a merge commit, such as a conflict resolution, and needs git 2.36 or newer.
+
+  ```bash
+  git log --first-parent --no-merges --format= --name-only REVIEWED..HEAD | sort -u
+  for m in $(git rev-list --first-parent --merges REVIEWED..HEAD); do git show --remerge-diff --format= --name-only "$m"; done
+  ```
+
 - Each of the four CI jobs, `prose`, `profiles-and-urdf`, `python-tests` and `ros2-build`, has a run with conclusion `success` on the head commit (`gh api repos/aic3/auto_rover/commits/HEAD_SHA/check-runs`). A `skipped` run doesn't count: the `pull_request` run skips its jobs for our own branches, because the `push` run covers that commit.
 - The branch contains the current `main` (`gh api repos/aic3/auto_rover/compare/main...HEAD_SHA` shows `behind_by` 0). Push runs test the branch head, not the merge, so if `main` moved, merge it into the branch and wait for CI again.
 - GitHub reports no conflict (`mergeable_state` is `clean`).

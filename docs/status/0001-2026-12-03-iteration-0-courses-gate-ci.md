@@ -9,16 +9,18 @@
 - **Seeded courses.** The new `twinrover_eval` package generates clutter, rooms and slalom courses from a kind and a seed, byte for byte the same each time. Each course is checked for clearance against the rover's footprint: 0.240 × 0.238 m, a 0.169 m radius, plus a 0.05 m margin. The six iteration-0 courses are committed, and CI fails if they drift from the generator.
 - **Gate runner and scoring.** A ROS 2 node sends each course goal to Nav2's `navigate_to_pose`, counts bumper presses as collisions, and measures the stop error against `ground_truth/pose`. A scorer applies the gate's pass limits: 0.25 m tolerance, 0 collisions, 120 s per goal. The logic that needs no ROS is unit-tested. The runner itself hasn't driven a rover yet, because that needs the Unity sim.
 - **Profile helpers.** `footprint()` gives the rover's size from its profile. `profiles_dir()`, `find_profile()`, `--list` and `--get` are now the one way the tools, CI and the smoke test find profiles.
-- **CI.** Four jobs run on every push: `prose`, `profiles-and-urdf`, `python-tests` and `ros2-build`. `ros2-build` builds the workspace with colcon in a ROS 2 Lyrical container, runs `colcon test` (109 tests, 0 failures on b0db580), and launches bringup for every buildable profile. Then it checks that the four core topics have publishers.
+- **CI.** Four jobs run on every push: `prose`, `profiles-and-urdf`, `python-tests` and `ros2-build`. `ros2-build` builds the workspace with colcon in a ROS 2 Lyrical container, runs `colcon test`, and launches bringup for every buildable profile. Then it checks that the four core topics have publishers.
 - **Process.** `pr-review` and `steward` skills take every PR from opened to merged, and `status-review` writes this file. `tools/roadmap_status.py` builds the roadmap section below.
 
 ## Changes since the previous review
 
 - New package `twinrover_eval`, with 4 modules (one of them a ROS node), 3 console scripts and 81 tests. `twinrover_description` gained profile helpers and its first 28 tests.
-- CI grew from 1 job to 4. It runs on a push to any branch, and same-repo pull requests skip the duplicate `pull_request` run.
+- CI grew from 2 jobs to 4. It runs on a push to any branch, and same-repo pull requests skip the duplicate `pull_request` run.
 - Process: Claude reviews every PR in a fresh agent, fixes what the review finds, and merges once CI is green. This is the owner's choice from 2026-12-03, recorded in `CLAUDE.md`. Each stage now ends with a status review.
-- Two review rounds found 15 findings:
-  - Fixed: F1 to F3 and F6 to F15. They include a namespace hard-coded in the gate runner, runner logic with no tests, three copies of gate-file loading, CI running twice per commit, a smoke test that couldn't catch a missing publisher, and a roadmap item ticked too early.
+- Three review rounds found 18 findings:
+  - Fixed and confirmed by a re-review: F1 to F3, F6 to F8, F10, F11 and F13 to F15. They include a namespace hard-coded in the gate runner, runner logic with no tests, three copies of gate-file loading, CI running twice per commit, a smoke test that couldn't catch a missing publisher, and a roadmap item ticked too early.
+  - Partly fixed and accepted: F9. The tools share one profile lookup, and the launch files keep the ament index lookup, which is right at launch time.
+  - Fixed in the last round: F12 and F16 (the steward's merge checks now name the runs that count and catch unreviewed code after the review), F17 (the roadmap checklist changes with the code, not with the status review), and F18 (four wrong facts in this file).
   - Open by design: F4 asks the owner to confirm the merge rule in their own words. F5 defines the frame and QoS of `ground_truth/pose` in the contract, which we'll do with the sim bridge.
 - One CI failure: the new publisher check returned 141 under `pipefail` because `grep -q` closed the pipe early. It's fixed in b0db580, and the root cause was reproduced locally.
 
@@ -144,5 +146,5 @@ Still open in Iteration 0 — Sim first:
 - Nothing has run against Nav2, Unity or hardware yet. The gate runner's timeout and cancel path will first run on the first real gate run.
 - The owner hasn't confirmed the merge rule on the PR in their own words (F4).
 - The frame and QoS of `ground_truth/pose` aren't in the contract yet (F5).
-- This PR was about 4 times the 400-line size we aim for. Next stages should split into smaller PRs.
+- This PR added about 2,300 lines not counting the generated courses, close to 6 times the 400 lines we aim for. Next stages should split into smaller PRs.
 - Clearance checks cost about 75 ms per grid indoors. A large outdoor course in iteration 7 may need numpy.
