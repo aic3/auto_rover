@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Launch bringup for one profile, check that its topics come up under the
+# profile's namespace, then shut it down. Run from ros2_ws after sourcing
+# install/setup.bash:
+#
+#   scripts/smoke_bringup.sh                          # twinrover_v1, namespace rover_1
+#   scripts/smoke_bringup.sh variants/scout.yaml scout
+#
+# CI runs this against every buildable profile. It needs no sim or hardware:
+# joint_state_publisher stands in for the wheel joints.
+set -euo pipefail
+
+profile="${1:-twinrover_v1.yaml}"
+namespace="${2:-rover_1}"
+share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
+log="$(mktemp)"
+
+ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true >"$log" 2>&1 &
+launch_pid=$!
+trap 'kill -INT "$launch_pid" 2>/dev/null || true; wait "$launch_pid" 2>/dev/null || true' EXIT
+
+expected=("/$namespace/robot_description" "/$namespace/joint_states" "/$namespace/cmd_vel_mux" "/$namespace/odometry/filtered")
+for _ in $(seq 1 30); do
+  topics="$(ros2 topic list 2>/dev/null || true)"
+  missing=()
+  for topic in "${expected[@]}"; do
+    grep -qx "$topic" <<<"$topics" || missing+=("$topic")
+  done
+  if [ "${#missing[@]}" -eq 0 ]; then
+    echo "ok  $profile: ${expected[*]}"
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "FAIL  $profile: missing ${missing[*]}" >&2
+echo "--- topics ---" >&2; echo "$topics" >&2
+echo "--- launch log ---" >&2; cat "$log" >&2
+exit 1

@@ -1,0 +1,159 @@
+"""Tests for the robot profile loader: inheritance, merge rules and validation."""
+
+import pathlib
+
+import pytest
+import yaml
+
+from twinrover_description import profile as prof
+
+PROFILES = pathlib.Path(__file__).resolve().parent.parent / "profiles"
+
+
+def write(tmp_path, name, data):
+    path = tmp_path / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data))
+    return path
+
+
+def minimal(**overrides):
+    """A small valid profile we can break one field at a time."""
+    data = {
+        "schema_version": 1,
+        "name": "test",
+        "namespace": "test",
+        "environment": "indoor",
+        "geometry": {
+            "wheel_radius": 0.05, "wheel_width": 0.036, "wheelbase": 0.14, "track": 0.2,
+            "tub": {"length": 0.19, "width": 0.16, "height": 0.05},
+            "lid_thickness": 0.004, "shell": {"length": 0.2, "width": 0.17, "height": 0.06},
+        },
+        "mass": {"body": 2.6, "wheel": 0.15},
+        "sensors": {
+            "lidar": {"type": "lidar_2d", "parent": "base_link", "xyz": [0, 0, 0.1], "rpy": [0, 0, 0]},
+        },
+    }
+    data.update(overrides)
+    return data
+
+
+# --- the real profiles -------------------------------------------------------
+
+@pytest.mark.parametrize("path", sorted(PROFILES.rglob("*.yaml")), ids=lambda p: p.name)
+def test_every_shipped_profile_validates(path):
+    loaded = prof.load_profile(path)
+    assert loaded["enabled_sensors"], "a rover with no sensors is almost certainly a mistake"
+
+
+def test_v1_inherits_from_base_and_overrides_namespace():
+    v1 = prof.load_profile(PROFILES / "twinrover_v1.yaml")
+    assert v1["namespace"] == "rover_1"
+    assert v1["geometry"]["wheelbase"] == pytest.approx(0.140)   # from base.yaml
+
+
+def test_gnss_is_off_on_every_v1_profile():
+    # ADR 0004: GNSS is an optional add-on, not part of v1.
+    for name in ("twinrover_v1.yaml", "twinrover_v1_outdoor.yaml", "variants/scout.yaml"):
+        assert "gnss" not in prof.load_profile(PROFILES / name)["enabled_sensors"], name
+
+
+def test_variant_changes_only_what_it_overrides():
+    v1 = prof.load_profile(PROFILES / "twinrover_v1.yaml")
+    scout = prof.load_profile(PROFILES / "variants" / "scout.yaml")
+    assert scout["drive"]["max_speed"] > v1["drive"]["max_speed"]
+    assert scout["drive"]["max_yaw_rate"] == v1["drive"]["max_yaw_rate"]
+    assert scout["sensors"] == v1["sensors"]
+
+
+def test_v1_footprint_matches_the_design():
+    # docs/design.md: about 240 x 238 mm.
+    length, width, radius = prof.footprint(prof.load_profile(PROFILES / "twinrover_v1.yaml"))
+    assert (length, width) == pytest.approx((0.240, 0.238))
+    assert radius == pytest.approx(0.169, abs=0.001)
+
+
+# --- merge rules -------------------------------------------------------------
+
+def test_dicts_merge_key_by_key():
+    merged = prof.deep_merge({"a": {"x": 1, "y": 2}}, {"a": {"y": 3}})
+    assert merged == {"a": {"x": 1, "y": 3}}
+
+
+def test_lists_and_scalars_replace():
+    merged = prof.deep_merge({"xyz": [1, 2, 3], "n": 1}, {"xyz": [4, 5, 6], "n": 2})
+    assert merged == {"xyz": [4, 5, 6], "n": 2}
+
+
+def test_merge_does_not_change_its_inputs():
+    base = {"a": {"x": [1]}}
+    prof.deep_merge(base, {"a": {"y": 2}})
+    assert base == {"a": {"x": [1]}}
+
+
+def test_extends_chain_resolves_relative_to_each_file(tmp_path):
+    write(tmp_path, "base.yaml", minimal())
+    write(tmp_path, "mid/mid.yaml", {"extends": "../base.yaml", "name": "mid"})
+    leaf = write(tmp_path, "mid/leaf/leaf.yaml", {"extends": "../mid.yaml", "namespace": "leaf"})
+    loaded = prof.load_profile(leaf)
+    assert (loaded["name"], loaded["namespace"]) == ("mid", "leaf")
+    assert "extends" not in loaded
+
+
+def test_extends_cycle_is_reported(tmp_path):
+    write(tmp_path, "a.yaml", {"extends": "b.yaml"})
+    write(tmp_path, "b.yaml", {"extends": "a.yaml"})
+    with pytest.raises(prof.ProfileError, match="cycle"):
+        prof.load_profile(tmp_path / "a.yaml")
+
+
+# --- validation --------------------------------------------------------------
+
+def test_enabled_sensors_skips_disabled_ones(tmp_path):
+    data = minimal()
+    data["sensors"]["gnss"] = {"type": "gnss", "parent": "base_link", "xyz": [0, 0, 0], "rpy": [0, 0, 0],
+                               "enabled": False}
+    assert prof.load_profile(write(tmp_path, "p.yaml", data))["enabled_sensors"] == ["lidar"]
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda d: d.pop("namespace"), "missing 'namespace'"),
+    (lambda d: d.update(schema_version=2), "schema_version must be 1"),
+    (lambda d: d.update(environment="mars"), "environment must be one of"),
+    (lambda d: d["geometry"].pop("track"), "geometry missing 'track'"),
+    (lambda d: d["sensors"]["lidar"].pop("parent"), "sensor 'lidar' missing 'parent'"),
+    (lambda d: d["sensors"]["lidar"].update(type="sonar"), "unknown type 'sonar'"),
+    (lambda d: d["sensors"]["lidar"].update(xyz=[0, 0]), "xyz must be a list of 3 numbers"),
+])
+def test_validation_names_the_problem(tmp_path, change, message):
+    data = minimal()
+    change(data)
+    with pytest.raises(prof.ProfileError, match=message):
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+
+
+def test_top_level_must_be_a_mapping(tmp_path):
+    path = tmp_path / "list.yaml"
+    path.write_text("- 1\n- 2\n")
+    with pytest.raises(prof.ProfileError, match="mapping"):
+        prof.load_profile(path)
+
+
+# --- command line ------------------------------------------------------------
+
+def test_check_passes_on_shipped_profiles(capsys):
+    assert prof.main(["--check", str(PROFILES)]) == 0
+    assert "ok" in capsys.readouterr().out
+
+
+def test_check_fails_on_a_bad_profile(tmp_path, capsys):
+    write(tmp_path, "bad.yaml", minimal(environment="mars"))
+    assert prof.main(["--check", str(tmp_path)]) == 1
+    assert "FAIL" in capsys.readouterr().err
+
+
+def test_out_writes_the_resolved_profile(tmp_path):
+    out = tmp_path / "resolved.yaml"
+    assert prof.main([str(PROFILES / "twinrover_v1.yaml"), "--out", str(out)]) == 0
+    resolved = yaml.safe_load(out.read_text())
+    assert resolved["name"] == "twinrover_v1" and "enabled_sensors" in resolved

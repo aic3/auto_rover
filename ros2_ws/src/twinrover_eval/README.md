@@ -1,0 +1,54 @@
+# twinrover_eval
+
+Seeded test courses for the sim, and the gate that decides whether an iteration passes. Iteration 0's gate is "Nav2 finishes the seeded sim courses with no collisions", and this package makes that a command with a pass or fail answer.
+
+## Courses
+
+A course is a JSON file describing one test world: its bounds, walls, obstacles, the start pose and an ordered list of goals. Coordinates use the ROS 2 contract's conventions: meters and radians, x forward, y left, z up. The full format is in the docstring of [course.py](twinrover_eval/course.py).
+
+Courses come from a kind and a seed, so the same pair always gives the same file:
+
+| Kind | What it tests |
+| --- | --- |
+| `clutter` | One room with boxes and posts scattered across it |
+| `rooms` | Three rooms joined by 0.9 m doorways, with a little clutter |
+| `slalom` | A 1.8 m corridor with posts on alternating sides |
+
+Before a course is written, the generator checks it against the robot's footprint from its profile. Every goal must be reachable with at least the robot's circumscribed radius plus 5 cm of room, and goals keep another 15 cm from anything, so none sit tight in a corner.
+
+The courses for a gate are listed in its gate file, such as [gates/iteration0.yaml](gates/iteration0.yaml), and committed under `courses/`. After you change a gate file or the generator, regenerate them:
+
+```bash
+cd ros2_ws/src/twinrover_eval
+PYTHONPATH=.:../twinrover_description python3 -m twinrover_eval.generate gates/iteration0.yaml --out courses/iteration0
+```
+
+CI fails if the committed courses don't match what the generator produces.
+
+**For the Unity world loader:** build each wall as a box along its segment, with the given thickness and height. Build each obstacle at its pose and size, and place the rover at `start`. Convert to Unity axes only inside the bridge folder, as for every other topic.
+
+## Running the gate
+
+Run one course at a time. Start the sim on the course, with the rover at the start pose, then bringup and Nav2. Then:
+
+```bash
+ros2 run twinrover_eval gate_runner --gate gates/iteration0.yaml \
+  --course courses/iteration0/clutter_s1.json --out runs/clutter_s1.json
+```
+
+The runner sends each goal to Nav2's `navigate_to_pose`, counts presses on `bumper` as collisions, and measures how far the rover stopped from each goal using `ground_truth/pose`. It writes a run log and prints whether that course passed.
+
+When every course has a run log, score the whole gate:
+
+```bash
+ros2 run twinrover_eval score_gate gates/iteration0.yaml runs/*.json
+```
+
+A course passes when every goal succeeds within its time limit and tolerance and the rover hits nothing. The gate passes when every course passes. The limits live in the gate file's `pass` section.
+
+## Tests
+
+```bash
+cd ros2_ws
+PYTHONPATH=src/twinrover_description:src/twinrover_eval pytest -q src/twinrover_eval/test
+```

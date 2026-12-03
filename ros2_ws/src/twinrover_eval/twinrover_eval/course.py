@@ -1,0 +1,203 @@
+"""The course format: a seeded test world that the Unity sim builds and the gate runner drives.
+
+A course is a JSON file. Everything is in the world frame of the course, in
+meters and radians, with x forward, y left and z up (REP-103), the same as
+the ROS 2 contract. Unity converts to its own axes inside its bridge folder.
+
+    {
+      "format": 1,
+      "name": "clutter_s1",          # unique; also the file name
+      "kind": "clutter", "seed": 1,  # how it was generated
+      "bounds": {"x": [0, 6], "y": [0, 5]},
+      "walls": [{"x0": 0, "y0": 0, "x1": 6, "y1": 0, "thickness": 0.1, "height": 0.5}],
+      "obstacles": [
+        {"shape": "box", "x": 2, "y": 1, "yaw": 0.3, "size": [0.4, 0.3, 0.6]},
+        {"shape": "cylinder", "x": 4, "y": 3, "radius": 0.15, "height": 0.6}
+      ],
+      "start": {"x": 0.6, "y": 2.5, "yaw": 0},
+      "goals": [{"x": 5, "y": 4, "yaw": 1.57}]
+    }
+
+The robot starts at `start`. slam_toolbox puts the `map` origin at that pose,
+so the gate runner sends goals converted with `to_start_frame`.
+"""
+
+import json
+import math
+from collections import deque
+
+FORMAT = 1
+RESOLUTION = 0.05      # m per grid cell for clearance checks
+MARGIN = 0.05          # m of extra clearance on top of the robot radius
+
+
+class CourseError(ValueError):
+    pass
+
+
+# --- reading and writing -----------------------------------------------------
+
+def load(path):
+    with open(path, encoding="utf-8") as handle:
+        course = json.load(handle)
+    validate(course, source=str(path))
+    return course
+
+
+def dumps(course):
+    """Stable JSON text, so regenerated courses compare equal byte for byte."""
+    return json.dumps(course, indent=2) + "\n"
+
+
+def save(course, path):
+    validate(course, source=str(path))
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(dumps(course))
+
+
+def validate(course, source="course"):
+    errors = []
+    for key in ("format", "name", "bounds", "walls", "obstacles", "start", "goals"):
+        if key not in course:
+            errors.append(f"missing '{key}'")
+    if course.get("format") != FORMAT:
+        errors.append(f"format must be {FORMAT}, got {course.get('format')!r}")
+    bounds = course.get("bounds", {})
+    for axis in ("x", "y"):
+        lo_hi = bounds.get(axis)
+        if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and lo_hi[0] < lo_hi[1]):
+            errors.append(f"bounds.{axis} must be [min, max] with min < max")
+    for i, obstacle in enumerate(course.get("obstacles", [])):
+        shape = obstacle.get("shape")
+        need = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}.get(shape)
+        if need is None:
+            errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {shape!r}")
+            continue
+        errors += [f"obstacle {i}: missing '{k}'" for k in need if k not in obstacle]
+    for i, wall in enumerate(course.get("walls", [])):
+        errors += [f"wall {i}: missing '{k}'" for k in ("x0", "y0", "x1", "y1", "thickness", "height") if k not in wall]
+    for label, pose in [("start", course.get("start"))] + [(f"goal {i}", g) for i, g in enumerate(course.get("goals", []))]:
+        if not isinstance(pose, dict) or any(k not in pose for k in ("x", "y", "yaw")):
+            errors.append(f"{label} needs x, y and yaw")
+    if not course.get("goals"):
+        errors.append("needs at least one goal")
+    if errors:
+        raise CourseError(f"{source}:\n  - " + "\n  - ".join(errors))
+
+
+# --- frames ------------------------------------------------------------------
+
+def to_start_frame(pose, start):
+    """Express a world-frame pose relative to the start pose (the SLAM map frame)."""
+    dx, dy = pose["x"] - start["x"], pose["y"] - start["y"]
+    c, s = math.cos(start["yaw"]), math.sin(start["yaw"])
+    yaw = math.atan2(math.sin(pose["yaw"] - start["yaw"]), math.cos(pose["yaw"] - start["yaw"]))
+    return {"x": c * dx + s * dy, "y": -s * dx + c * dy, "yaw": yaw}
+
+
+def from_start_frame(pose, start):
+    """Inverse of `to_start_frame`."""
+    c, s = math.cos(start["yaw"]), math.sin(start["yaw"])
+    yaw = math.atan2(math.sin(pose["yaw"] + start["yaw"]), math.cos(pose["yaw"] + start["yaw"]))
+    return {"x": start["x"] + c * pose["x"] - s * pose["y"],
+            "y": start["y"] + s * pose["x"] + c * pose["y"], "yaw": yaw}
+
+
+# --- occupancy and clearance -------------------------------------------------
+
+def _segment_distance(px, py, x0, y0, x1, y1):
+    dx, dy = x1 - x0, y1 - y0
+    length2 = dx * dx + dy * dy
+    t = 0.0 if length2 == 0 else max(0.0, min(1.0, ((px - x0) * dx + (py - y0) * dy) / length2))
+    return math.hypot(px - (x0 + t * dx), py - (y0 + t * dy))
+
+
+def occupied(course, x, y):
+    """True if the point (x, y) is inside a wall, an obstacle, or outside the bounds."""
+    (xmin, xmax), (ymin, ymax) = course["bounds"]["x"], course["bounds"]["y"]
+    if not (xmin <= x <= xmax and ymin <= y <= ymax):
+        return True
+    for w in course["walls"]:
+        if _segment_distance(x, y, w["x0"], w["y0"], w["x1"], w["y1"]) <= w["thickness"] / 2:
+            return True
+    for o in course["obstacles"]:
+        if o["shape"] == "cylinder":
+            if math.hypot(x - o["x"], y - o["y"]) <= o["radius"]:
+                return True
+        else:
+            c, s = math.cos(o["yaw"]), math.sin(o["yaw"])
+            lx, ly = c * (x - o["x"]) + s * (y - o["y"]), -s * (x - o["x"]) + c * (y - o["y"])
+            if abs(lx) <= o["size"][0] / 2 and abs(ly) <= o["size"][1] / 2:
+                return True
+    return False
+
+
+class ClearanceGrid:
+    """Grid of cells where the robot's center can be without touching anything.
+
+    A cell is free when nothing lies within `clearance` meters of its center.
+    Using the robot's circumscribed radius plus a margin keeps this on the safe
+    side: if the grid says a goal is reachable, a planner has room to get there.
+    """
+
+    def __init__(self, course, clearance, resolution=RESOLUTION):
+        self.course = course
+        self.resolution = resolution
+        (self.xmin, xmax), (self.ymin, ymax) = course["bounds"]["x"], course["bounds"]["y"]
+        self.nx = int(round((xmax - self.xmin) / resolution))
+        self.ny = int(round((ymax - self.ymin) / resolution))
+        hit = [[occupied(course, *self.center(i, j)) for j in range(self.ny)] for i in range(self.nx)]
+        reach = int(math.ceil(clearance / resolution))
+        disk = [(di, dj) for di in range(-reach, reach + 1) for dj in range(-reach, reach + 1)
+                if math.hypot(di, dj) * resolution <= clearance]
+        self.free = [[True] * self.ny for _ in range(self.nx)]
+        for i in range(self.nx):
+            for j in range(self.ny):
+                if hit[i][j]:
+                    for di, dj in disk:
+                        a, b = i + di, j + dj
+                        if 0 <= a < self.nx and 0 <= b < self.ny:
+                            self.free[a][b] = False
+        # Cells within `clearance` of the boundary are blocked too.
+        for i in range(self.nx):
+            for j in range(self.ny):
+                x, y = self.center(i, j)
+                if min(x - self.xmin, xmax - x, y - self.ymin, ymax - y) < clearance:
+                    self.free[i][j] = False
+
+    def center(self, i, j):
+        return self.xmin + (i + 0.5) * self.resolution, self.ymin + (j + 0.5) * self.resolution
+
+    def cell(self, x, y):
+        return int((x - self.xmin) / self.resolution), int((y - self.ymin) / self.resolution)
+
+    def is_free(self, x, y):
+        i, j = self.cell(x, y)
+        return 0 <= i < self.nx and 0 <= j < self.ny and self.free[i][j]
+
+    def reachable_from(self, x, y):
+        """The set of free cells connected to (x, y), moving in 8 directions."""
+        if not self.is_free(x, y):
+            return set()
+        start = self.cell(x, y)
+        seen, queue = {start}, deque([start])
+        while queue:
+            i, j = queue.popleft()
+            for di in (-1, 0, 1):
+                for dj in (-1, 0, 1):
+                    a, b = i + di, j + dj
+                    if (a, b) not in seen and 0 <= a < self.nx and 0 <= b < self.ny and self.free[a][b]:
+                        seen.add((a, b))
+                        queue.append((a, b))
+        return seen
+
+
+def check_clearance(course, robot_radius, margin=MARGIN):
+    """Return a list of problems: a start or goal the robot can't reach with room to spare."""
+    grid = ClearanceGrid(course, robot_radius + margin)
+    start = course["start"]
+    if not grid.is_free(start["x"], start["y"]):
+        return [f"{course['name']}: start is too close to something for a {robot_radius:.3f} m robot"]
+    reachable = grid.reachable_from(start["x"], start["y"])
+    return [f"{course['name']}: goal {i} at ({g['x']}, {g['y']}) can't be reached with clearance"
+            for i, g in enumerate(course["goals"]) if grid.cell(g["x"], g["y"]) not in reachable]

@@ -6,6 +6,9 @@ All notable changes, newest first. Group entries by iteration; note contract ver
 
 ### Iteration 0 — Sim first
 
+- Added `twinrover_eval`: a seeded course generator (clutter, rooms and slalom), the six iteration-0 courses, a gate runner that drives Nav2 through a course, and gate scoring. Courses are checked for clearance against the rover's footprint.
+- Added tests for the profile loader and a `footprint()` helper that gives the rover's size and turning radius from its profile.
+- CI now runs the Python tests, builds the workspace with colcon in a ROS 2 Lyrical container, runs `colcon test`, and launches bringup for every buildable profile.
 - Added a writing style (US English, plain words) to CONTRIBUTING.md, a `CLAUDE.md` that applies it to Claude Code, and a CI prose check, `tools/check_prose.py`. Converted the existing British spellings.
 - Took GNSS out of the v1 platform. RTK GNSS is now an optional add-on for later ([ADR 0004](docs/adr/0004-gnss-as-optional-add-on.md)), and in iteration 7 the rover uses lidar SLAM outdoors. The BOM still lists the GNSS board and the Pi camera as later-phase items, so a v1 rover comes to about $640.
 - Seeded the repository with the design, iteration plan, ROS 2 contract v1.0, parts registry (P01–P23, joints A–K), BOM and design boards.

@@ -37,3 +37,51 @@ jobs:
             xacro urdf/twinrover.urdf.xacro profile:=/tmp/resolved.yaml > /tmp/out.urdf
             python -c "import xml.etree.ElementTree as E; r=E.parse('/tmp/out.urdf').getroot(); print('$profile', len(r.findall('link')), 'links')"
           done
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: pip install pyyaml pytest
+      - name: Profile, course and gate tests (also checks the committed courses are current)
+        env:
+          PYTHONPATH: ros2_ws/src/twinrover_description:ros2_ws/src/twinrover_eval
+        run: pytest -q ros2_ws/src/twinrover_description/test ros2_ws/src/twinrover_eval/test
+
+  ros2-build:
+    runs-on: ubuntu-latest
+    container: ros:lyrical-ros-base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        working-directory: ros2_ws
+        run: |
+          apt-get update
+          apt-get install -y python3-colcon-common-extensions python3-pytest
+          rosdep update --rosdistro lyrical
+          rosdep install --from-paths src --ignore-src -y --rosdistro lyrical
+      - name: Build
+        working-directory: ros2_ws
+        run: |
+          source /opt/ros/lyrical/setup.bash
+          colcon build --event-handlers console_cohesion+
+      - name: Test
+        working-directory: ros2_ws
+        run: |
+          source /opt/ros/lyrical/setup.bash
+          colcon test --event-handlers console_cohesion+ --return-code-on-test-failure
+          colcon test-result --verbose
+      - name: Launch bringup for each profile
+        working-directory: ros2_ws
+        run: |
+          source install/setup.bash
+          scripts/smoke_bringup.sh twinrover_v1.yaml rover_1
+          scripts/smoke_bringup.sh twinrover_v1_outdoor.yaml rover_1
+          scripts/smoke_bringup.sh variants/scout.yaml scout

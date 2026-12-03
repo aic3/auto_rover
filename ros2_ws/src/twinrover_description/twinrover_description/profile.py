@@ -12,6 +12,7 @@ Usage:
 
 import argparse
 import copy
+import math
 import os
 import sys
 
@@ -92,6 +93,19 @@ def load_profile(path):
     profile["enabled_sensors"] = sorted(name for name, s in sensors.items() if s.get("enabled", True))
     profile["profile_path"] = os.path.abspath(path)
     return profile
+
+
+def footprint(profile):
+    """Return the rover's (length, width, radius) in meters, seen from above.
+
+    Length covers the tub or the tires, whichever reaches further. Width runs
+    across the outer faces of the tires. Radius is the circle around base_link
+    that contains the whole footprint, which planners use for clearance.
+    """
+    g = profile["geometry"]
+    length = max(g["tub"]["length"], g["wheelbase"] + 2 * g["wheel_radius"])
+    width = max(g["tub"]["width"], g["track"] + g["wheel_width"])
+    return length, width, math.hypot(length / 2, width / 2)
 
 
 def write_resolved(path, out_path):

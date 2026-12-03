@@ -17,6 +17,7 @@ ros2 launch twinrover_bringup bringup.launch.py joint_state_publisher:=true
 | `twinrover_description` | Robot profiles (single source of truth), URDF built from them, profile loader | Iteration 0 |
 | `twinrover_bringup` | Launch files; config layered as `base/` then `env/<environment>/` | Iteration 0 |
 | `twinrover_interfaces` | Custom messages (only where no standard message fits) | Iteration 0 |
+| `twinrover_eval` | Seeded test courses, the gate runner and gate scoring ([README](src/twinrover_eval/README.md)) | Iteration 0 |
 
 ## Planned packages
 
@@ -43,3 +44,13 @@ PYTHONPATH=src/twinrover_description python3 -m twinrover_description.profile --
 ```
 
 Every launch file takes `profile:=<path>`, so a new variant needs no code changes.
+
+## Tests
+
+`colcon test` runs the profile, course and gate tests. Without a ROS install, you can run them with plain pytest:
+
+```bash
+PYTHONPATH=src/twinrover_description:src/twinrover_eval pytest -q src/twinrover_description/test src/twinrover_eval/test
+```
+
+To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile> <namespace>`. CI does this for every buildable profile.
