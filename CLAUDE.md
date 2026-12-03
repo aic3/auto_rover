@@ -14,6 +14,10 @@ Follow the "Writing style" section of CONTRIBUTING.md for everything you write h
 
 When you edit existing text, bring the lines you touch up to this style. Don't rewrite unrelated sections.
 
+## Pull requests
+
+Every PR we open goes through the same loop, decided by the repo owner on 2026-12-03. You open it, review it with the `pr-review` skill, fix CI failures and answer comments, and merge it yourself once it's ready. The `steward` skill has the details and the exact merge conditions. Stop and ask only when a comment asks for a larger change, when the owner asks you to hold a PR, or when you're blocked.
+
 ## Before you commit
 
 ```bash

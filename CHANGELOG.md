@@ -6,6 +6,7 @@ All notable changes, newest first. Group entries by iteration; note contract ver
 
 ### Iteration 0 — Sim first
 
+- Added two Claude Code skills: `pr-review` reviews a PR against this repo's rules and posts the findings, and `steward` takes a PR from opened to merged. `CLAUDE.md` records the owner's rule that Claude reviews, follows up and merges every PR it opens.
 - Added `twinrover_eval`: a seeded course generator (clutter, rooms and slalom), the six iteration-0 courses, a gate runner that drives Nav2 through a course, and gate scoring. Courses are checked for clearance against the rover's footprint.
 - Added tests for the profile loader and a `footprint()` helper that gives the rover's size and turning radius from its profile.
 - CI now runs the Python tests, builds the workspace with colcon in a ROS 2 Lyrical container, runs `colcon test`, and launches bringup for every buildable profile. It also runs on pushes to working branches (`it<N>/...`, `fix/...`, `claude/...`), not only on pull requests.
