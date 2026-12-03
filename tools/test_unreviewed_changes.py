@@ -104,3 +104,38 @@ def test_a_rename_into_docs_status_is_listed(repo):
     git(repo, "commit", "-q", "-m", "move")
     code, out = check(repo, reviewed)
     assert code == 1 and "changed: src/core.py" in out
+
+
+@pytest.mark.parametrize("reviewed", ["null", "", "deadbeef"])
+def test_a_bad_reviewed_commit_fails_closed(repo, reviewed):
+    reviewed_head(repo)
+    commit(repo, "sneaky", {"src/core.py": "changed\n"})
+    code, _ = check(repo, reviewed)
+    assert code == 2
+
+
+def test_a_commit_not_on_the_branch_fails_closed(repo):
+    git(repo, "checkout", "-q", "-b", "elsewhere", "main")
+    other = commit(repo, "elsewhere", {"x.py": "x\n"})
+    git(repo, "checkout", "-q", "pr")
+    reviewed_head(repo)
+    assert check(repo, other)[0] == 2
+
+
+def test_an_octopus_merge_is_listed(repo):
+    reviewed = reviewed_head(repo)
+    git(repo, "checkout", "-q", "-b", "side2", "main")
+    commit(repo, "side2", {"evil.py": "y\n"})
+    git(repo, "checkout", "-q", "main")
+    commit(repo, "main moves", {"other.py": "main\n"})
+    git(repo, "checkout", "-q", "pr")
+    git(repo, "merge", "-q", "--no-ff", "--no-edit", "main", "side2")
+    assert len(git(repo, "rev-list", "--no-walk", "--parents", "HEAD").split()) == 4
+    code, out = check(repo, reviewed)
+    assert code == 1 and out.startswith("octopus merge: ")
+
+
+def test_non_ascii_status_files_pass(repo):
+    reviewed = reviewed_head(repo)
+    commit(repo, "status review", {"docs/status/0001-ü.md": "review\n"})
+    assert check(repo, reviewed) == (0, "")

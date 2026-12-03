@@ -43,7 +43,7 @@ Merge it yourself once all of these hold:
   tools/unreviewed_changes.sh "$REVIEWED"
   ```
 
-  Every reply on a review thread also counts as a review in that API, at the head of the moment, so filter on the `pr-review` heading as above. The script prints each unreviewed change and exits 1 if there is one: a file outside `docs/status/` (renames included), a merge that isn't from `main`, or a hand edit inside a merge. Re-review those first.
+  Every reply on a review thread is also a review in that API, with the head commit at the time of the reply as its `commit_id`, so filter on the `pr-review` heading as above. The script must exit 0. It exits 1 and prints each unreviewed change if there is one: a file outside `docs/status/` (renames included), a merge that isn't from `main`, an octopus merge, or a hand edit inside a merge. Re-review those first. It exits 2 if `REVIEWED` isn't a commit on the branch, for example `null` when no review matched, or if git fails.
 - Each of the four CI jobs, `prose`, `profiles-and-urdf`, `python-tests` and `ros2-build`, has a run with conclusion `success` on the head commit (`gh api repos/aic3/auto_rover/commits/HEAD_SHA/check-runs`). A `skipped` run doesn't count: the `pull_request` run skips its jobs for our own branches, because the `push` run covers that commit.
 - The branch contains the current `main` (`gh api repos/aic3/auto_rover/compare/main...HEAD_SHA` shows `behind_by` 0). Push runs test the branch head, not the merge, so if `main` moved, merge it into the branch and wait for CI again.
 - GitHub reports no conflict (`mergeable_state` is `clean`).
