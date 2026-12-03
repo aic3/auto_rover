@@ -16,7 +16,7 @@ Write it once the PR is otherwise ready to merge. That means the code review fin
 1. Find the previous review: the highest-numbered file in `docs/status/`. The new file is the next number: `docs/status/NNNN-YYYY-MM-DD-<slug>.md`, where the slug is a few words from the PR title.
 2. Gather the facts. Don't write from memory.
    - Commits and diff size: `git log --oneline origin/main..HEAD` and `git diff --stat origin/main...HEAD`.
-   - CI on the last reviewed commit, which is the newest commit before the status review: `gh api repos/aic3/auto_rover/commits/SHA/check-runs`. Record the test counts from the job logs and name the commit. The review can't report its own commit's CI.
+   - CI on the last reviewed commit: `gh api repos/aic3/auto_rover/commits/SHA/check-runs`. The reviewed commit is the `commit_id` of the latest `pr-review` review. The `steward` skill shows how to find it. Record the test counts from the job logs and name the commit. The review can't report its own commit's CI.
    - Review findings and how each was handled, from the PR's review threads.
    - Issues the PR closes or moves forward.
 3. Generate the roadmap section:

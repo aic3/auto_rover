@@ -6,7 +6,7 @@ All notable changes, newest first. Group entries by iteration; note contract ver
 
 ### Iteration 0 — Sim first
 
-- Added status reviews. Each merged PR ends with a review in `docs/status/` that covers what the stage did, what changed since the previous review, and what's left on the roadmap. `tools/roadmap_status.py` builds the roadmap part from `docs/iterations.md`, and the `status-review` skill has the steps.
+- Added status reviews. Each merged PR ends with a review in `docs/status/` that covers what the stage did, what changed since the previous review, and what's left on the roadmap. `tools/roadmap_status.py` builds the roadmap part from `docs/iterations.md`, and the `status-review` skill has the steps. Before a merge, `tools/unreviewed_changes.sh` lists anything that changed after the last code review other than `docs/status/` and clean merges from `main`.
 - Profiles are found and listed in one place. `twinrover_description.profile` gained `profiles_dir()`, `find_profile()`, `--list` and `--get`, and the generator, gate runner, CI and smoke test all use them.
 - The gate runner reads the rover's namespace from the profile, subscribes to ground truth with a best-effort QoS, and records the ground-truth frame in the run log. Its per-goal logic is now plain functions with unit tests. Gate files are loaded in one place, and the gate scorer reads each course's goal count from the course files.
 - CI runs on a push to any branch, and once per commit: pull requests from this repo skip the duplicate `pull_request` run, while fork PRs keep it. The bringup smoke test checks that each topic has a publisher.

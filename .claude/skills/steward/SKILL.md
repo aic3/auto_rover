@@ -34,13 +34,16 @@ Once the findings are fixed and the re-review is done, write the stage's status 
 
 Merge it yourself once all of these hold:
 
-- The branch has a status review for this stage, and nothing but `docs/status/` changed after the last reviewed commit, apart from clean merges from `main`. The reviewed commit is the `commit_id` of the latest `pr-review` review (`gh api repos/aic3/auto_rover/pulls/N/reviews`). Run both checks below. The first must list only `docs/status/` files, and the second must print nothing. The second catches edits made inside a merge commit, such as a conflict resolution, and needs git 2.36 or newer.
+- The branch has a status review for this stage, and nothing changed after the last reviewed commit except `docs/status/` and clean merges from `main`. Find the reviewed commit and run the check:
 
   ```bash
-  git log --first-parent --no-merges --format= --name-only REVIEWED..HEAD | sort -u
-  for m in $(git rev-list --first-parent --merges REVIEWED..HEAD); do git show --remerge-diff --format= --name-only "$m"; done
+  REVIEWED=$(gh api repos/aic3/auto_rover/pulls/N/reviews --paginate \
+    --jq '[.[] | select(.body | test("^## PR [0-9]+ (re-)?review"))] | last | .commit_id')
+  git fetch origin main
+  tools/unreviewed_changes.sh "$REVIEWED"
   ```
 
+  Every reply on a review thread also counts as a review in that API, at the head of the moment, so filter on the `pr-review` heading as above. The script prints each unreviewed change and exits 1 if there is one: a file outside `docs/status/` (renames included), a merge that isn't from `main`, or a hand edit inside a merge. Re-review those first.
 - Each of the four CI jobs, `prose`, `profiles-and-urdf`, `python-tests` and `ros2-build`, has a run with conclusion `success` on the head commit (`gh api repos/aic3/auto_rover/commits/HEAD_SHA/check-runs`). A `skipped` run doesn't count: the `pull_request` run skips its jobs for our own branches, because the `push` run covers that commit.
 - The branch contains the current `main` (`gh api repos/aic3/auto_rover/compare/main...HEAD_SHA` shows `behind_by` 0). Push runs test the branch head, not the merge, so if `main` moved, merge it into the branch and wait for CI again.
 - GitHub reports no conflict (`mergeable_state` is `clean`).
