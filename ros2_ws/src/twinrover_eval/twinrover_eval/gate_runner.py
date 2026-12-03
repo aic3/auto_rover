@@ -1,0 +1,198 @@
+"""Drive one course: send each goal to Nav2 in turn and log how the rover did.
+
+    ros2 run twinrover_eval gate_runner --course courses/iteration0/clutter_s1.json \
+        --gate gates/iteration0.yaml --out runs/clutter_s1.json
+
+Start the sim on the same course first, with the rover at the course's start
+pose, then bringup and Nav2. The runner talks only to contract topics under
+the rover's namespace, which it reads from the gate's robot profile (or
+--profile, or --namespace):
+
+  navigate_to_pose   (action)  goals, sent in the `map` frame
+  bumper             (in)      each press counts as one collision
+  ground_truth/pose  (in)      where the rover really is, in the course frame
+
+slam_toolbox puts the `map` origin at the start pose, so goals are converted
+from the course frame first. The time limit per goal is wall-clock seconds.
+Score a set of runs with `python3 -m twinrover_eval.gate`.
+
+Everything that doesn't need ROS is a plain function here, so the tests cover
+it without a ROS graph. run_course() is the thin ROS layer on top.
+"""
+
+import argparse
+import json
+import math
+import sys
+import time
+
+from twinrover_eval import course as crs
+from twinrover_eval import gate as gt
+
+STATUS_NAMES = {4: "succeeded", 5: "canceled", 6: "aborted"}   # action_msgs/GoalStatus
+DEFAULT_PROFILE = "twinrover_v1.yaml"
+SEND_TIMEOUT_S = 10.0       # for Nav2 to accept or reject a goal
+CANCEL_TIMEOUT_S = 5.0
+SETTLE_S = 1.0              # wait for a fresh ground-truth pose after each goal
+
+
+def _yaw_quaternion(yaw):
+    return 0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2)
+
+
+class BumperCounter:
+    """Count bumper presses. A press is a rising edge, so holding the bumper counts once."""
+
+    def __init__(self):
+        self.count = 0
+        self.pressed = False
+
+    def update(self, pressed):
+        if pressed and not self.pressed:
+            self.count += 1
+        self.pressed = bool(pressed)
+
+
+def status_name(code):
+    return STATUS_NAMES.get(code, f"status_{code}")
+
+
+def goal_in_map(goal, start):
+    """The goal as (x, y, quaternion) in the `map` frame, whose origin is the course start."""
+    target = crs.to_start_frame(goal, start)
+    return target["x"], target["y"], _yaw_quaternion(target["yaw"])
+
+
+def goal_entry(index, status, elapsed_s=None, pose=None, goal=None):
+    """One goal's line in the run log. The error is measured in the course frame."""
+    error = None
+    if pose is not None and goal is not None:
+        error = round(math.hypot(pose[0] - goal["x"], pose[1] - goal["y"]), 3)
+    return {"index": index, "status": status,
+            "time_s": None if elapsed_s is None else round(elapsed_s, 2), "error_m": error}
+
+
+def new_log(course):
+    return {"format": gt.RUN_FORMAT, "course": course["name"], "goals": [], "collisions": 0}
+
+
+def unreachable_log(course, status="no_server"):
+    log = new_log(course)
+    log["goals"] = [goal_entry(i, status) for i in range(len(course["goals"]))]
+    return log
+
+
+def resolve_settings(gate_path=None, profile=None, namespace=None):
+    """Return (pass limits, namespace). --namespace wins, then --profile, then the gate's profile."""
+    gate = gt.load_gate(gate_path) if gate_path else None
+    if namespace is None:
+        from twinrover_description.profile import find_profile, load_profile
+        name = profile or (gate["profile"] if gate else DEFAULT_PROFILE)
+        namespace = load_profile(find_profile(name))["namespace"]
+    return gt.pass_limits(gate), namespace
+
+
+def run_course(course, limits, namespace, server_timeout_s=60.0):
+    """Run every goal of `course` and return the run log. Needs a running ROS graph."""
+    import rclpy
+    from geometry_msgs.msg import PoseStamped
+    from nav2_msgs.action import NavigateToPose
+    from rclpy.action import ActionClient
+    from rclpy.qos import qos_profile_sensor_data
+    from std_msgs.msg import Bool
+
+    node = rclpy.create_node("gate_runner", namespace=namespace)
+    bumper = BumperCounter()
+    truth = {"pose": None, "frame": None}
+
+    def on_pose(msg):
+        truth["pose"] = (msg.pose.position.x, msg.pose.position.y)
+        if truth["frame"] is None:
+            truth["frame"] = msg.header.frame_id
+            node.get_logger().info(f"ground truth arrives in frame {msg.header.frame_id!r}")
+
+    node.create_subscription(Bool, "bumper", lambda msg: bumper.update(msg.data), 10)
+    # Best effort receives from both reliable and best-effort publishers.
+    node.create_subscription(PoseStamped, "ground_truth/pose", on_pose, qos_profile_sensor_data)
+    client = ActionClient(node, NavigateToPose, "navigate_to_pose")
+
+    try:
+        if not client.wait_for_server(timeout_sec=server_timeout_s):
+            node.get_logger().error(f"no navigate_to_pose server under /{namespace} after {server_timeout_s:.0f} s")
+            return unreachable_log(course)
+        log = new_log(course)
+        for index, goal in enumerate(course["goals"]):
+            x, y, q = goal_in_map(goal, course["start"])
+            request = NavigateToPose.Goal()
+            request.pose.header.frame_id = "map"
+            request.pose.header.stamp = node.get_clock().now().to_msg()
+            request.pose.pose.position.x, request.pose.pose.position.y = x, y
+            o = request.pose.pose.orientation
+            o.x, o.y, o.z, o.w = q
+
+            began = time.monotonic()
+            sent = client.send_goal_async(request)
+            rclpy.spin_until_future_complete(node, sent, timeout_sec=SEND_TIMEOUT_S)
+            handle = sent.result()
+            if handle is None or not handle.accepted:
+                log["goals"].append(goal_entry(index, "rejected"))
+                continue
+            done = handle.get_result_async()
+            rclpy.spin_until_future_complete(node, done, timeout_sec=float(limits["goal_timeout_s"]))
+            if done.done():
+                status = status_name(done.result().status)
+            else:
+                status = "timeout"
+                rclpy.spin_until_future_complete(node, handle.cancel_goal_async(), timeout_sec=CANCEL_TIMEOUT_S)
+            elapsed = time.monotonic() - began
+
+            # Let a fresh ground-truth pose arrive before measuring the error.
+            truth["pose"] = None
+            settle = time.monotonic() + SETTLE_S
+            while truth["pose"] is None and time.monotonic() < settle:
+                rclpy.spin_once(node, timeout_sec=0.1)
+            entry = goal_entry(index, status, elapsed, truth["pose"], goal)
+            log["goals"].append(entry)
+            node.get_logger().info(f"goal {index}: {status} in {elapsed:.1f} s"
+                                   + ("" if entry["error_m"] is None else f", {entry['error_m']:.2f} m from the goal"))
+        log["collisions"] = bumper.count
+        log["ground_truth_frame"] = truth["frame"]
+        return log
+    finally:
+        client.destroy()
+        node.destroy_node()
+
+
+def main(argv=None):
+    import rclpy
+    from rclpy.utilities import remove_ros_args
+
+    argv = sys.argv if argv is None else argv
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--course", required=True, help="course JSON file")
+    parser.add_argument("--gate", help="gate file whose pass limits and robot profile apply")
+    parser.add_argument("--out", required=True, help="where to write the run log")
+    parser.add_argument("--profile", help=f"robot profile to take the namespace from "
+                                          f"(default: the gate's, else {DEFAULT_PROFILE})")
+    parser.add_argument("--namespace", help="rover namespace; overrides the profile")
+    args = parser.parse_args(remove_ros_args(argv)[1:])
+
+    course = crs.load(args.course)
+    limits, namespace = resolve_settings(args.gate, args.profile, args.namespace)
+
+    rclpy.init(args=argv)
+    try:
+        log = run_course(course, limits, namespace)
+    finally:
+        rclpy.try_shutdown()
+    with open(args.out, "w", encoding="utf-8") as handle:
+        json.dump(log, handle, indent=2)
+    result = gt.score_run(log, limits, expected_goals=len(course["goals"]))
+    print(f"{course['name']}: {'PASS' if result['passed'] else 'FAIL'}")
+    for reason in result["reasons"]:
+        print(f"  - {reason}")
+    return 0 if result["passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

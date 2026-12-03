@@ -1,0 +1,21 @@
+# Iteration 0 gate: Nav2 finishes every course here with no collisions (docs/iterations.md).
+#
+# The courses are generated from these seeds and committed under courses/iteration0/.
+# After changing this file, regenerate them:
+#   python3 -m twinrover_eval.generate gates/iteration0.yaml --out courses/iteration0
+
+gate: iteration0
+profile: twinrover_v1.yaml      # footprint used for the clearance check
+
+courses:
+  - {kind: clutter, seed: 1}
+  - {kind: clutter, seed: 2}
+  - {kind: clutter, seed: 3}
+  - {kind: rooms, seed: 1}
+  - {kind: rooms, seed: 2}
+  - {kind: slalom, seed: 1}
+
+pass:
+  goal_tolerance_m: 0.25        # ground-truth distance from the goal when Nav2 reports success
+  max_collisions: 0             # bumper presses over the whole course
+  goal_timeout_s: 120           # per goal

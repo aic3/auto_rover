@@ -1,12 +1,19 @@
 name: checks
 
 on:
+  # Every branch, so a branch shows whether it builds before it has a PR.
   push:
-    branches: [main]
   pull_request:
+
+# Every job runs once per commit. Every branch in this repo runs on push, so
+# a pull_request run from one would repeat the same checks on the same commit.
+# Pull requests from forks have no push run here, so they keep theirs.
+# Push runs test the branch head, not the merge with main, so the steward
+# merges main into the branch before merging if main has moved.
 
 jobs:
   prose:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,6 +24,7 @@ jobs:
         run: python tools/check_prose.py
 
   profiles-and-urdf:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,8 +40,62 @@ jobs:
         working-directory: ros2_ws/src/twinrover_description
         run: |
           set -e
-          for profile in $(find profiles -name '*.yaml' ! -name 'base.yaml'); do
-            PYTHONPATH=. python -m twinrover_description.profile "$profile" --out /tmp/resolved.yaml
+          for profile in $(PYTHONPATH=. python -m twinrover_description.profile --list profiles); do
+            PYTHONPATH=. python -m twinrover_description.profile "profiles/$profile" --out /tmp/resolved.yaml
             xacro urdf/twinrover.urdf.xacro profile:=/tmp/resolved.yaml > /tmp/out.urdf
             python -c "import xml.etree.ElementTree as E; r=E.parse('/tmp/out.urdf').getroot(); print('$profile', len(r.findall('link')), 'links')"
+          done
+
+  python-tests:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: pip install pyyaml pytest
+      - name: Profile, course and gate tests (also checks the committed courses are current)
+        env:
+          PYTHONPATH: ros2_ws/src/twinrover_description:ros2_ws/src/twinrover_eval
+        run: pytest -q ros2_ws/src/twinrover_description/test ros2_ws/src/twinrover_eval/test
+      - name: Repo tool tests
+        run: PYTHONPATH=tools pytest -q tools
+
+  ros2-build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    container: ros:lyrical-ros-base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        working-directory: ros2_ws
+        run: |
+          apt-get update
+          apt-get install -y python3-colcon-common-extensions python3-pytest
+          rosdep update --rosdistro lyrical
+          rosdep install --from-paths src --ignore-src -y --rosdistro lyrical
+      - name: Build
+        working-directory: ros2_ws
+        run: |
+          source /opt/ros/lyrical/setup.bash
+          colcon build --event-handlers console_cohesion+
+      - name: Test
+        working-directory: ros2_ws
+        run: |
+          source /opt/ros/lyrical/setup.bash
+          colcon test --event-handlers console_cohesion+ --return-code-on-test-failure
+          colcon test-result --verbose
+      - name: Launch bringup for each profile
+        working-directory: ros2_ws
+        timeout-minutes: 10
+        run: |
+          source install/setup.bash
+          share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
+          for profile in $(python3 -m twinrover_description.profile --list "$share"); do
+            scripts/smoke_bringup.sh "$profile"
           done

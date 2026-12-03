@@ -1,0 +1,116 @@
+"""Tests for the course format: validation, frames and clearance."""
+
+import copy
+import json
+import math
+
+import pytest
+
+from twinrover_eval import course as crs
+
+RADIUS = 0.169   # twinrover_v1
+
+
+def open_room(**changes):
+    """A 4 x 3 m empty room with one goal."""
+    room = {
+        "format": 1, "name": "room", "bounds": {"x": [0, 4], "y": [0, 3]},
+        "walls": [{"x0": 0, "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}],
+        "obstacles": [], "start": {"x": 0.6, "y": 1.5, "yaw": 0.0}, "goals": [{"x": 3.4, "y": 1.5, "yaw": 0.0}],
+    }
+    room.update(changes)
+    return room
+
+
+def test_save_and_load_round_trip(tmp_path):
+    path = tmp_path / "room.json"
+    crs.save(open_room(), path)
+    assert crs.load(path) == open_room()
+
+
+def test_dumps_is_stable():
+    assert crs.dumps(open_room()) == crs.dumps(copy.deepcopy(open_room()))
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"format": 2}, "format must be 1"),
+    ({"bounds": {"x": [4, 0], "y": [0, 3]}}, "bounds.x"),
+    ({"goals": []}, "at least one goal"),
+    ({"start": {"x": 0, "y": 0}}, "start needs x, y and yaw"),
+    ({"obstacles": [{"shape": "cone", "x": 1, "y": 1}]}, "shape must be"),
+    ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0}]}, "missing 'size'"),
+])
+def test_validation_names_the_problem(change, message):
+    with pytest.raises(crs.CourseError, match=message):
+        crs.validate(open_room(**change))
+
+
+def test_load_rejects_a_bad_file(tmp_path):
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps(open_room(format=9)))
+    with pytest.raises(crs.CourseError):
+        crs.load(path)
+
+
+# --- frames ------------------------------------------------------------------
+
+def test_start_frame_puts_the_start_at_the_origin():
+    start = {"x": 2.0, "y": 1.0, "yaw": math.pi / 2}
+    assert crs.to_start_frame(start, start) == pytest.approx({"x": 0, "y": 0, "yaw": 0})
+
+
+def test_start_frame_rotates_with_the_start_heading():
+    start = {"x": 2.0, "y": 1.0, "yaw": math.pi / 2}        # facing +y in the world
+    ahead = {"x": 2.0, "y": 3.0, "yaw": math.pi / 2}        # 2 m in front of it
+    assert crs.to_start_frame(ahead, start) == pytest.approx({"x": 2.0, "y": 0.0, "yaw": 0.0})
+
+
+def test_start_frame_round_trips():
+    start = {"x": 1.3, "y": -0.4, "yaw": 2.5}
+    pose = {"x": -3.0, "y": 4.0, "yaw": -2.9}
+    back = crs.from_start_frame(crs.to_start_frame(pose, start), start)
+    assert back == pytest.approx(pose)
+
+
+# --- occupancy and clearance -------------------------------------------------
+
+def test_points_outside_the_bounds_are_occupied():
+    assert crs.occupied(open_room(), -0.1, 1.0)
+    assert not crs.occupied(open_room(), 2.0, 1.5)
+
+
+def test_rotated_box_occupancy():
+    room = open_room(obstacles=[{"shape": "box", "x": 2, "y": 1.5, "yaw": math.pi / 4, "size": [1.0, 0.1, 0.5]}])
+    assert crs.occupied(room, 2.3, 1.8)       # along the rotated long side
+    assert not crs.occupied(room, 2.3, 1.2)   # same distance, across it
+
+
+def test_cylinder_and_wall_occupancy():
+    room = open_room(obstacles=[{"shape": "cylinder", "x": 2, "y": 1.5, "radius": 0.2, "height": 0.5}])
+    assert crs.occupied(room, 2.15, 1.5) and not crs.occupied(room, 2.25, 1.5)
+    assert crs.occupied(room, 1.0, 0.04)      # inside the 0.1 m wall along y = 0
+
+
+def test_open_room_is_fully_reachable():
+    assert crs.check_clearance(open_room(), RADIUS) == []
+
+
+def test_a_blocking_wall_makes_the_goal_unreachable():
+    wall = {"x0": 2, "y0": 0, "x1": 2, "y1": 3, "thickness": 0.1, "height": 0.5}
+    room = open_room(walls=open_room()["walls"] + [wall])
+    problems = crs.check_clearance(room, RADIUS)
+    assert len(problems) == 1 and "goal 0" in problems[0]
+
+
+def test_a_gap_narrower_than_the_robot_blocks_it():
+    def with_gap(gap):
+        lower = {"x0": 2, "y0": 0, "x1": 2, "y1": 1.5 - gap / 2, "thickness": 0.1, "height": 0.5}
+        upper = {"x0": 2, "y0": 1.5 + gap / 2, "x1": 2, "y1": 3, "thickness": 0.1, "height": 0.5}
+        return open_room(walls=[lower, upper])
+    assert crs.check_clearance(with_gap(0.35), RADIUS)       # the robot needs 0.34 m plus 0.05 m margin each side
+    assert not crs.check_clearance(with_gap(0.80), RADIUS)   # a normal doorway
+
+
+def test_start_inside_an_obstacle_is_reported():
+    room = open_room(obstacles=[{"shape": "cylinder", "x": 0.6, "y": 1.5, "radius": 0.3, "height": 0.5}])
+    assert "start" in crs.check_clearance(room, RADIUS)[0]
