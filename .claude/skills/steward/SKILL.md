@@ -26,9 +26,15 @@ Each time you're woken on the PR, read it at its head commit and deal with every
 
 Batch nitpicks into the next push that's needed anyway. Don't push only for a nitpick.
 
+## Write the status review
+
+Once the findings are fixed and the re-review is done, write the stage's status review with the `status-review` skill. Commit it as the last commit on the branch and push. It's a docs-only commit, so it needs a passing CI run but no new code review.
+
 ## Merge when it's ready
 
 Merge it yourself once all of these hold:
+
+- The status review for this stage is the last commit on the branch.
 
 - Every CI job passes on the head commit: `prose`, `profiles-and-urdf`, `python-tests` and `ros2-build`.
 - GitHub reports no conflict (`mergeable_state` is `clean`).
@@ -42,7 +48,7 @@ gh api repos/aic3/auto_rover/pulls/N/merge -X PUT \
   -f merge_method=merge -f sha=HEAD_SHA -f commit_title="<PR title> (#N)"
 ```
 
-Then unsubscribe from the PR and tell the owner in one or two lines what merged.
+Then unsubscribe from the PR. Tell the owner what merged, using the status review: what the stage did, what's next, any risks, and a link to the review file on `main`.
 
 ## When you're stuck
 

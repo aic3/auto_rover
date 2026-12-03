@@ -16,13 +16,14 @@ When you edit existing text, bring the lines you touch up to this style. Don't r
 
 ## Pull requests
 
-Every PR we open goes through the same loop, decided by the repo owner on 2026-12-03. You open it, review it with the `pr-review` skill, fix CI failures and answer comments, and merge it yourself once it's ready. The `steward` skill has the details and the exact merge conditions. Stop and ask only when a comment asks for a larger change, when the owner asks you to hold a PR, or when you're blocked.
+Every PR we open goes through the same loop, decided by the repo owner on 2026-12-03. You open it, review it with the `pr-review` skill, fix CI failures and answer comments, and merge it yourself once it's ready. Before the merge, write the stage's status review with the `status-review` skill (asked for by the owner on 2026-12-03). The `steward` skill has the details and the exact merge conditions. Stop and ask only when a comment asks for a larger change, when the owner asks you to hold a PR, or when you're blocked.
 
 ## Before you commit
 
 ```bash
 python3 tools/check_prose.py
 (cd ros2_ws && PYTHONPATH=src/twinrover_description:src/twinrover_eval pytest -q src/twinrover_description/test src/twinrover_eval/test)
+PYTHONPATH=tools pytest -q tools
 cd ros2_ws/src/twinrover_description && PYTHONPATH=. python3 -m twinrover_description.profile --check profiles
 ```
 
