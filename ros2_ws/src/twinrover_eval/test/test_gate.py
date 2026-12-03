@@ -1,6 +1,7 @@
-"""Tests for gate scoring. The runner itself needs ROS, so only its import is checked here."""
+"""Tests for gate scoring and the parts of the gate runner that need no ROS graph."""
 
 import json
+import math
 import pathlib
 
 import pytest
@@ -82,3 +83,83 @@ def test_runner_imports_with_ros():
     pytest.importorskip("nav2_msgs")
     from twinrover_eval import gate_runner
     assert callable(gate_runner.run_course)
+
+
+def test_gate_file_is_checked(tmp_path):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("gate: x\ncourses: []\n")
+    with pytest.raises(gt.GateError, match="'profile', 'pass'"):
+        gt.load_gate(bad)
+
+
+def test_pass_limits_layer_on_the_defaults():
+    assert gt.pass_limits() == gt.DEFAULT_PASS
+    assert gt.pass_limits({"pass": {"max_collisions": 2}})["max_collisions"] == 2
+    assert gt.pass_limits({"pass": None}) == gt.DEFAULT_PASS
+
+
+def test_goal_counts_come_from_the_course_files():
+    gate = PACKAGE / "gates" / "iteration0.yaml"
+    counts = gt.goal_counts(gt.default_courses_dir(gate))
+    names = [gt.course_name(c) for c in gt.load_gate(gate)["courses"]]
+    assert sorted(counts) == sorted(names)
+    assert all(n == gt.DEFAULT_GOALS for n in counts.values())
+
+
+def test_cli_expects_the_goal_count_from_the_course(tmp_path, capsys):
+    courses = tmp_path / "courses"
+    courses.mkdir()
+    (courses / "clutter_s1.json").write_text(json.dumps({"name": "clutter_s1", "goals": [{}] * 5}))
+    gate = tmp_path / "gate.yaml"
+    gate.write_text("gate: g\nprofile: twinrover_v1.yaml\ncourses: [{kind: clutter, seed: 1}]\npass: {}\n")
+    log = tmp_path / "run.json"
+    log.write_text(json.dumps(run(course="clutter_s1")))
+    assert gt.main([str(gate), str(log), "--courses", str(courses)]) == 1
+    assert "only 4 of 5 goals" in capsys.readouterr().out
+
+
+# --- gate runner: everything but the ROS layer --------------------------------
+
+def test_bumper_counts_presses_not_samples():
+    from twinrover_eval.gate_runner import BumperCounter
+    bumper = BumperCounter()
+    for pressed in [False, True, True, True, False, True, False, False]:
+        bumper.update(pressed)
+    assert bumper.count == 2
+
+
+def test_status_names():
+    from twinrover_eval.gate_runner import status_name
+    assert [status_name(c) for c in (4, 5, 6, 2)] == ["succeeded", "canceled", "aborted", "status_2"]
+
+
+def test_goal_in_map_is_relative_to_the_start():
+    from twinrover_eval.gate_runner import goal_in_map
+    start = {"x": 1.0, "y": 1.0, "yaw": math.pi / 2}
+    x, y, q = goal_in_map({"x": 1.0, "y": 3.0, "yaw": math.pi / 2}, start)
+    assert (x, y) == pytest.approx((2.0, 0.0))
+    assert q == pytest.approx((0, 0, 0, 1))
+
+
+def test_goal_entry_measures_error_in_the_course_frame():
+    from twinrover_eval.gate_runner import goal_entry
+    entry = goal_entry(2, "succeeded", 12.345, pose=(3.0, 4.1), goal={"x": 3.0, "y": 4.0})
+    assert entry == {"index": 2, "status": "succeeded", "time_s": 12.35, "error_m": pytest.approx(0.1)}
+    assert goal_entry(0, "timeout", 120.0)["error_m"] is None
+
+
+def test_unreachable_log_fails_every_goal():
+    from twinrover_eval.gate_runner import unreachable_log
+    course = {"name": "clutter_s1", "goals": [{}] * 3}
+    log = unreachable_log(course)
+    assert [g["status"] for g in log["goals"]] == ["no_server"] * 3
+    assert not gt.score_run(log, expected_goals=3)["passed"]
+
+
+def test_runner_namespace_comes_from_the_profile():
+    from twinrover_eval.gate_runner import resolve_settings
+    gate = PACKAGE / "gates" / "iteration0.yaml"
+    assert resolve_settings(gate) == (gt.pass_limits(gt.load_gate(gate)), "rover_1")
+    assert resolve_settings(gate, profile="variants/scout.yaml")[1] == "scout"
+    assert resolve_settings(gate, namespace="r9")[1] == "r9"
+    assert resolve_settings()[1] == "rover_1"

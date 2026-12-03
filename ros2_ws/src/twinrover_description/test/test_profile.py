@@ -157,3 +157,20 @@ def test_out_writes_the_resolved_profile(tmp_path):
     assert prof.main([str(PROFILES / "twinrover_v1.yaml"), "--out", str(out)]) == 0
     resolved = yaml.safe_load(out.read_text())
     assert resolved["name"] == "twinrover_v1" and "enabled_sensors" in resolved
+
+
+def test_buildable_profiles_skip_base():
+    assert prof.buildable_profiles(PROFILES) == ["twinrover_v1.yaml", "twinrover_v1_outdoor.yaml", "variants/scout.yaml"]
+
+
+def test_find_profile_uses_the_profiles_dir(monkeypatch):
+    monkeypatch.setenv("TWINROVER_PROFILES", str(PROFILES))
+    assert prof.profiles_dir() == PROFILES
+    assert prof.find_profile("variants/scout.yaml") == PROFILES / "variants" / "scout.yaml"
+
+
+def test_list_and_get(capsys):
+    assert prof.main(["--list", str(PROFILES)]) == 0
+    assert capsys.readouterr().out.split() == prof.buildable_profiles(PROFILES)
+    assert prof.main([str(PROFILES / "variants" / "scout.yaml"), "--get", "namespace"]) == 0
+    assert capsys.readouterr().out.strip() == "scout"

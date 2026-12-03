@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Launch bringup for one profile, check that its topics come up under the
-# profile's namespace, then shut it down. Run from ros2_ws after sourcing
-# install/setup.bash:
+# profile's namespace and that each has a publisher, then shut it down. Run
+# from ros2_ws after sourcing install/setup.bash:
 #
-#   scripts/smoke_bringup.sh                          # twinrover_v1, namespace rover_1
-#   scripts/smoke_bringup.sh variants/scout.yaml scout
+#   scripts/smoke_bringup.sh                          # twinrover_v1
+#   scripts/smoke_bringup.sh variants/scout.yaml
 #
-# CI runs this against every buildable profile. It needs no sim or hardware:
-# joint_state_publisher stands in for the wheel joints.
+# The namespace comes from the profile. CI runs this against every buildable
+# profile. It needs no sim or hardware: joint_state_publisher stands in for
+# the wheel joints.
 set -euo pipefail
 
 profile="${1:-twinrover_v1.yaml}"
-namespace="${2:-rover_1}"
 share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
+namespace="$(python3 -m twinrover_description.profile "$share/$profile" --get namespace)"
 log="$(mktemp)"
 
 # Launch in its own process group, so stopping it also stops every node it started.
@@ -34,12 +35,17 @@ stop_launch() {
 }
 trap stop_launch EXIT
 
+# A topic can exist with only subscribers (robot_state_publisher subscribes to
+# joint_states), so check that each one has a publisher.
+has_publisher() {
+  timeout 10 ros2 topic info "$1" 2>/dev/null | grep -Eq '^Publisher count: [1-9]'
+}
+
 expected=("/$namespace/robot_description" "/$namespace/joint_states" "/$namespace/cmd_vel_mux" "/$namespace/odometry/filtered")
 for _ in $(seq 1 30); do
-  topics="$(timeout 10 ros2 topic list 2>/dev/null || true)"
   missing=()
   for topic in "${expected[@]}"; do
-    grep -qx "$topic" <<<"$topics" || missing+=("$topic")
+    has_publisher "$topic" || missing+=("$topic")
   done
   if [ "${#missing[@]}" -eq 0 ]; then
     echo "ok  $profile: ${expected[*]}"
@@ -48,7 +54,7 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-echo "FAIL  $profile: missing ${missing[*]}" >&2
-echo "--- topics ---" >&2; echo "$topics" >&2
+echo "FAIL  $profile: no publisher on ${missing[*]}" >&2
+echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
 echo "--- launch log ---" >&2; cat "$log" >&2
 exit 1

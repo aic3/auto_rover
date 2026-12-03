@@ -6,8 +6,13 @@ on:
     branches: [main, "it*/**", "fix/**", "claude/**"]
   pull_request:
 
+# Every job runs once per commit. A branch in this repo already runs on push,
+# so its pull_request run would repeat the same checks on the same commit.
+# Pull requests from forks have no push run here, so they keep theirs.
+
 jobs:
   prose:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,6 +23,7 @@ jobs:
         run: python tools/check_prose.py
 
   profiles-and-urdf:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,13 +39,14 @@ jobs:
         working-directory: ros2_ws/src/twinrover_description
         run: |
           set -e
-          for profile in $(find profiles -name '*.yaml' ! -name 'base.yaml'); do
-            PYTHONPATH=. python -m twinrover_description.profile "$profile" --out /tmp/resolved.yaml
+          for profile in $(PYTHONPATH=. python -m twinrover_description.profile --list profiles); do
+            PYTHONPATH=. python -m twinrover_description.profile "profiles/$profile" --out /tmp/resolved.yaml
             xacro urdf/twinrover.urdf.xacro profile:=/tmp/resolved.yaml > /tmp/out.urdf
             python -c "import xml.etree.ElementTree as E; r=E.parse('/tmp/out.urdf').getroot(); print('$profile', len(r.findall('link')), 'links')"
           done
 
   python-tests:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,8 +59,11 @@ jobs:
         env:
           PYTHONPATH: ros2_ws/src/twinrover_description:ros2_ws/src/twinrover_eval
         run: pytest -q ros2_ws/src/twinrover_description/test ros2_ws/src/twinrover_eval/test
+      - name: Repo tool tests
+        run: PYTHONPATH=tools pytest -q tools
 
   ros2-build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     container: ros:lyrical-ros-base
     defaults:
@@ -84,6 +94,7 @@ jobs:
         timeout-minutes: 10
         run: |
           source install/setup.bash
-          scripts/smoke_bringup.sh twinrover_v1.yaml rover_1
-          scripts/smoke_bringup.sh twinrover_v1_outdoor.yaml rover_1
-          scripts/smoke_bringup.sh variants/scout.yaml scout
+          share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
+          for profile in $(python3 -m twinrover_description.profile --list "$share"); do
+            scripts/smoke_bringup.sh "$profile"
+          done

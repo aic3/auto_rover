@@ -53,4 +53,4 @@ Every launch file takes `profile:=<path>`, so a new variant needs no code change
 PYTHONPATH=src/twinrover_description:src/twinrover_eval pytest -q src/twinrover_description/test src/twinrover_eval/test
 ```
 
-To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile> <namespace>`. CI does this for every buildable profile.
+To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile.

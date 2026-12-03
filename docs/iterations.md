@@ -55,7 +55,8 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [ ] Sensor twins: lidar, ToF, IMU, encoders, reading parameters from the profile
 - [x] Seeded course generator and the iteration-0 course set (`twinrover_eval`)
 - [ ] Unity builds the seeded worlds from the course files
-- [x] Gate runner and gate scoring (`twinrover_eval`)
+- [x] Gate scoring and a gate runner node, unit-tested without ROS (`twinrover_eval`)
+- [ ] First gate run: the gate runner drives Nav2 through every iteration-0 course in the sim
 - [ ] Nav2 + slam_toolbox + EKF running against the sim
 - [ ] Print tolerance coupons in PLA and TPU; record offsets in the profile
 - [ ] CI: profile check, URDF render, prose check, Python tests, ROS 2 build and bringup smoke test (done); headless Unity smoke test (when the project exists)

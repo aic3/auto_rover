@@ -15,14 +15,12 @@ Kinds:
 
 import argparse
 import math
-import os
 import pathlib
 import random
 import sys
 
-import yaml
-
 from twinrover_eval import course as crs
+from twinrover_eval import gate as gt
 
 WALL = {"thickness": 0.1, "height": 0.5}
 MIN_GOAL_FROM_START = 1.5   # m
@@ -64,7 +62,7 @@ def _scatter(rng, course, count, keep_clear, region):
 
 
 def _base(kind, seed, w, h, start):
-    return {"format": crs.FORMAT, "name": f"{kind}_s{seed}", "kind": kind, "seed": seed,
+    return {"format": crs.FORMAT, "name": gt.course_name({"kind": kind, "seed": seed}), "kind": kind, "seed": seed,
             "bounds": {"x": [0, _r(w)], "y": [0, _r(h)]}, "walls": _perimeter(w, h), "obstacles": [],
             "start": {"x": _r(start[0]), "y": _r(start[1]), "yaw": _r(start[2])}, "goals": []}
 
@@ -131,7 +129,7 @@ def _pick_goals(rng, course, count, clearance):
     return goals
 
 
-def generate(kind, seed, robot_radius, goals=4):
+def generate(kind, seed, robot_radius, goals=gt.DEFAULT_GOALS):
     """Build one course. Raises CourseError if it can't place enough reachable goals."""
     if kind not in KINDS:
         raise crs.CourseError(f"unknown kind {kind!r}; known: {sorted(KINDS)}")
@@ -149,34 +147,15 @@ def generate(kind, seed, robot_radius, goals=4):
 
 # --- gate files --------------------------------------------------------------
 
-def profiles_dir():
-    """Where the robot profiles live: installed share dir, else the source tree."""
-    if os.environ.get("TWINROVER_PROFILES"):
-        return pathlib.Path(os.environ["TWINROVER_PROFILES"])
-    try:
-        from ament_index_python.packages import get_package_share_directory
-        return pathlib.Path(get_package_share_directory("twinrover_description")) / "profiles"
-    except (ImportError, LookupError, ValueError):
-        return pathlib.Path(__file__).resolve().parents[2] / "twinrover_description" / "profiles"
-
-
 def robot_radius(profile_name):
-    from twinrover_description.profile import footprint, load_profile
-    return footprint(load_profile(profiles_dir() / profile_name))[2]
-
-
-def load_gate(path):
-    with open(path, encoding="utf-8") as handle:
-        gate = yaml.safe_load(handle)
-    for key in ("gate", "profile", "courses", "pass"):
-        if key not in gate:
-            raise crs.CourseError(f"{path}: missing '{key}'")
-    return gate
+    """The turning radius of the gate's robot, from its profile."""
+    from twinrover_description.profile import find_profile, footprint, load_profile
+    return footprint(load_profile(find_profile(profile_name)))[2]
 
 
 def gate_courses(gate):
     radius = robot_radius(gate["profile"])
-    return [generate(c["kind"], c["seed"], radius, c.get("goals", 4)) for c in gate["courses"]]
+    return [generate(c["kind"], c["seed"], radius, c.get("goals", gt.DEFAULT_GOALS)) for c in gate["courses"]]
 
 
 def main(argv=None):
@@ -187,7 +166,7 @@ def main(argv=None):
     target.add_argument("--check", help="fail if the courses in this directory don't match the generator")
     args = parser.parse_args(argv)
 
-    courses = gate_courses(load_gate(args.gate))
+    courses = gate_courses(gt.load_gate(args.gate))
     folder = pathlib.Path(args.out or args.check)
     if args.out:
         folder.mkdir(parents=True, exist_ok=True)

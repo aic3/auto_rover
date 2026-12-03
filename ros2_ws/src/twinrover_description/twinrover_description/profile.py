@@ -8,12 +8,15 @@ Usage:
     python -m twinrover_description.profile PROFILE.yaml            # print resolved YAML
     python -m twinrover_description.profile PROFILE.yaml --out X    # write resolved YAML
     python -m twinrover_description.profile --check DIR_OR_FILE...  # validate only
+    python -m twinrover_description.profile --list DIR              # buildable profiles, one per line
+    python -m twinrover_description.profile PROFILE.yaml --get namespace   # one resolved value
 """
 
 import argparse
 import copy
 import math
 import os
+import pathlib
 import sys
 
 import yaml
@@ -108,6 +111,34 @@ def footprint(profile):
     return length, width, math.hypot(length / 2, width / 2)
 
 
+def profiles_dir():
+    """Where the robot profiles live.
+
+    The TWINROVER_PROFILES environment variable wins. Then the installed share
+    directory, when the workspace is built and sourced. Then the source tree,
+    so tests and tools work from a plain checkout.
+    """
+    if os.environ.get("TWINROVER_PROFILES"):
+        return pathlib.Path(os.environ["TWINROVER_PROFILES"])
+    try:
+        from ament_index_python.packages import get_package_share_directory
+        return pathlib.Path(get_package_share_directory("twinrover_description")) / "profiles"
+    except (ImportError, LookupError, ValueError):
+        return pathlib.Path(__file__).resolve().parent.parent / "profiles"
+
+
+def find_profile(name):
+    """Resolve a profile name such as ``variants/scout.yaml``. Absolute and existing paths pass through."""
+    path = pathlib.Path(name)
+    return path if path.is_absolute() or path.exists() else profiles_dir() / path
+
+
+def buildable_profiles(directory):
+    """Every profile under ``directory`` that describes a rover, i.e. all but base.yaml, relative and sorted."""
+    root = pathlib.Path(directory)
+    return sorted(str(p.relative_to(root)) for p in root.rglob("*.y*ml") if p.name not in ("base.yaml", "base.yml"))
+
+
 def write_resolved(path, out_path):
     profile = load_profile(path)
     with open(out_path, "w", encoding="utf-8") as handle:
@@ -132,7 +163,14 @@ def main(argv=None):
     parser.add_argument("profiles", nargs="+")
     parser.add_argument("--out", help="write the resolved profile here")
     parser.add_argument("--check", action="store_true", help="validate every profile given (files or directories)")
+    parser.add_argument("--list", action="store_true", help="print the buildable profiles in the directory given")
+    parser.add_argument("--get", metavar="KEY", help="print one top-level value of the resolved profile")
     args = parser.parse_args(argv)
+
+    if args.list:
+        for directory in args.profiles:
+            print("\n".join(buildable_profiles(directory)))
+        return 0
 
     if args.check:
         failed = 0
@@ -146,7 +184,14 @@ def main(argv=None):
         return 1 if failed else 0
 
     if len(args.profiles) != 1:
-        parser.error("give exactly one profile unless --check")
+        parser.error("give exactly one profile unless --check or --list")
+    if args.get:
+        profile = load_profile(args.profiles[0])
+        if args.get not in profile:
+            parser.error(f"no top-level key {args.get!r}")
+        value = profile[args.get]
+        print(value if isinstance(value, str) else yaml.safe_dump(value).strip())
+        return 0
     if args.out:
         write_resolved(args.profiles[0], args.out)
     else:

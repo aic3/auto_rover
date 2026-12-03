@@ -36,7 +36,7 @@ ros2 run twinrover_eval gate_runner --gate gates/iteration0.yaml \
   --course courses/iteration0/clutter_s1.json --out runs/clutter_s1.json
 ```
 
-The runner sends each goal to Nav2's `navigate_to_pose`, counts presses on `bumper` as collisions, and measures how far the rover stopped from each goal using `ground_truth/pose`. It writes a run log and prints whether that course passed.
+The runner sends each goal to Nav2's `navigate_to_pose`, counts presses on `bumper` as collisions, and measures how far the rover stopped from each goal using `ground_truth/pose`. It writes a run log and prints whether that course passed. It talks to the rover under the namespace in the gate's robot profile. Pass `--profile` or `--namespace` to run another rover.
 
 When every course has a run log, score the whole gate:
 
@@ -44,7 +44,7 @@ When every course has a run log, score the whole gate:
 ros2 run twinrover_eval score_gate gates/iteration0.yaml runs/*.json
 ```
 
-A course passes when every goal succeeds within its time limit and tolerance and the rover hits nothing. The gate passes when every course passes. The limits live in the gate file's `pass` section.
+A course passes when every goal succeeds within its time limit and tolerance and the rover hits nothing. The gate passes when every course passes. The limits live in the gate file's `pass` section. The number of goals each course should have comes from the course files in `courses/<gate name>/`.
 
 ## Tests
 

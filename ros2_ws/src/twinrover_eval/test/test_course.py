@@ -107,7 +107,7 @@ def test_a_gap_narrower_than_the_robot_blocks_it():
         lower = {"x0": 2, "y0": 0, "x1": 2, "y1": 1.5 - gap / 2, "thickness": 0.1, "height": 0.5}
         upper = {"x0": 2, "y0": 1.5 + gap / 2, "x1": 2, "y1": 3, "thickness": 0.1, "height": 0.5}
         return open_room(walls=[lower, upper])
-    assert crs.check_clearance(with_gap(0.35), RADIUS)       # less than the 0.34 m turning circle plus margin
+    assert crs.check_clearance(with_gap(0.35), RADIUS)       # the robot needs 0.34 m plus 0.05 m margin each side
     assert not crs.check_clearance(with_gap(0.80), RADIUS)   # a normal doorway
 
 

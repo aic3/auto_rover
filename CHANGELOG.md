@@ -6,6 +6,10 @@ All notable changes, newest first. Group entries by iteration; note contract ver
 
 ### Iteration 0 — Sim first
 
+- Added status reviews. Each merged PR ends with a review in `docs/status/` that covers what the stage did, what changed since the previous review, and what's left on the roadmap. `tools/roadmap_status.py` builds the roadmap part from `docs/iterations.md`, and the `status-review` skill has the steps.
+- Profiles are found and listed in one place. `twinrover_description.profile` gained `profiles_dir()`, `find_profile()`, `--list` and `--get`, and the generator, gate runner, CI and smoke test all use them.
+- The gate runner reads the rover's namespace from the profile, subscribes to ground truth with a best-effort QoS, and records the ground-truth frame in the run log. Its per-goal logic is now plain functions with unit tests. Gate files are loaded in one place, and the gate scorer reads each course's goal count from the course files.
+- CI runs once per commit instead of twice on pull requests from this repo, and the bringup smoke test checks that each topic has a publisher.
 - Added two Claude Code skills: `pr-review` reviews a PR against this repo's rules and posts the findings, and `steward` takes a PR from opened to merged. `CLAUDE.md` records the owner's rule that Claude reviews, follows up and merges every PR it opens.
 - Added `twinrover_eval`: a seeded course generator (clutter, rooms and slalom), the six iteration-0 courses, a gate runner that drives Nav2 through a course, and gate scoring. Courses are checked for clearance against the rover's footprint.
 - Added tests for the profile loader and a `footprint()` helper that gives the rover's size and turning radius from its profile.
