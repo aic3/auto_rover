@@ -2,7 +2,8 @@ name: checks
 
 on:
   push:
-    branches: [main]
+    # main, plus working branches, so a branch shows whether it builds before it has a PR.
+    branches: [main, "it*/**", "fix/**", "claude/**"]
   pull_request:
 
 jobs:
