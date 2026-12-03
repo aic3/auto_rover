@@ -20,7 +20,7 @@ setup(
     maintainer_email="maintainer@example.com",
     description="Seeded test courses, gate runner and gate scoring for TwinRover.",
     license="TBD",
-    tests_require=["pytest"],
+    extras_require={"test": ["pytest"]},
     entry_points={
         "console_scripts": [
             "generate_courses = twinrover_eval.generate:main",
