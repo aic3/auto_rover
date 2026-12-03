@@ -61,6 +61,25 @@ Go through every section that the diff touches. Skip the ones it doesn't.
 - Text follows the writing style in CONTRIBUTING.md: US English, plain words, short full sentences. `tools/check_prose.py` catches spelling and filler, but you still read for tone.
 - No secrets, tokens, personal emails or internal host names anywhere in the diff.
 
+**Design: reuse, modularity and quality**
+
+The repo owner weighs this as heavily as correctness. Read the PR as a design, not only as a diff.
+
+- **Reuse.** Look for logic that already exists somewhere else in the repo, or that this PR writes twice: profile loading, YAML and JSON handling, frame and angle math, CLI boilerplate, launch-file helpers. Point at the existing function, or propose the shared one and where it should live.
+- **Modularity.** Pure logic should be separate from ROS, Unity and firmware glue, so it can be tested without them and used again by later work. Ask whether the module and package boundaries fit the planned packages in `ros2_ws/README.md`, and whether the next iteration could build on this without a rewrite.
+- **Quality.** Check names, error messages, dead code, hidden coupling between modules, and magic numbers that belong in a profile, a gate file or a config overlay.
+
+**Platform optimizations**
+
+Look for changes that make the platform cheaper or faster to run, now or in later iterations:
+
+- **CI:** caching (apt, rosdep, pip), job layout, and work that two jobs both do.
+- **Rover runtime on the Raspberry Pi 5:** CPU and memory use, Python vs C++ for hot paths, QoS settings, polling vs callbacks, composable nodes.
+- **Sim and tests:** the slowest steps, and the algorithms behind them.
+- **Later iterations:** anything that would make the next ones easier, such as a format or interface a planned package will need.
+
+Measure before you claim. Time the slow step, or count the duplicated lines. Most of these findings are a `suggestion`: give the concrete change and the expected benefit. Use `issue` only when the cost is real harm, such as CI timing out or the Pi running out of CPU.
+
 ## 3. Verify before you report
 
 Prove each finding: run the test, trace the code path, or build the failing input. Drop anything you can't show. Run checks in a separate worktree (`git worktree add`), never in a working tree someone else is using, and remove it afterwards. Run the repo's checks on the head commit yourself:
