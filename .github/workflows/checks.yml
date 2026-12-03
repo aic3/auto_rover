@@ -81,6 +81,7 @@ jobs:
           colcon test-result --verbose
       - name: Launch bringup for each profile
         working-directory: ros2_ws
+        timeout-minutes: 10
         run: |
           source install/setup.bash
           scripts/smoke_bringup.sh twinrover_v1.yaml rover_1

@@ -15,13 +15,28 @@ namespace="${2:-rover_1}"
 share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
 log="$(mktemp)"
 
-ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true >"$log" 2>&1 &
+# Launch in its own process group, so stopping it also stops every node it started.
+setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true >"$log" 2>&1 &
 launch_pid=$!
-trap 'kill -INT "$launch_pid" 2>/dev/null || true; wait "$launch_pid" 2>/dev/null || true' EXIT
+
+stop_launch() {
+  # Ask nicely, then firmly, then force it. Never wait more than 10 s at each step.
+  echo "stopping launch for $profile"
+  for signal in INT TERM KILL; do
+    kill -"$signal" -- -"$launch_pid" 2>/dev/null || break
+    for _ in $(seq 1 10); do
+      kill -0 "$launch_pid" 2>/dev/null || break 2
+      sleep 1
+    done
+  done
+  wait "$launch_pid" 2>/dev/null || true
+  echo "stopped launch for $profile"
+}
+trap stop_launch EXIT
 
 expected=("/$namespace/robot_description" "/$namespace/joint_states" "/$namespace/cmd_vel_mux" "/$namespace/odometry/filtered")
 for _ in $(seq 1 30); do
-  topics="$(ros2 topic list 2>/dev/null || true)"
+  topics="$(timeout 10 ros2 topic list 2>/dev/null || true)"
   missing=()
   for topic in "${expected[@]}"; do
     grep -qx "$topic" <<<"$topics" || missing+=("$topic")
