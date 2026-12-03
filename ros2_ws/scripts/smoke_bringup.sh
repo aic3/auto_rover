@@ -37,8 +37,12 @@ trap stop_launch EXIT
 
 # A topic can exist with only subscribers (robot_state_publisher subscribes to
 # joint_states), so check that each one has a publisher.
+# Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
+# whenever grep exits early and ros2 gets SIGPIPE.
 has_publisher() {
-  timeout 10 ros2 topic info "$1" 2>/dev/null | grep -Eq '^Publisher count: [1-9]'
+  local info
+  info="$(timeout 10 ros2 topic info "$1" 2>/dev/null || true)"
+  grep -Eq '^[[:space:]]*Publisher count:[[:space:]]*[1-9]' <<<"$info"
 }
 
 expected=("/$namespace/robot_description" "/$namespace/joint_states" "/$namespace/cmd_vel_mux" "/$namespace/odometry/filtered")
@@ -56,5 +60,8 @@ done
 
 echo "FAIL  $profile: no publisher on ${missing[*]}" >&2
 echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
+for topic in "${missing[@]}"; do
+  echo "--- ros2 topic info $topic ---" >&2; timeout 10 ros2 topic info "$topic" >&2 || true
+done
 echo "--- launch log ---" >&2; cat "$log" >&2
 exit 1
