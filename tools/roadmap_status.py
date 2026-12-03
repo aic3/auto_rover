@@ -23,9 +23,9 @@ ITERATIONS = ROOT / "docs" / "iterations.md"
 
 SECTION = re.compile(r"^##\s+(.+?)\s*$")
 ITEM = re.compile(r"^\s*-\s+\[([ xX])\]\s+(.+?)\s*$")
-# The checklist a status review records, one line per item:
-#   - [x] Iteration 0 — Sim first: Gate runner and gate scoring
-RECORDED = re.compile(r"^\s*-\s+\[([ xX])\]\s+(.+?):\s+(.+?)\s*$")
+# A status review records the checklist inside its <details> block: a
+# "#### <section title>" line, then that section's "- [x] <item>" lines.
+RECORDED_SECTION = re.compile(r"^####\s+(.+?)\s*$")
 
 
 def parse_iterations(text: str) -> list[tuple[str, list[tuple[bool, str]]]]:
@@ -45,12 +45,23 @@ def parse_iterations(text: str) -> list[tuple[str, list[tuple[bool, str]]]]:
 
 
 def parse_recorded(text: str) -> dict[tuple[str, str], bool]:
-    """Read the checklist a previous status review recorded."""
+    """Read the checklist a previous status review recorded in its <details> block."""
     state = {}
+    inside = False
+    title = None
     for line in text.splitlines():
-        m = RECORDED.match(line)
-        if m:
-            state[(m.group(2), m.group(3))] = m.group(1).lower() == "x"
+        if line.strip().startswith("<details"):
+            inside = True
+        elif line.strip().startswith("</details>"):
+            inside = False
+        elif inside:
+            m = RECORDED_SECTION.match(line)
+            if m:
+                title = m.group(1)
+                continue
+            m = ITEM.match(line)
+            if m and title is not None:
+                state[(title, m.group(2))] = m.group(1).lower() == "x"
     return state
 
 
@@ -90,8 +101,10 @@ def render(sections, previous: dict | None = None) -> str:
         out += ["", "### Roadmap changes since the previous review", ""]
         out += diff or ["- No checklist items changed."]
 
-    out += ["", "<details><summary>Full checklist at this review</summary>", ""]
-    out += [f"- [{'x' if done else ' '}] {t}: {item}" for t, items in sections for done, item in items]
+    out += ["", "<details><summary>Full checklist at this review</summary>"]
+    for title, items in sections:
+        out += ["", f"#### {title}", ""]
+        out += [f"- [{'x' if done else ' '}] {item}" for done, item in items]
     out += ["", "</details>"]
     return "\n".join(out) + "\n"
 

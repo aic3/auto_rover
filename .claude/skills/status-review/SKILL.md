@@ -1,11 +1,11 @@
 ---
 name: status-review
-description: Write the status review for a TwinRover stage. It covers what the stage did, what changed since the previous review, and what's left on the roadmap. Use it at the end of every stage, which means every PR we merge, as the last commit before the merge.
+description: Write the status review for a TwinRover stage. It covers what the stage did, what changed since the previous review, and what's left on the roadmap. Use it at the end of every stage, which means every PR we merge, once its code is reviewed and before it merges.
 ---
 
 # Writing a status review
 
-The repo owner asked on 2026-12-03 for a status review after each stage. A stage is one PR we take from opened to merged. The review is the last commit on the PR branch, so it lands on `main` with the work it describes. Reviews live in `docs/status/`, and [docs/status/README.md](../../../docs/status/README.md) has the format.
+The repo owner asked on 2026-12-03 for a status review after each stage. A stage is one PR we take from opened to merged. The review is committed on the PR branch after the code is reviewed, so it lands on `main` with the work it describes. Reviews live in `docs/status/`, and [docs/status/README.md](../../../docs/status/README.md) has the format.
 
 ## When
 

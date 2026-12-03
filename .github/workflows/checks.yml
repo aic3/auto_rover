@@ -1,14 +1,15 @@
 name: checks
 
 on:
+  # Every branch, so a branch shows whether it builds before it has a PR.
   push:
-    # main, plus working branches, so a branch shows whether it builds before it has a PR.
-    branches: [main, "it*/**", "fix/**", "claude/**"]
   pull_request:
 
-# Every job runs once per commit. A branch in this repo already runs on push,
-# so its pull_request run would repeat the same checks on the same commit.
+# Every job runs once per commit. Every branch in this repo runs on push, so
+# a pull_request run from one would repeat the same checks on the same commit.
 # Pull requests from forks have no push run here, so they keep theirs.
+# Push runs test the branch head, not the merge with main, so the steward
+# merges main into the branch before merging if main has moved.
 
 jobs:
   prose:

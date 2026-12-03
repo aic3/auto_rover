@@ -143,9 +143,11 @@ def main(argv=None):
     parser.add_argument("--courses", help="course directory (default: courses/<gate name>/ beside gates/)")
     args = parser.parse_args(argv)
 
+    if args.courses and not pathlib.Path(args.courses).is_dir():
+        parser.error(f"--courses: no such directory: {args.courses}")
     gate = load_gate(args.gate)
     courses_dir = pathlib.Path(args.courses) if args.courses else default_courses_dir(args.gate)
-    counts = goal_counts(courses_dir) if courses_dir.is_dir() else {}
+    counts = goal_counts(courses_dir) if courses_dir.is_dir() else {}   # the default may not exist
     runs = {}
     for path in args.runs:     # a later log for the same course replaces an earlier one
         with open(path, encoding="utf-8") as handle:

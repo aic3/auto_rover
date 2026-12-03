@@ -28,15 +28,15 @@ Batch nitpicks into the next push that's needed anyway. Don't push only for a ni
 
 ## Write the status review
 
-Once the findings are fixed and the re-review is done, write the stage's status review with the `status-review` skill. Commit it as the last commit on the branch and push. It's a docs-only commit, so it needs a passing CI run but no new code review.
+Once the findings are fixed and the re-review is done, write the stage's status review with the `status-review` skill. Commit it on the branch and push. It touches only `docs/status/`, so it needs a passing CI run but no new code review. If anything else changes after the last reviewed commit, re-review that change first.
 
 ## Merge when it's ready
 
 Merge it yourself once all of these hold:
 
-- The status review for this stage is the last commit on the branch.
-
-- Every CI job passes on the head commit: `prose`, `profiles-and-urdf`, `python-tests` and `ros2-build`.
+- The branch has a status review for this stage, and nothing but `docs/status/` and merges from `main` changed after the last reviewed commit. Check with `git diff --name-only <last reviewed head>..HEAD`, after `git fetch origin main`, and ignore files that came in with a merge from `main`.
+- Each of the four CI jobs, `prose`, `profiles-and-urdf`, `python-tests` and `ros2-build`, has a run with conclusion `success` on the head commit (`gh api repos/aic3/auto_rover/commits/HEAD_SHA/check-runs`). A `skipped` run doesn't count: the `pull_request` run skips its jobs for our own branches, because the `push` run covers that commit.
+- The branch contains the current `main` (`gh api repos/aic3/auto_rover/compare/main...HEAD_SHA` shows `behind_by` 0). Push runs test the branch head, not the merge, so if `main` moved, merge it into the branch and wait for CI again.
 - GitHub reports no conflict (`mergeable_state` is `clean`).
 - The latest review's verdict is Approve or Approve with suggestions, no `issue` finding is unresolved, and every review thread is answered.
 - No one asked in chat or on the PR to hold it.

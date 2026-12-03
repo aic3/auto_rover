@@ -163,3 +163,8 @@ def test_runner_namespace_comes_from_the_profile():
     assert resolve_settings(gate, profile="variants/scout.yaml")[1] == "scout"
     assert resolve_settings(gate, namespace="r9")[1] == "r9"
     assert resolve_settings()[1] == "rover_1"
+
+
+def test_cli_rejects_a_missing_courses_dir(tmp_path):
+    with pytest.raises(SystemExit):
+        gt.main([str(PACKAGE / "gates" / "iteration0.yaml"), "--courses", str(tmp_path / "typo")])

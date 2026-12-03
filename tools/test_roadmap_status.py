@@ -65,3 +65,17 @@ def test_new_items_say_whether_they_are_done():
     before = rs.current_state(rs.parse_iterations(PLAN))
     text = rs.render(rs.parse_iterations(PLAN + "\n## Iteration 2 — Lidar\n\n- [x] Mast\n"), before)
     assert "- Added to Iteration 2 — Lidar (done): Mast" in text
+
+
+def test_titles_and_items_with_colons_round_trip():
+    plan = "## Iteration 8: Arm\n\n- [ ] Gripper: two fingers\n- [x] Wrist\n"
+    sections = rs.parse_iterations(plan)
+    assert rs.parse_recorded(rs.render(sections)) == {
+        ("Iteration 8: Arm", "Gripper: two fingers"): False,
+        ("Iteration 8: Arm", "Wrist"): True,
+    }
+
+
+def test_only_the_details_block_is_read():
+    review = "## Next up\n\n#### Iteration 0 — Sim first\n\n- [ ] Not a recorded item\n\n" + rs.render(rs.parse_iterations(PLAN))
+    assert rs.parse_recorded(review) == rs.current_state(rs.parse_iterations(PLAN))
