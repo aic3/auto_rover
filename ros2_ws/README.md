@@ -10,6 +10,8 @@ source install/setup.bash
 ros2 launch twinrover_bringup bringup.launch.py joint_state_publisher:=true
 ```
 
+Add `navigation:=true` to also start slam_toolbox and Nav2. It needs a profile with a lidar and a scan from the sim or the LD19.
+
 ## Packages
 
 | Package | Holds | Since |
@@ -18,7 +20,7 @@ ros2 launch twinrover_bringup bringup.launch.py joint_state_publisher:=true
 | `twinrover_bringup` | Launch files; config layered as `base/` then `env/<environment>/` | Iteration 0 |
 | `twinrover_interfaces` | Custom messages (only where no standard message fits) | Iteration 0 |
 | `twinrover_eval` | Seeded test courses, the gate runner and gate scoring ([README](src/twinrover_eval/README.md)) | Iteration 0 |
-| `twinrover_navigation` | The collision monitor (`cmd_vel_mux` in, `cmd_vel` out), with zones sized from the profile. slam_toolbox and Nav2 come next | Iteration 0 |
+| `twinrover_navigation` | The collision monitor (`cmd_vel_mux` in, `cmd_vel` out), slam_toolbox and Nav2 (out on `cmd_vel/nav`). The footprint, scan topic and speed caps come from the profile | Iteration 0 |
 
 ## Planned packages
 
@@ -53,4 +55,4 @@ Every launch file takes `profile:=<path>`, so a new variant needs no code change
 PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test
 ```
 
-To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile.
+To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure. CI runs that for `twinrover_v1.yaml`.

@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 1.0.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 1.1.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -9,6 +9,7 @@
 - **Namespaces:** every rover topic is relative and lives under the profile's `namespace` (e.g. `/rover_1/scan`). Fleet-wide topics start with `/fleet/`.
 - **Prefer standard messages.** Add a custom message to `twinrover_interfaces` only when nothing standard fits.
 - **Sensor topics and frames come from the profile:** a sensor's `topic` and `<name>_link` frame are defined there.
+- **Nav2 and slam_toolbox internals aren't part of the contract.** Their costmaps, plans and lifecycle services can change with a Nav2 release. Depend on `map`, `navigate_to_pose` and `cmd_vel/nav` only.
 
 ## Changing the contract
 
@@ -33,6 +34,7 @@
 | `cmd_vel_mux` | geometry_msgs/Twist | twist_mux output | Same | 1.0 |
 | `cmd_vel` | geometry_msgs/Twist | Collision monitor → ESP32 | Collision monitor → Unity drive | 1.0 |
 | `odometry/filtered` | nav_msgs/Odometry | robot_localization | Same | 1.0 |
+| `map` | nav_msgs/OccupancyGrid | slam_toolbox | Same | 1.1 |
 | `robot_description`, `tf`, `tf_static` | URDF, TF | robot_state_publisher | Same | 1.0 |
 | `gnss/fix` | sensor_msgs/NavSatFix | GNSS driver | Unity GNSS twin | 1.0, reserved for the GNSS add-on |
 | `audio/in`, `audio/out` | TBD (iteration 4) | Mic / speaker nodes | Unity text injection, spatial audio | planned |

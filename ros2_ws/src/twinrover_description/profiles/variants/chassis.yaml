@@ -1,0 +1,12 @@
+# TwinRover v1 as the iteration-1 rolling chassis: the ESP32, motors, encoders,
+# IMU and RC e-stop, but no Pi 5 or LD19 yet. With the lidar off, the collision
+# monitor passes commands through, and the ESP32 watchdog and the RC e-stop are
+# the only safety (ADR 0005). Switch to twinrover_v1.yaml once the lidar is fitted.
+extends: ../twinrover_v1.yaml
+
+name: twinrover_v1_chassis
+iteration: 1
+
+sensors:
+  lidar:
+    enabled: false

@@ -70,7 +70,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [ ] CAD and print P01 tub, P02 lid, P04 pods, P05 hubs, P18–P19; P06 tires in TPU
 - [ ] Firmware: motor PID, encoders, IMU, RC receiver, e-stop, watchdog, micro-ROS
 - [ ] `twinrover_base` package: micro-ROS agent, joint_states, battery
-- [ ] Profile with `sensors.lidar.enabled: false`, so the collision monitor passes commands through ([ADR 0005](adr/0005-collision-monitor-without-a-lidar.md))
+- [ ] Drive with the `variants/chassis.yaml` profile, which has the lidar off, so the collision monitor passes commands through ([ADR 0005](adr/0005-collision-monitor-without-a-lidar.md))
 - [ ] System identification: wheel step response, IMU bias, encoder counts; update profile and twins
 - [ ] Log motor-pod temperature on a 20-minute run
 
@@ -78,7 +78,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 
 ## Iteration 2 — Lidar autonomy
 
-- [ ] Print P09 mast; fit Pi 5 and LD19; set `sensors.lidar.enabled: true` so the collision monitor stops on obstacles
+- [ ] Print P09 mast; fit Pi 5 and LD19; switch from `variants/chassis.yaml` to `twinrover_v1.yaml` so the collision monitor stops on obstacles
 - [ ] Lidar driver config, slam_toolbox, Nav2 (indoor overlay)
 - [ ] MCAP recording with metadata; Foxglove layout
 - [ ] Unity Shadow mode; compare real and twin scans of the same pose

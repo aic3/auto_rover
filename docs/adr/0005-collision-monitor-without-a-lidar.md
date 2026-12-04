@@ -1,6 +1,6 @@
 # 0005. The collision monitor passes commands through on a rover with no lidar
 
-- **Status:** Proposed
+- **Status:** Accepted (by the repo owner on 2026-12-04)
 - **Date:** 2026-12-04
 
 ## Context
@@ -21,6 +21,6 @@ A rover whose profile enables the lidar keeps the fail-safe behavior. If the sca
 
 ## Consequences
 
-- The iteration-1 profile must set `sensors.lidar.enabled: false`, and set it back to `true` when the LD19 is fitted in iteration 2. Forgetting the first step blocks driving. Forgetting the second leaves the rover with no obstacle stops, so the iteration-2 checklist says to flip it.
+- The iteration-1 rover runs the `variants/chassis.yaml` profile, which sets `sensors.lidar.enabled: false`. CI smoke-tests it, so the pass-through path runs on every push. When the LD19 is fitted in iteration 2, the rover must switch back to `twinrover_v1.yaml`. Forgetting that leaves it with no obstacle stops, so the iteration-2 checklist says to switch.
 - A profile can't turn off the collision monitor by accident with a typo in the lidar topic. The scan source is on whenever a lidar is enabled, and a wrong topic means no scan, which stops the rover.
 - Iteration 3 adds the ToF imagers as a second source. Then this decision should be revisited: a rover with ToF but no lidar would still have near-field stops.

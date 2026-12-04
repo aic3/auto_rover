@@ -59,6 +59,64 @@ def test_every_profile_gives_complete_collision_monitor_params(name):
     for polygon in cm["polygons"]:
         assert len(corners(cm[polygon]["points"])) == 4, polygon
     for source in cm["observation_sources"]:
-        assert cm[source]["topic"], source
+        # A disabled source (a profile with no lidar, ADR 0005) needs no topic.
+        assert cm[source].get("topic") or cm[source]["enabled"] is False, source
     assert (cm["cmd_vel_in_topic"], cm["cmd_vel_out_topic"]) == ("cmd_vel_mux", "cmd_vel")
     assert cm["enable_stamped_cmd_vel"] is False
+
+
+def nav_files(environment):
+    return [f for name in ("slam_toolbox.yaml", "nav2.yaml") for f in config_layers(SHARE, name, environment)]
+
+
+def value(params, node, name):
+    section = params[node]["ros__parameters"]
+    for part in name.split("."):
+        section = section[part]
+    return section
+
+
+def test_navigation_takes_the_lidar_and_footprint(v1):
+    nav = params.navigation(v1)
+    assert value(nav, "/**/slam_toolbox", "scan_topic") == "scan"
+    assert value(nav, "/**/slam_toolbox", "max_laser_range") == 12.0
+    for costmap in ("/**/local_costmap/local_costmap", "/**/global_costmap/global_costmap"):
+        assert value(nav, costmap, "obstacle_layer.scan.topic") == "scan"
+        assert value(nav, costmap, "footprint") == params.rectangle(*footprint(v1)[:2])
+
+
+def test_navigation_needs_a_lidar(v1):
+    v1["enabled_sensors"].remove("lidar")
+    with pytest.raises(ValueError, match="lidar_2d"):
+        params.navigation(v1)
+
+
+def test_the_profile_caps_speeds(v1):
+    v1["drive"].update(max_speed=0.2, max_yaw_rate=0.5)
+    nav = params.merged(nav_files("indoor"), v1)
+    assert value(nav, "/**/controller_server", "FollowPath.max_linear_vel") == 0.2
+    assert value(nav, "/**/controller_server", "FollowPath.min_linear_vel") == -0.2
+    assert value(nav, "/**/controller_server", "FollowPath.min_angular_vel") == -0.5
+    assert value(nav, "/**/behavior_server", "max_rotational_vel") == 0.5
+
+
+def test_a_faster_profile_keeps_the_config_speeds(v1):
+    v1["drive"].update(max_speed=5.0, max_yaw_rate=10.0)
+    nav = params.merged(nav_files("indoor"), v1)
+    assert value(nav, "/**/controller_server", "FollowPath.max_linear_vel") == 0.5
+
+
+def test_outdoor_overlay_lowers_speeds(v1):
+    assert value(params.merged(nav_files("outdoor"), v1), "/**/controller_server", "FollowPath.max_linear_vel") == 0.3
+
+
+@pytest.mark.parametrize("name", PROFILES)
+def test_every_profile_with_a_lidar_gives_capped_twist_params(name):
+    profile = load_profile(profiles_dir() / name)
+    if params.lidar(profile) is None:
+        pytest.skip("no lidar, so no navigation (ADR 0005)")
+    nav = params.merged(nav_files(profile["environment"]), profile)
+    for node, key, limit, sign in params.SPEED_LIMITS:
+        assert abs(value(nav, node, key)) <= profile["drive"][limit], key
+    for node in ("/**/controller_server", "/**/behavior_server"):
+        assert value(nav, node, "enable_stamped_cmd_vel") is False

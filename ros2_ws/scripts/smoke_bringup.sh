@@ -6,6 +6,11 @@
 #
 #   scripts/smoke_bringup.sh                          # twinrover_v1
 #   scripts/smoke_bringup.sh variants/scout.yaml
+#   scripts/smoke_bringup.sh twinrover_v1.yaml --navigation
+#
+# --navigation also starts slam_toolbox and Nav2 and checks that each node
+# configured. With no sim there is no scan or odom TF, so the costmaps never
+# finish activating, and this can't check that Nav2 drives.
 #
 # The namespace comes from the profile. CI runs this against every buildable
 # profile. It needs no sim or hardware: joint_state_publisher stands in for
@@ -13,12 +18,14 @@
 set -euo pipefail
 
 profile="${1:-twinrover_v1.yaml}"
+navigation=false
+[ "${2:-}" = --navigation ] && navigation=true
 share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
 namespace="$(python3 -m twinrover_description.profile "$share/$profile" --get namespace)"
 log="$(mktemp)"
 
 # Launch in its own process group, so stopping it also stops every node it started.
-setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true >"$log" 2>&1 &
+setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true navigation:="$navigation" >"$log" 2>&1 &
 launch_pid=$!
 
 stop_launch() {
@@ -45,7 +52,8 @@ trap stop_launch EXIT
 # Each check is "<name>|<what>". For a topic, <what> is publisher, subscriber
 # or Twist (the exact message type). For a lifecycle node, it is active: a
 # configured but inactive collision monitor has its topics yet drops every
-# command.
+# command. configured accepts inactive too, for the Nav2 nodes that wait on TF.
+# action checks that an action server exists.
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
 check_ok() {
@@ -53,6 +61,16 @@ check_ok() {
   if [ "$2" = active ]; then
     info="$(timeout 10 ros2 lifecycle get "$1" 2>/dev/null || true)"
     grep -Eq '^active' <<<"$info"
+    return
+  fi
+  if [ "$2" = configured ]; then
+    info="$(timeout 10 ros2 lifecycle get "$1" 2>/dev/null || true)"
+    grep -Eq '^(inactive|activating|active)' <<<"$info"
+    return
+  fi
+  if [ "$2" = action ]; then
+    info="$(timeout 10 ros2 action list 2>/dev/null || true)"
+    grep -Fxq "$1" <<<"$info"
     return
   fi
   case "$2" in
@@ -78,7 +96,19 @@ checks=(
   "/$namespace/cmd_vel|Twist"
   "/$namespace/collision_monitor|active"
 )
-for _ in $(seq 1 30); do
+if [ "$navigation" = true ]; then
+  # controller_server isn't listed: its lifecycle service blocks while its
+  # costmap waits on TF. Its cmd_vel/nav publisher shows that it configured.
+  checks+=(
+    "/$namespace/slam_toolbox|configured"
+    "/$namespace/planner_server|configured"
+    "/$namespace/behavior_server|configured"
+    "/$namespace/bt_navigator|configured"
+    "/$namespace/cmd_vel/nav|publisher"
+    "/$namespace/navigate_to_pose|action"
+  )
+fi
+for _ in $(seq 1 60); do
   missing=()
   for check in "${checks[@]}"; do
     check_ok "${check%%|*}" "${check#*|}" || missing+=("$check")
@@ -93,12 +123,16 @@ done
 echo "FAIL  $profile:" >&2
 for check in "${missing[@]}"; do
   name="${check%%|*}" what="${check#*|}"
-  if [ "$what" = active ]; then echo "  $name is not active" >&2; else echo "  $name needs a $what" >&2; fi
+  case "$what" in
+    active|configured) echo "  $name is not $what" >&2 ;;
+    action) echo "  $name is not an action server" >&2 ;;
+    *) echo "  $name needs a $what" >&2 ;;
+  esac
 done
 echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
 for check in "${missing[@]}"; do
   name="${check%%|*}"
-  if [ "${check#*|}" = active ]; then
+  if [ "${check#*|}" = active ] || [ "${check#*|}" = configured ]; then
     echo "--- ros2 lifecycle get $name ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true
   else
     echo "--- ros2 topic info $name ---" >&2; timeout 10 ros2 topic info "$name" >&2 || true

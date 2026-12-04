@@ -4,7 +4,8 @@
     ros2 launch twinrover_bringup bringup.launch.py profile:=variants/scout.yaml
 
 Config layers: config/base/*.yaml, then config/env/<environment>/*.yaml if present.
-Drivers, SLAM, Nav2 and voice are added per iteration (see docs/iterations.md).
+navigation:=true adds slam_toolbox and Nav2. Drivers and voice are added per
+iteration (see docs/iterations.md).
 """
 
 import os
@@ -64,7 +65,14 @@ def _launch(context):
         launch_arguments={"profile": profile_path, "namespace": namespace}.items(),
     )
 
-    return [description, ekf, mux, safety]
+    actions = [description, ekf, mux, safety]
+    if LaunchConfiguration("navigation").perform(context).lower() == "true":
+        actions.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(
+                get_package_share_directory("twinrover_navigation"), "launch", "navigation.launch.py")),
+            launch_arguments={"profile": profile_path, "namespace": namespace}.items(),
+        ))
+    return actions
 
 
 def generate_launch_description():
@@ -73,5 +81,7 @@ def generate_launch_description():
         DeclareLaunchArgument("namespace", default_value="", description="Override the profile's namespace"),
         DeclareLaunchArgument("joint_state_publisher", default_value="false",
                               description="true only when no firmware or sim publishes joint_states"),
+        DeclareLaunchArgument("navigation", default_value="false",
+                              description="true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
         OpaqueFunction(function=_launch),
     ])
