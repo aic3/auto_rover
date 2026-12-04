@@ -22,15 +22,19 @@ def lifecycle_manager(name, namespace, node_names):
     )
 
 
-def self_managed(node, fully_qualified_name):
-    """Bring a lifecycle node to active each time its process starts, respawns included.
+def self_managed(node, namespace, name):
+    """Bring the lifecycle node `name` to active each time its process starts, respawns included.
 
     For a node that can't be under a lifecycle manager. scripts/lifecycle_up.sh
-    retries each transition with a timeout, which a one-shot launch event can't do.
+    retries each transition with a timeout, which a one-shot launch event
+    can't do. It gets the process id and stops once that process exits, so a
+    crash loop leaves one script running, not one per crash.
     """
     script = os.path.join(get_package_prefix("twinrover_navigation"), "lib", "twinrover_navigation", "lifecycle_up.sh")
+    full_name = "/" + "/".join(part for part in (namespace.strip("/"), name) if part)
     # A new action per start: launch refuses to execute the same ExecuteProcess twice.
     return RegisterEventHandler(OnProcessStart(
         target_action=node,
-        on_start=lambda event, context: [ExecuteProcess(cmd=[script, fully_qualified_name], output="screen")],
+        on_start=lambda event, context: [
+            ExecuteProcess(cmd=[script, full_name, str(event.pid)], output="screen")],
     ))

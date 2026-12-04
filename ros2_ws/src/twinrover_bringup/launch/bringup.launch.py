@@ -2,6 +2,7 @@
 
     ros2 launch twinrover_bringup bringup.launch.py
     ros2 launch twinrover_bringup bringup.launch.py profile:=variants/scout.yaml
+    ros2 launch twinrover_bringup bringup.launch.py use_sim_time:=true   # with the Unity sim
 
 Config layers: config/base/*.yaml, then config/env/<environment>/*.yaml if present.
 navigation:=true adds slam_toolbox and Nav2. Drivers and voice are added per
@@ -12,12 +13,13 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from twinrover_description.profile import config_layers, launch_profile
+from twinrover_description import launch_args
+from twinrover_description.profile import config_layers
 
 PACKAGE = "twinrover_bringup"
 
@@ -28,16 +30,15 @@ def layered(name, environment):
 
 
 def _launch(context):
-    profile_path, profile, namespace = launch_profile(
-        LaunchConfiguration("profile").perform(context), LaunchConfiguration("namespace").perform(context))
+    profile_path, profile, namespace = launch_args.profile(context)
     environment = profile["environment"]
+    forward = launch_args.forward(context, profile_path, namespace)
 
     description = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory("twinrover_description"), "launch", "description.launch.py")),
         launch_arguments={
-            "profile": profile_path,
-            "namespace": namespace,
+            **forward,
             "joint_state_publisher": LaunchConfiguration("joint_state_publisher").perform(context),
         }.items(),
     )
@@ -62,26 +63,25 @@ def _launch(context):
     safety = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory("twinrover_navigation"), "launch", "collision_monitor.launch.py")),
-        launch_arguments={"profile": profile_path, "namespace": namespace}.items(),
+        launch_arguments=forward.items(),
     )
 
-    actions = [description, ekf, mux, safety]
-    if LaunchConfiguration("navigation").perform(context).lower() == "true":
+    # clock() comes first, so use_sim_time reaches every node here and in the included files.
+    actions = [*launch_args.clock(context), description, ekf, mux, safety]
+    if launch_args.flag(context, "navigation"):
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(
                 get_package_share_directory("twinrover_navigation"), "launch", "navigation.launch.py")),
-            launch_arguments={"profile": profile_path, "namespace": namespace}.items(),
+            launch_arguments=forward.items(),
         ))
     return actions
 
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument("profile", default_value="", description="Robot profile YAML (default: twinrover_v1)"),
-        DeclareLaunchArgument("namespace", default_value="", description="Override the profile's namespace"),
-        DeclareLaunchArgument("joint_state_publisher", default_value="false",
-                              description="true only when no firmware or sim publishes joint_states"),
-        DeclareLaunchArgument("navigation", default_value="false",
-                              description="true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
+        *launch_args.declare(),
+        launch_args.declare_flag("joint_state_publisher", "false",
+                                 "true only when no firmware or sim publishes joint_states"),
+        launch_args.declare_flag("navigation", "false", "true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
         OpaqueFunction(function=_launch),
     ])

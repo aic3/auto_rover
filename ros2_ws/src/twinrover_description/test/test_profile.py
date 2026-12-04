@@ -191,3 +191,4 @@ def test_config_layers_add_the_overlay_only_if_it_exists(tmp_path):
     base = str(tmp_path / "config" / "base" / "a.yaml")
     assert prof.config_layers(tmp_path, "a.yaml", "indoor") == [base]
     assert prof.config_layers(tmp_path, "a.yaml", "outdoor") == [base, str(tmp_path / "config" / "env" / "outdoor" / "a.yaml")]
+

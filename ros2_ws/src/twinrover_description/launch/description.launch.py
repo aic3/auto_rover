@@ -2,6 +2,7 @@
 
     ros2 launch twinrover_description description.launch.py
     ros2 launch twinrover_description description.launch.py profile:=variants/scout.yaml
+    ros2 launch twinrover_description description.launch.py use_sim_time:=true
 """
 
 import os
@@ -10,11 +11,11 @@ import tempfile
 import xacro
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
-from launch.substitutions import LaunchConfiguration
+from launch.actions import OpaqueFunction
 from launch_ros.actions import Node
 
-from twinrover_description.profile import launch_profile, write_resolved
+from twinrover_description import launch_args
+from twinrover_description.profile import write_resolved
 
 PACKAGE = "twinrover_description"
 
@@ -29,12 +30,11 @@ def render_urdf(profile_path):
 
 
 def _launch(context):
-    profile_path, _, namespace = launch_profile(
-        LaunchConfiguration("profile").perform(context), LaunchConfiguration("namespace").perform(context))
+    profile_path, _, namespace = launch_args.profile(context)
     _, urdf = render_urdf(profile_path)
-    use_jsp = LaunchConfiguration("joint_state_publisher").perform(context).lower() == "true"
+    use_jsp = launch_args.flag(context, "joint_state_publisher")
 
-    nodes = [
+    nodes = [*launch_args.clock(context),
         Node(
             package="robot_state_publisher",
             executable="robot_state_publisher",
@@ -50,8 +50,7 @@ def _launch(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument("profile", default_value="", description="Robot profile YAML (default: twinrover_v1)"),
-        DeclareLaunchArgument("namespace", default_value="", description="Override the profile's namespace"),
-        DeclareLaunchArgument("joint_state_publisher", default_value="true", description="Publish zero wheel joints for viewing"),
+        *launch_args.declare(),
+        launch_args.declare_flag("joint_state_publisher", "true", "Publish zero wheel joints for viewing"),
         OpaqueFunction(function=_launch),
     ])

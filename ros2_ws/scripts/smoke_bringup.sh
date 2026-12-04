@@ -6,26 +6,58 @@
 #
 #   scripts/smoke_bringup.sh                          # twinrover_v1
 #   scripts/smoke_bringup.sh variants/scout.yaml
-#   scripts/smoke_bringup.sh twinrover_v1.yaml --navigation
+#   scripts/smoke_bringup.sh variants/scout.yaml --navigation --sim-time
 #
 # --navigation also starts slam_toolbox and Nav2 and checks that each node
 # configured. With no sim there is no scan or odom TF, so the costmaps never
 # finish activating, and this can't check that Nav2 drives.
 #
+# --sim-time launches with use_sim_time:=true and publishes the wall clock on
+# /clock the way the sim would. It checks that /clock has a publisher and a
+# subscriber, and that a node from each launch file has use_sim_time set.
+#
 # The namespace comes from the profile. CI runs this against every buildable
-# profile, with --navigation for twinrover_v1. It needs no sim or hardware:
-# joint_state_publisher stands in for the wheel joints.
+# profile, with --navigation for twinrover_v1 and --navigation --sim-time for
+# variants/scout.yaml. It needs no sim or hardware: joint_state_publisher
+# stands in for the wheel joints.
 set -euo pipefail
 
 profile="${1:-twinrover_v1.yaml}"
+case "$profile" in
+  -*) echo "the profile comes first, before any option: $profile" >&2; exit 2 ;;
+esac
 navigation=false
-[ "${2:-}" = --navigation ] && navigation=true
+sim_time=false
+for option in "${@:2}"; do
+  case "$option" in
+    --navigation) navigation=true ;;
+    --sim-time) sim_time=true ;;
+    *) echo "unknown option: $option" >&2; exit 2 ;;
+  esac
+done
 share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
 namespace="$(python3 -m twinrover_description.profile "$share/$profile" --get namespace)"
 log="$(mktemp)"
+clock_log="$(mktemp)"
+
+clock_pid=""
+if [ "$sim_time" = true ]; then
+  # Stand in for the sim: publish the wall clock on /clock at 100 Hz.
+  python3 - <<'PY' >"$clock_log" 2>&1 &
+import rclpy
+from rosgraph_msgs.msg import Clock
+rclpy.init()
+node = rclpy.create_node("smoke_clock")
+pub = node.create_publisher(Clock, "/clock", 10)
+node.create_timer(0.01, lambda: pub.publish(Clock(clock=node.get_clock().now().to_msg())))
+rclpy.spin(node)
+PY
+  clock_pid=$!
+fi
 
 # Launch in its own process group, so stopping it also stops every node it started.
-setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true navigation:="$navigation" >"$log" 2>&1 &
+setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true \
+  navigation:="$navigation" use_sim_time:="$sim_time" >"$log" 2>&1 &
 launch_pid=$!
 
 stop_launch() {
@@ -39,6 +71,7 @@ stop_launch() {
     done
   done
   wait "$launch_pid" 2>/dev/null || true
+  [ -z "$clock_pid" ] || kill "$clock_pid" 2>/dev/null || true
   echo "stopped launch for $profile"
 }
 trap stop_launch EXIT
@@ -66,6 +99,11 @@ check_ok() {
   if [ "$2" = configured ]; then
     info="$(timeout 10 ros2 lifecycle get "$1" 2>/dev/null || true)"
     grep -Eq '^(inactive|activating|active)' <<<"$info"
+    return
+  fi
+  if [ "$2" = sim_time ]; then
+    info="$(timeout 10 ros2 param get "$1" use_sim_time 2>/dev/null || true)"
+    grep -Eq 'value is: True' <<<"$info"
     return
   fi
   if [ "$2" = action ]; then
@@ -116,6 +154,19 @@ if [ "$navigation" = true ]; then
     "/$namespace/navigate_to_pose|action"
   )
 fi
+if [ "$sim_time" = true ]; then
+  # The stand-in clock publishes and the nodes subscribe. Then one node from
+  # each launch file. global_costmap is created by the planner, which passes
+  # its own use_sim_time on, so it checks that path too.
+  checks+=(
+    "/clock|publisher"
+    "/clock|subscriber"
+    "/$namespace/robot_state_publisher|sim_time"
+    "/$namespace/ekf_filter_node|sim_time"
+    "/$namespace/collision_monitor|sim_time"
+  )
+  [ "$navigation" = false ] || checks+=("/$namespace/global_costmap/global_costmap|sim_time")
+fi
 # Run the given checks until they all pass or 90 s go by, leaving any that
 # never passed in `missing`. Each pass re-runs only the checks still missing.
 # A check can take up to 10 s when a service doesn't answer, so the loop stops
@@ -142,6 +193,7 @@ report() {
     case "$what" in
       active|configured) echo "  $name is not $what" >&2 ;;
       action) echo "  $name is not an action server" >&2 ;;
+      sim_time) echo "  $name doesn't have use_sim_time set" >&2 ;;
       *) echo "  $name needs a $what" >&2 ;;
     esac
   done
@@ -150,11 +202,14 @@ report() {
     name="${check%%|*}"
     if [ "${check#*|}" = active ] || [ "${check#*|}" = configured ]; then
       echo "--- ros2 lifecycle get $name ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true
+    elif [ "${check#*|}" = sim_time ]; then
+      echo "--- ros2 param get $name use_sim_time ---" >&2; timeout 10 ros2 param get "$name" use_sim_time >&2 || true
     else
       echo "--- ros2 topic info $name ---" >&2; timeout 10 ros2 topic info "$name" >&2 || true
     fi
   done
   echo "--- launch log ---" >&2; cat "$log" >&2
+  [ "$sim_time" = false ] || { echo "--- stand-in clock log ---" >&2; cat "$clock_log" >&2; }
   exit 1
 }
 
@@ -163,6 +218,7 @@ echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
 if [ "$navigation" = true ]; then
   # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
   # brings it back after a crash. Kill it once and check that it does.
+  killed=$SECONDS
   if ! pkill -KILL -f async_slam_toolbox_node; then
     missing=("/$namespace/slam_toolbox|active")
     echo "no async_slam_toolbox_node process to kill" >&2
@@ -170,5 +226,5 @@ if [ "$navigation" = true ]; then
   fi
   sleep 3
   wait_for "${slam_checks[@]}" || report
-  echo "ok  $profile: slam_toolbox came back after a crash in $SECONDS s"
+  echo "ok  $profile: slam_toolbox came back $((SECONDS - killed)) s after a crash"
 fi

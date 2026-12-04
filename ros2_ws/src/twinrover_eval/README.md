@@ -29,12 +29,20 @@ CI fails if the committed courses don't match what the generator produces.
 
 ## Running the gate
 
-Run one course at a time. Start the sim on the course, with the rover at the start pose, then bringup and Nav2. Then:
+Run one course at a time. Start the sim on the course, with the rover at the start pose, then bringup and Nav2 on the sim's clock:
+
+```bash
+ros2 launch twinrover_bringup bringup.launch.py navigation:=true use_sim_time:=true
+```
+
+Then run the gate runner on the sim's clock too, so its goal stamps match the rest of the graph:
 
 ```bash
 ros2 run twinrover_eval gate_runner --gate gates/iteration0.yaml \
-  --course courses/iteration0/clutter_s1.json --out runs/clutter_s1.json
+  --course courses/iteration0/clutter_s1.json --out runs/clutter_s1.json --ros-args -p use_sim_time:=true
 ```
+
+The gate's time limits are measured on the wall clock for now. That's fair while the sim runs in real time.
 
 The runner sends each goal to Nav2's `navigate_to_pose`, counts presses on `bumper` as collisions, and measures how far the rover stopped from each goal using `ground_truth/pose`. It writes a run log and prints whether that course passed. It talks to the rover under the namespace in the gate's robot profile. Pass `--profile` or `--namespace` to run another rover.
 

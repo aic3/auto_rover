@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 1.1.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 1.2.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -9,6 +9,7 @@
 - **Namespaces:** every rover topic is relative and lives under the profile's `namespace` (e.g. `/rover_1/scan`). Fleet-wide topics start with `/fleet/`.
 - **Prefer standard messages.** Add a custom message to `twinrover_interfaces` only when nothing standard fits.
 - **Sensor topics and frames come from the profile:** a sensor's `topic` and `<name>_link` frame are defined there.
+- **Clock:** the sim, and a replay, publish `/clock`, and every node then runs with `use_sim_time:=true`. On the rover there's no `/clock`, and nodes use the wall clock.
 - **Nav2 and slam_toolbox internals aren't part of the contract.** Their costmaps, plans and lifecycle services can change with a Nav2 release. Depend on `map`, `navigate_to_pose` and `cmd_vel/nav` only.
 
 ## Changing the contract
@@ -39,6 +40,12 @@
 | `gnss/fix` | sensor_msgs/NavSatFix | GNSS driver | Unity GNSS twin | 1.0, reserved for the GNSS add-on |
 | `audio/in`, `audio/out` | TBD (iteration 4) | Mic / speaker nodes | Unity text injection, spatial audio | planned |
 | `ground_truth/pose` | geometry_msgs/PoseStamped | Mocap / AprilTags | Unity | 1.0 |
+
+## Global topics
+
+| Topic | Type | Real source | Sim source | Since |
+| --- | --- | --- | --- | --- |
+| `/clock` | rosgraph_msgs/Clock | None (wall clock) | Unity, or the replay's recording | 1.2 |
 
 ## Fleet topics
 
