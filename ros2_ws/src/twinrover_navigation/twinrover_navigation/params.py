@@ -6,15 +6,11 @@ launch_ros in that order, so the profile goes last, and an overlay can tune
 behavior but can't move the footprint away from the rover it describes.
 """
 
-import logging
-
 import yaml
 
 from twinrover_description.profile import deep_merge, footprint
 
 COLLISION_MONITOR = "/**/collision_monitor"
-
-log = logging.getLogger(__name__)
 
 
 def lidar_topic(profile):
@@ -38,13 +34,10 @@ def collision_monitor(profile):
 
     A rover with no enabled lidar (the iteration-1 chassis) gets its scan
     source disabled, so commands pass through and the ESP32 watchdog and the
-    RC e-stop are its only safety. See ADR 0005.
+    RC e-stop are its only safety. See ADR 0005. The launch file warns about it.
     """
     length, width, _ = footprint(profile)
     topic = lidar_topic(profile)
-    if topic is None:
-        log.warning("%s has no enabled lidar_2d: the collision monitor passes commands through (ADR 0005)",
-                    profile["name"])
     scan = {"enabled": True, "topic": topic} if topic else {"enabled": False}
     return {"FootprintApproach": {"points": rectangle(length, width)}, "scan": scan}
 

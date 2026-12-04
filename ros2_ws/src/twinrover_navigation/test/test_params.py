@@ -36,10 +36,10 @@ def test_scan_topic_comes_from_the_lidar(v1):
     assert params.collision_monitor(v1)["scan"] == {"enabled": True, "topic": "lidar/scan"}
 
 
-def test_no_enabled_lidar_disables_the_scan_source(v1, caplog):
+def test_no_enabled_lidar_disables_the_scan_source(v1):
     v1["enabled_sensors"].remove("lidar")
+    assert params.lidar_topic(v1) is None
     assert params.collision_monitor(v1)["scan"] == {"enabled": False}
-    assert "ADR 0005" in caplog.text
 
 
 def test_layers_merge_in_order_and_the_profile_wins(tmp_path):
