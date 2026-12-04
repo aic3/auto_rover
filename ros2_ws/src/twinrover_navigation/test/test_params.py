@@ -160,3 +160,10 @@ def test_write_round_trips(v1, tmp_path):
     text = pathlib.Path(path).read_text()
     assert "&" not in text and "*id" not in text    # no YAML anchors between the costmaps
     assert yaml.safe_load(text) == nav
+
+
+def test_slam_toolbox_skips_the_lifecycle_bond(v1):
+    # The Lyrical release crashes creating the bond (slam_toolbox#921), so
+    # navigation.launch.py drives its transitions instead. Revisit on the next release.
+    nav = params.merged(nav_files("indoor"), v1)
+    assert value(nav, "/**/slam_toolbox", "use_lifecycle_manager") is False
