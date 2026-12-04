@@ -10,11 +10,10 @@ cmd_vel/nav, which twist_mux and the collision monitor pass on to cmd_vel.
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
-from launch.substitutions import LaunchConfiguration
+from launch.actions import OpaqueFunction
 from launch_ros.actions import Node
 
-from twinrover_description.profile import launch_profile
+from twinrover_description import launch_args
 from twinrover_navigation import params
 from twinrover_navigation.nodes import lifecycle_manager, self_managed
 
@@ -30,8 +29,7 @@ NODES = [
 
 
 def _launch(context):
-    _, profile, namespace = launch_profile(
-        LaunchConfiguration("profile").perform(context), LaunchConfiguration("namespace").perform(context))
+    _, profile, namespace = launch_args.profile(context)
     files = params.nav_files(get_package_share_directory(PACKAGE), profile["environment"])
     # One generated file for every node, because the costmaps are nodes of
     # their own inside the controller and planner servers.
@@ -41,7 +39,7 @@ def _launch(context):
              parameters=[param_file], remappings=remappings, respawn=True, respawn_delay=2.0)
         for package, executable, name, remappings in NODES
     ]
-    return _slam_toolbox(namespace, param_file) + nodes + [
+    return launch_args.clock(context) + _slam_toolbox(namespace, param_file) + nodes + [
         lifecycle_manager("lifecycle_manager_navigation", namespace, [n for _, _, n, _ in NODES])]
 
 
@@ -55,12 +53,11 @@ def _slam_toolbox(namespace, param_file):
     """
     slam = Node(package="slam_toolbox", executable="async_slam_toolbox_node", name="slam_toolbox",
                 namespace=namespace, parameters=[param_file], respawn=True, respawn_delay=2.0)
-    return [slam, self_managed(slam, "/" + "/".join(filter(None, [namespace.strip("/"), "slam_toolbox"])))]
+    return [slam, self_managed(slam, namespace, "slam_toolbox")]
 
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument("profile", default_value="", description="Robot profile (default: twinrover_v1)"),
-        DeclareLaunchArgument("namespace", default_value="", description="Override the profile's namespace"),
+        *launch_args.declare(),
         OpaqueFunction(function=_launch),
     ])

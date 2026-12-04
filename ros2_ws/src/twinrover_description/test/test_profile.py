@@ -191,3 +191,14 @@ def test_config_layers_add_the_overlay_only_if_it_exists(tmp_path):
     base = str(tmp_path / "config" / "base" / "a.yaml")
     assert prof.config_layers(tmp_path, "a.yaml", "indoor") == [base]
     assert prof.config_layers(tmp_path, "a.yaml", "outdoor") == [base, str(tmp_path / "config" / "env" / "outdoor" / "a.yaml")]
+
+
+@pytest.mark.parametrize("text, value", [("true", True), ("True", True), (" false ", False), ("FALSE", False)])
+def test_launch_flag_reads_true_and_false(text, value):
+    assert prof.launch_flag(text) is value
+
+
+@pytest.mark.parametrize("text", ["", "1", "yes", "ture"])
+def test_launch_flag_rejects_anything_else(text):
+    with pytest.raises(ValueError, match="use_sim_time must be true or false"):
+        prof.launch_flag(text, "use_sim_time")

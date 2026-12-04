@@ -10,7 +10,7 @@ source install/setup.bash
 ros2 launch twinrover_bringup bringup.launch.py joint_state_publisher:=true
 ```
 
-Add `navigation:=true` to also start slam_toolbox and Nav2. It needs a profile with a lidar and a scan from the sim or the LD19.
+Add `navigation:=true` to also start slam_toolbox and Nav2. It needs a profile with a lidar and a scan from the sim or the LD19. Add `use_sim_time:=true` when you run against the Unity sim or a replay, so every node follows `/clock`.
 
 ## Packages
 
@@ -55,4 +55,4 @@ Every launch file takes `profile:=<path>`, so a new variant needs no code change
 PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test
 ```
 
-To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure. CI runs that for `twinrover_v1.yaml`.
+To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure, and `--sim-time` to run on a stand-in `/clock` and check that every node follows it. CI runs both for `twinrover_v1.yaml`.

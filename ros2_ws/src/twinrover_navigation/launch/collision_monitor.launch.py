@@ -8,11 +8,11 @@ Bringup includes this, so you only run it by hand to test it alone.
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction
-from launch.substitutions import LaunchConfiguration
+from launch.actions import LogInfo, OpaqueFunction
 from launch_ros.actions import Node
 
-from twinrover_description.profile import config_layers, launch_profile
+from twinrover_description import launch_args
+from twinrover_description.profile import config_layers
 from twinrover_navigation import params
 from twinrover_navigation.nodes import lifecycle_manager
 
@@ -20,10 +20,9 @@ PACKAGE = "twinrover_navigation"
 
 
 def _launch(context):
-    _, profile, namespace = launch_profile(
-        LaunchConfiguration("profile").perform(context), LaunchConfiguration("namespace").perform(context))
+    _, profile, namespace = launch_args.profile(context)
     files = config_layers(get_package_share_directory(PACKAGE), "collision_monitor.yaml", profile["environment"])
-    warnings = []
+    warnings = launch_args.clock(context)
     if params.lidar_topic(profile) is None:
         warnings.append(LogInfo(msg=f"WARNING: {profile['name']} has no enabled lidar_2d, so the collision "
                                     "monitor passes commands through (ADR 0005)"))
@@ -46,7 +45,6 @@ def _launch(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument("profile", default_value="", description="Robot profile (default: twinrover_v1)"),
-        DeclareLaunchArgument("namespace", default_value="", description="Override the profile's namespace"),
+        *launch_args.declare(),
         OpaqueFunction(function=_launch),
     ])

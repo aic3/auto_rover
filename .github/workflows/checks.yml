@@ -96,10 +96,11 @@ jobs:
         run: |
           source install/setup.bash
           share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
-          # twinrover_v1 also starts Nav2. Its checks include all the plain ones.
+          # twinrover_v1 also starts Nav2 on a stand-in sim clock. Its checks
+          # include all the plain ones.
           for profile in $(python3 -m twinrover_description.profile --list "$share"); do
             if [ "$profile" = twinrover_v1.yaml ]; then
-              scripts/smoke_bringup.sh "$profile" --navigation
+              scripts/smoke_bringup.sh "$profile" --navigation --sim-time
             else
               scripts/smoke_bringup.sh "$profile"
             fi

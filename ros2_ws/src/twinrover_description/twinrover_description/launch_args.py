@@ -1,0 +1,54 @@
+"""Launch arguments every TwinRover launch file shares: profile, namespace and use_sim_time.
+
+    def generate_launch_description():
+        return LaunchDescription([*launch_args.declare(), OpaqueFunction(function=_launch)])
+
+    def _launch(context):
+        path, profile, namespace = launch_args.profile(context)
+        return [*launch_args.clock(context), ...nodes...]
+
+Kept apart from profile.py so the profile code and its tests don't need ROS.
+"""
+
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import SetParameter
+
+from twinrover_description.profile import launch_flag, launch_profile
+
+NAMES = ("profile", "namespace", "use_sim_time")
+
+
+def declare():
+    """Declare profile:=, namespace:= and use_sim_time:=."""
+    return [
+        DeclareLaunchArgument("profile", default_value="", description="Robot profile (default: twinrover_v1)"),
+        DeclareLaunchArgument("namespace", default_value="", description="Override the profile's namespace"),
+        DeclareLaunchArgument("use_sim_time", default_value="false",
+                              description="true to run on the sim's /clock instead of the wall clock"),
+    ]
+
+
+def profile(context):
+    """(path, profile, namespace) from profile:= and namespace:=."""
+    return launch_profile(LaunchConfiguration("profile").perform(context),
+                          LaunchConfiguration("namespace").perform(context))
+
+
+def use_sim_time(context):
+    return launch_flag(LaunchConfiguration("use_sim_time").perform(context), "use_sim_time")
+
+
+def clock(context):
+    """Set use_sim_time on every node started after this, in this file and the files it includes.
+
+    Nav2's planner and controller pass their own use_sim_time on to the
+    costmap nodes they create, so those follow too.
+    """
+    return [SetParameter(name="use_sim_time", value=use_sim_time(context))]
+
+
+def forward(context, path, namespace):
+    """launch_arguments for an included TwinRover launch file."""
+    return {"profile": path, "namespace": namespace,
+            "use_sim_time": LaunchConfiguration("use_sim_time").perform(context)}.items()
