@@ -14,8 +14,9 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from twinrover_description.profile import config_layers, launch_profile
+from twinrover_description.profile import launch_profile
 from twinrover_navigation import params
+from twinrover_navigation.nodes import lifecycle_manager
 
 PACKAGE = "twinrover_navigation"
 
@@ -32,9 +33,7 @@ NODES = [
 def _launch(context):
     _, profile, namespace = launch_profile(
         LaunchConfiguration("profile").perform(context), LaunchConfiguration("namespace").perform(context))
-    share = get_package_share_directory(PACKAGE)
-    files = [f for name in ("slam_toolbox.yaml", "nav2.yaml")
-             for f in config_layers(share, name, profile["environment"])]
+    files = params.nav_files(get_package_share_directory(PACKAGE), profile["environment"])
     # One generated file for every node, because the costmaps are nodes of
     # their own inside the controller and planner servers.
     param_file = params.write(params.merged(files, profile))
@@ -43,14 +42,7 @@ def _launch(context):
              parameters=[param_file], remappings=remappings, respawn=True, respawn_delay=2.0)
         for package, executable, name, remappings in NODES
     ]
-    manager = Node(
-        package="nav2_lifecycle_manager",
-        executable="lifecycle_manager",
-        name="lifecycle_manager_navigation",
-        namespace=namespace,
-        parameters=[{"autostart": True, "node_names": [name for _, _, name, _ in NODES]}],
-    )
-    return nodes + [manager]
+    return nodes + [lifecycle_manager("lifecycle_manager_navigation", namespace, [n for _, _, n, _ in NODES])]
 
 
 def generate_launch_description():

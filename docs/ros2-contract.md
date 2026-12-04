@@ -5,7 +5,7 @@
 ## Rules
 
 - **Same names everywhere.** Sim and rover publish identical topics, types, frames and units. Code must not know which it is talking to.
-- **Units:** SI (REP-103). **Frames:** `map` → `odom` → `base_link` (REP-105), `base_footprint` on the ground below `base_link`.
+- **Units:** SI (REP-103). **Frames:** `map` → `odom` → `base_footprint` → `base_link` (REP-105). `base_footprint` is on the ground directly below `base_link`, and it's the frame the EKF, slam_toolbox and Nav2 track.
 - **Namespaces:** every rover topic is relative and lives under the profile's `namespace` (e.g. `/rover_1/scan`). Fleet-wide topics start with `/fleet/`.
 - **Prefer standard messages.** Add a custom message to `twinrover_interfaces` only when nothing standard fits.
 - **Sensor topics and frames come from the profile:** a sensor's `topic` and `<name>_link` frame are defined there.

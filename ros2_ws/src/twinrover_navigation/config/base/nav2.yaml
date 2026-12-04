@@ -1,6 +1,6 @@
 # Nav2: planner, controller, behaviors and the behavior tree navigator.
 #
-# The profile sets the footprint and the scan topic, and caps every speed
+# The profile sets the footprint, the scan topic and the inflation radius, and caps every speed
 # below at drive.max_speed and drive.max_yaw_rate (twinrover_navigation/params.py).
 # An environment overlay can lower speeds but never raise them past the profile.
 #
@@ -9,7 +9,7 @@
 /**/bt_navigator:
   ros__parameters:
     global_frame: map
-    robot_base_frame: base_link
+    robot_base_frame: base_footprint
     odom_topic: odometry/filtered
     bt_loop_duration: 10
     default_server_timeout: 20
@@ -20,7 +20,7 @@
     planner_plugins: [GridBased]
     GridBased:
       plugin: nav2_navfn_planner::NavfnPlanner
-      tolerance: 0.25               # m; the gate's goal tolerance
+      tolerance: 0.25               # m, how far from an occupied goal the plan may end
       use_astar: true
       allow_unknown: true           # plan through space the map hasn't seen yet
 
@@ -38,19 +38,24 @@
       movement_time_allowance: 10.0
     general_goal_checker:
       plugin: nav2_controller::SimpleGoalChecker
-      xy_goal_tolerance: 0.15       # m, inside the gate's 0.25 m
+      xy_goal_tolerance: 0.15       # m, inside the gate tolerance in twinrover_eval
       yaw_goal_tolerance: 0.5
       stateful: true
     # Regulated Pure Pursuit: light enough for the Pi 5, and fine for a
     # skid-steer rover commanded like a differential drive.
     FollowPath:
       plugin: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+      # The dynamic window keeps each command inside these speed and
+      # acceleration limits. Without it, RPP reads only max_linear_vel.
+      use_dynamic_window: true
       max_linear_vel: 0.5           # m/s, capped by the profile
-      min_linear_vel: -0.2          # m/s, reversing
+      min_linear_vel: 0.0           # m/s; 0 because allow_reversing is false
       max_angular_vel: 1.5          # rad/s, capped by the profile
       min_angular_vel: -1.5
-      max_linear_accel: 1.0
+      max_linear_accel: 1.0         # m/s^2
       max_linear_decel: -1.0
+      max_angular_accel: 3.0        # rad/s^2
+      max_angular_decel: -3.0
       lookahead_dist: 0.4
       min_lookahead_dist: 0.25
       max_lookahead_dist: 0.8
@@ -72,7 +77,7 @@
     enable_stamped_cmd_vel: false
     local_frame: odom
     global_frame: map
-    robot_base_frame: base_link
+    robot_base_frame: base_footprint
     behavior_plugins: [spin, backup, wait]
     spin:
       plugin: nav2_behaviors::Spin
@@ -87,7 +92,7 @@
 /**/local_costmap/local_costmap:
   ros__parameters:
     global_frame: odom
-    robot_base_frame: base_link
+    robot_base_frame: base_footprint
     rolling_window: true
     width: 3                        # m
     height: 3
@@ -104,15 +109,15 @@
         clearing: true
         obstacle_max_range: 2.5     # m
         raytrace_max_range: 3.0
+        max_obstacle_height: 0.5    # m above the ground; the default 0.0 drops every lidar point
     inflation_layer:
       plugin: nav2_costmap_2d::InflationLayer
-      inflation_radius: 0.35        # m, about twice the 0.169 m footprint radius
-      cost_scaling_factor: 5.0
+      cost_scaling_factor: 5.0      # inflation_radius comes from the profile
 
 /**/global_costmap/global_costmap:
   ros__parameters:
     global_frame: map
-    robot_base_frame: base_link
+    robot_base_frame: base_footprint
     resolution: 0.05
     update_frequency: 1.0
     publish_frequency: 1.0
@@ -130,7 +135,7 @@
         clearing: true
         obstacle_max_range: 2.5
         raytrace_max_range: 3.0
+        max_obstacle_height: 0.5
     inflation_layer:
       plugin: nav2_costmap_2d::InflationLayer
-      inflation_radius: 0.35
       cost_scaling_factor: 5.0

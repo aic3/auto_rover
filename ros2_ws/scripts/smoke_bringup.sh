@@ -13,8 +13,8 @@
 # finish activating, and this can't check that Nav2 drives.
 #
 # The namespace comes from the profile. CI runs this against every buildable
-# profile. It needs no sim or hardware: joint_state_publisher stands in for
-# the wheel joints.
+# profile, with --navigation for twinrover_v1. It needs no sim or hardware:
+# joint_state_publisher stands in for the wheel joints.
 set -euo pipefail
 
 profile="${1:-twinrover_v1.yaml}"
@@ -97,26 +97,36 @@ checks=(
   "/$namespace/collision_monitor|active"
 )
 if [ "$navigation" = true ]; then
-  # controller_server isn't listed: its lifecycle service blocks while its
-  # costmap waits on TF. Its cmd_vel/nav publisher shows that it configured.
+  # controller_server's lifecycle service blocks while its costmap waits on
+  # TF, so we check its follow_path action instead. Each server creates its
+  # action at configure. behavior_server's publishers alone would satisfy a
+  # cmd_vel/nav check, so we don't use one.
   checks+=(
     "/$namespace/slam_toolbox|configured"
     "/$namespace/planner_server|configured"
     "/$namespace/behavior_server|configured"
     "/$namespace/bt_navigator|configured"
-    "/$namespace/cmd_vel/nav|publisher"
+    "/$namespace/follow_path|action"
+    "/$namespace/compute_path_to_pose|action"
     "/$namespace/navigate_to_pose|action"
   )
 fi
-for _ in $(seq 1 60); do
-  missing=()
-  for check in "${checks[@]}"; do
-    check_ok "${check%%|*}" "${check#*|}" || missing+=("$check")
+# Each pass re-runs only the checks still missing. A check can take up to 10 s
+# when a service doesn't answer, so the loop stops at a deadline instead of
+# after a count of passes, and the report below always prints.
+deadline=$((SECONDS + 90))
+missing=("${checks[@]}")
+while :; do
+  still=()
+  for check in "${missing[@]}"; do
+    check_ok "${check%%|*}" "${check#*|}" || still+=("$check")
   done
+  missing=("${still[@]}")
   if [ "${#missing[@]}" -eq 0 ]; then
-    echo "ok  $profile: ${#checks[@]} checks"
+    echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
     exit 0
   fi
+  [ "$SECONDS" -lt "$deadline" ] || break
   sleep 1
 done
 

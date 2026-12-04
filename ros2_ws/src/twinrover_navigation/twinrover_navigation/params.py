@@ -10,9 +10,15 @@ import tempfile
 
 import yaml
 
-from twinrover_description.profile import deep_merge, footprint
+from twinrover_description.profile import config_layers, deep_merge, footprint
 
 COLLISION_MONITOR = "/**/collision_monitor"
+COSTMAPS = ("/**/local_costmap/local_costmap", "/**/global_costmap/global_costmap")
+NAV_CONFIGS = ("slam_toolbox.yaml", "nav2.yaml")
+
+# Inflation reaches this far past the footprint's turning radius, so plans
+# keep the rover's corners clear of walls while it turns in place.
+INFLATION_MARGIN = 0.18  # m
 
 
 # Every Nav2 speed the profile caps: (node, parameter, profile drive limit, sign).
@@ -43,7 +49,7 @@ def lidar_topic(profile):
 
 
 def rectangle(length, width):
-    """A rectangle centered on base_link, as the "[[x, y], ...]" string Nav2 polygons take."""
+    """A rectangle centered on base_footprint (directly below base_link), as the "[[x, y], ...]" string Nav2 polygons take."""
     x, y = length / 2, width / 2
     corners = [(x, y), (x, -y), (-x, -y), (-x, y)]
     return "[" + ", ".join(f"[{cx:.3f}, {cy:.3f}]" for cx, cy in corners) + "]"
@@ -62,13 +68,39 @@ def collision_monitor(profile):
     return {"FootprintApproach": {"points": rectangle(length, width)}, "scan": scan}
 
 
-def build(files, node, values):
-    """Merge the YAML files in order, then the profile's values for `node`, as launch_ros would."""
+def load_layers(files):
+    """Merge the YAML files in order, later files winning, as launch_ros would."""
     params = {}
     for path in files:
         with open(path, encoding="utf-8") as f:
             params = deep_merge(params, yaml.safe_load(f) or {})
-    return deep_merge(params, {node: {"ros__parameters": values}})
+    return params
+
+
+def build(files, node, values):
+    """Merge the YAML files in order, then the profile's values for `node`."""
+    return deep_merge(load_layers(files), {node: {"ros__parameters": values}})
+
+
+def lookup(params, node, name):
+    """The parameter `name` (dotted, such as "FollowPath.max_linear_vel") of `node`.
+
+    Returns the section that holds it and its last key, so callers can read or set it.
+    """
+    *path, key = name.split(".")
+    section = params[node]["ros__parameters"]
+    try:
+        for part in path:
+            section = section[part]
+        section[key]
+    except KeyError:
+        raise KeyError(f"{node} has no parameter {name}") from None
+    return section, key
+
+
+def nav_files(share_dir, environment):
+    """The slam_toolbox and Nav2 config files for an environment, base first."""
+    return [f for name in NAV_CONFIGS for f in config_layers(share_dir, name, environment)]
 
 
 def navigation(profile):
@@ -81,26 +113,30 @@ def navigation(profile):
     sensor = lidar(profile)
     if sensor is None:
         raise ValueError(f"{profile['name']}: navigation needs an enabled lidar_2d sensor")
-    length, width, _ = footprint(profile)
-    costmap = {"footprint": rectangle(length, width), "obstacle_layer": {"scan": {"topic": sensor["topic"]}}}
+    length, width, radius = footprint(profile)
+
+    def costmap():
+        # A new dict for each costmap, so the written YAML has no shared anchors.
+        return {"ros__parameters": {
+            "footprint": rectangle(length, width),
+            "obstacle_layer": {"scan": {"topic": sensor["topic"]}},
+            "inflation_layer": {"inflation_radius": round(radius + INFLATION_MARGIN, 3)},
+        }}
+
     return {
         "/**/slam_toolbox": {"ros__parameters": {
             "scan_topic": sensor["topic"],
             "min_laser_range": sensor["params"]["range_min"],
             "max_laser_range": sensor["params"]["range_max"],
         }},
-        "/**/local_costmap/local_costmap": {"ros__parameters": costmap},
-        "/**/global_costmap/global_costmap": {"ros__parameters": costmap},
+        **{node: costmap() for node in COSTMAPS},
     }
 
 
 def cap_speeds(params, drive):
     """Cap each speed in SPEED_LIMITS at the profile's drive limits, in place."""
     for node, name, limit, sign in SPEED_LIMITS:
-        *path, key = name.split(".")
-        section = params[node]["ros__parameters"]
-        for part in path:
-            section = section[part]
+        section, key = lookup(params, node, name)
         if sign > 0:
             section[key] = min(section[key], drive[limit])
         else:
@@ -110,15 +146,15 @@ def cap_speeds(params, drive):
 
 def merged(files, profile):
     """The full slam_toolbox and Nav2 parameters: the YAML files, then the profile, with speeds capped."""
-    params = {}
-    for path in files:
-        with open(path, encoding="utf-8") as f:
-            params = deep_merge(params, yaml.safe_load(f) or {})
-    return cap_speeds(deep_merge(params, navigation(profile)), profile["drive"])
+    return cap_speeds(deep_merge(load_layers(files), navigation(profile)), profile["drive"])
 
 
-def write(params):
-    """Write parameters to a temporary YAML file and return its path."""
-    with tempfile.NamedTemporaryFile("w", prefix="twinrover_nav_", suffix=".yaml", delete=False) as f:
+def write(params, directory=None):
+    """Write parameters to a YAML file in `directory` (default: the temp dir) and return its path.
+
+    launch_ros does the same for dict parameters, and neither removes the file.
+    """
+    with tempfile.NamedTemporaryFile("w", prefix="twinrover_nav_", suffix=".yaml", delete=False,
+                                     dir=directory) as f:
         yaml.safe_dump(params, f, sort_keys=False)
         return f.name

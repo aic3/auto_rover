@@ -1,4 +1,5 @@
-# Local EKF: fuses wheel odometry and IMU into odom -> base_link (REP-105).
+# Local EKF: fuses wheel odometry and IMU into odom -> base_footprint (REP-105).
+# base_footprint is the URDF root, so base_link hangs below it in the tree.
 # Indoor and outdoor share this file. Only the optional GNSS add-on adds a global EKF + navsat_transform, in env/outdoor/.
 # Frame names are relative so they work under a rover namespace. The /**/ key
 # matches the node in any namespace: a bare node name would only match /ekf_filter_node.
@@ -9,7 +10,7 @@
     publish_tf: true
     map_frame: map
     odom_frame: odom
-    base_link_frame: base_link
+    base_link_frame: base_footprint
     world_frame: odom
 
     # Wheel odometry: trust forward velocity and yaw rate (skid-steer slips sideways).

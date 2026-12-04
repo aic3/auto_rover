@@ -10,6 +10,7 @@
     ceres_trust_strategy: LEVENBERG_MARQUARDT
     ceres_dogleg_type: TRADITIONAL_DOGLEG
     ceres_loss_function: None
+    map_name: map                   # relative, so it's /<namespace>/map; the default is /map
     odom_frame: odom
     map_frame: map
     base_frame: base_footprint

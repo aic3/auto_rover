@@ -14,6 +14,7 @@ from launch_ros.actions import Node
 
 from twinrover_description.profile import config_layers, launch_profile
 from twinrover_navigation import params
+from twinrover_navigation.nodes import lifecycle_manager
 
 PACKAGE = "twinrover_navigation"
 
@@ -39,13 +40,7 @@ def _launch(context):
             respawn=True,
             respawn_delay=2.0,
         ),
-        Node(
-            package="nav2_lifecycle_manager",
-            executable="lifecycle_manager",
-            name="lifecycle_manager_safety",
-            namespace=namespace,
-            parameters=[{"autostart": True, "node_names": ["collision_monitor"]}],
-        ),
+        lifecycle_manager("lifecycle_manager_safety", namespace, ["collision_monitor"]),
     ]
 
 

@@ -4,6 +4,7 @@ import ast
 import pathlib
 
 import pytest
+import yaml
 
 from twinrover_description.profile import buildable_profiles, config_layers, footprint, load_profile, profiles_dir
 from twinrover_navigation import params
@@ -66,23 +67,28 @@ def test_every_profile_gives_complete_collision_monitor_params(name):
 
 
 def nav_files(environment):
-    return [f for name in ("slam_toolbox.yaml", "nav2.yaml") for f in config_layers(SHARE, name, environment)]
+    return params.nav_files(SHARE, environment)
 
 
-def value(params, node, name):
-    section = params[node]["ros__parameters"]
-    for part in name.split("."):
-        section = section[part]
-    return section
+def value(nav, node, name):
+    section, key = params.lookup(nav, node, name)
+    return section[key]
+
+
+def test_lookup_names_a_missing_parameter():
+    with pytest.raises(KeyError, match="FollowPath.nope"):
+        params.lookup({"n": {"ros__parameters": {"FollowPath": {}}}}, "n", "FollowPath.nope")
 
 
 def test_navigation_takes_the_lidar_and_footprint(v1):
     nav = params.navigation(v1)
     assert value(nav, "/**/slam_toolbox", "scan_topic") == "scan"
     assert value(nav, "/**/slam_toolbox", "max_laser_range") == 12.0
-    for costmap in ("/**/local_costmap/local_costmap", "/**/global_costmap/global_costmap"):
+    length, width, radius = footprint(v1)
+    for costmap in params.COSTMAPS:
         assert value(nav, costmap, "obstacle_layer.scan.topic") == "scan"
-        assert value(nav, costmap, "footprint") == params.rectangle(*footprint(v1)[:2])
+        assert value(nav, costmap, "footprint") == params.rectangle(length, width)
+        assert value(nav, costmap, "inflation_layer.inflation_radius") > radius
 
 
 def test_navigation_needs_a_lidar(v1):
@@ -95,7 +101,7 @@ def test_the_profile_caps_speeds(v1):
     v1["drive"].update(max_speed=0.2, max_yaw_rate=0.5)
     nav = params.merged(nav_files("indoor"), v1)
     assert value(nav, "/**/controller_server", "FollowPath.max_linear_vel") == 0.2
-    assert value(nav, "/**/controller_server", "FollowPath.min_linear_vel") == -0.2
+    assert value(nav, "/**/controller_server", "FollowPath.min_linear_vel") == 0.0
     assert value(nav, "/**/controller_server", "FollowPath.min_angular_vel") == -0.5
     assert value(nav, "/**/behavior_server", "max_rotational_vel") == 0.5
 
@@ -120,3 +126,37 @@ def test_every_profile_with_a_lidar_gives_capped_twist_params(name):
         assert abs(value(nav, node, key)) <= profile["drive"][limit], key
     for node in ("/**/controller_server", "/**/behavior_server"):
         assert value(nav, node, "enable_stamped_cmd_vel") is False
+
+
+def test_rpp_applies_its_speed_limits(v1):
+    # Without the dynamic window, RPP ignores everything in SPEED_LIMITS but max_linear_vel.
+    nav = params.merged(nav_files("indoor"), v1)
+    assert value(nav, "/**/controller_server", "FollowPath.use_dynamic_window") is True
+    assert value(nav, "/**/controller_server", "FollowPath.allow_reversing") is False
+    assert value(nav, "/**/controller_server", "FollowPath.min_linear_vel") == 0.0
+
+
+def test_the_map_and_frames_follow_the_contract(v1):
+    nav = params.merged(nav_files("indoor"), v1)
+    assert value(nav, "/**/slam_toolbox", "map_name") == "map"   # relative, so per rover
+    assert value(nav, "/**/slam_toolbox", "base_frame") == "base_footprint"
+    for node in ("/**/bt_navigator", "/**/behavior_server", *params.COSTMAPS):
+        assert value(nav, node, "robot_base_frame") == "base_footprint", node
+
+
+def test_costmaps_keep_lidar_points(v1):
+    # The scan source drops points above max_obstacle_height, which defaults to 0.0.
+    # base_link sits on the axle plane, one wheel radius above base_footprint.
+    height = v1["geometry"]["wheel_radius"] + v1["sensors"]["lidar"]["xyz"][2]
+    nav = params.merged(nav_files("indoor"), v1)
+    for costmap in params.COSTMAPS:
+        scan = value(nav, costmap, "obstacle_layer.scan")
+        assert scan.get("min_obstacle_height", 0.0) < height < scan["max_obstacle_height"], costmap
+
+
+def test_write_round_trips(v1, tmp_path):
+    nav = params.merged(nav_files("outdoor"), v1)
+    path = params.write(nav, tmp_path)
+    text = pathlib.Path(path).read_text()
+    assert "&" not in text and "*id" not in text    # no YAML anchors between the costmaps
+    assert yaml.safe_load(text) == nav
