@@ -40,12 +40,21 @@ trap stop_launch EXIT
 # joint_states), so check the count we expect. A subscriber on wheel/odom,
 # cmd_vel/nav or e_stop shows that the EKF or twist_mux loaded its config
 # file, and the cmd_vel_mux type shows that twist_mux follows the contract.
-# Each check is "<topic>|<what>", where <what> is publisher, subscriber or
-# Twist (the exact message type).
+# The collision monitor reads cmd_vel_mux and publishes cmd_vel once it's
+# configured, also as Twist.
+# Each check is "<name>|<what>". For a topic, <what> is publisher, subscriber
+# or Twist (the exact message type). For a lifecycle node, it is active: a
+# configured but inactive collision monitor has its topics yet drops every
+# command.
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
-topic_ok() {
+check_ok() {
   local info pattern
+  if [ "$2" = active ]; then
+    info="$(timeout 10 ros2 lifecycle get "$1" 2>/dev/null || true)"
+    grep -Eq '^active' <<<"$info"
+    return
+  fi
   case "$2" in
     publisher) pattern='Publisher count:[[:space:]]*[1-9]' ;;
     subscriber) pattern='Subscription count:[[:space:]]*[1-9]' ;;
@@ -64,11 +73,15 @@ checks=(
   "/$namespace/cmd_vel/nav|subscriber"
   "/$namespace/e_stop|subscriber"
   "/$namespace/cmd_vel_mux|Twist"
+  "/$namespace/cmd_vel_mux|subscriber"
+  "/$namespace/cmd_vel|publisher"
+  "/$namespace/cmd_vel|Twist"
+  "/$namespace/collision_monitor|active"
 )
 for _ in $(seq 1 30); do
   missing=()
   for check in "${checks[@]}"; do
-    topic_ok "${check%%|*}" "${check#*|}" || missing+=("$check")
+    check_ok "${check%%|*}" "${check#*|}" || missing+=("$check")
   done
   if [ "${#missing[@]}" -eq 0 ]; then
     echo "ok  $profile: ${#checks[@]} checks"
@@ -78,11 +91,18 @@ for _ in $(seq 1 30); do
 done
 
 echo "FAIL  $profile:" >&2
-printf '  %s\n' "${missing[@]//|/ needs a }" >&2
+for check in "${missing[@]}"; do
+  name="${check%%|*}" what="${check#*|}"
+  if [ "$what" = active ]; then echo "  $name is not active" >&2; else echo "  $name needs a $what" >&2; fi
+done
 echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
 for check in "${missing[@]}"; do
-  topic="${check%%|*}"
-  echo "--- ros2 topic info $topic ---" >&2; timeout 10 ros2 topic info "$topic" >&2 || true
+  name="${check%%|*}"
+  if [ "${check#*|}" = active ]; then
+    echo "--- ros2 lifecycle get $name ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true
+  else
+    echo "--- ros2 topic info $name ---" >&2; timeout 10 ros2 topic info "$name" >&2 || true
+  fi
 done
 echo "--- launch log ---" >&2; cat "$log" >&2
 exit 1

@@ -86,7 +86,7 @@ Prove each finding: run the test, trace the code path, or build the failing inpu
 
 ```bash
 python3 tools/check_prose.py
-(cd ros2_ws && PYTHONPATH=src/twinrover_description:src/twinrover_eval pytest -q src/twinrover_description/test src/twinrover_eval/test)
+(cd ros2_ws && PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test)
 (cd ros2_ws/src/twinrover_description && PYTHONPATH=. python3 -m twinrover_description.profile --check profiles)
 ```
 

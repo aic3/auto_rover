@@ -1,7 +1,7 @@
-"""Bring up one TwinRover: description, local EKF and command arbitration.
+"""Bring up one TwinRover: description, local EKF, command arbitration and the collision monitor.
 
     ros2 launch twinrover_bringup bringup.launch.py
-    ros2 launch twinrover_bringup bringup.launch.py profile:=/path/to/scout.yaml
+    ros2 launch twinrover_bringup bringup.launch.py profile:=variants/scout.yaml
 
 Config layers: config/base/*.yaml, then config/env/<environment>/*.yaml if present.
 Drivers, SLAM, Nav2 and voice are added per iteration (see docs/iterations.md).
@@ -16,26 +16,19 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from twinrover_description.profile import load_profile
+from twinrover_description.profile import config_layers, launch_profile
 
 PACKAGE = "twinrover_bringup"
 
 
 def layered(name, environment):
     """Return the config files for `name`, base first, then the environment overlay if it exists."""
-    share = get_package_share_directory(PACKAGE)
-    files = [os.path.join(share, "config", "base", name)]
-    overlay = os.path.join(share, "config", "env", environment, name)
-    if os.path.exists(overlay):
-        files.append(overlay)
-    return files
+    return config_layers(get_package_share_directory(PACKAGE), name, environment)
 
 
 def _launch(context):
-    profile_path = LaunchConfiguration("profile").perform(context) or os.path.join(
-        get_package_share_directory("twinrover_description"), "profiles", "twinrover_v1.yaml")
-    profile = load_profile(profile_path)
-    namespace = LaunchConfiguration("namespace").perform(context) or profile["namespace"]
+    profile_path, profile, namespace = launch_profile(
+        LaunchConfiguration("profile").perform(context), LaunchConfiguration("namespace").perform(context))
     environment = profile["environment"]
 
     description = IncludeLaunchDescription(
@@ -64,7 +57,14 @@ def _launch(context):
         remappings=[("cmd_vel_out", "cmd_vel_mux")],
     )
 
-    return [description, ekf, mux]
+    # Turns cmd_vel_mux into cmd_vel, so it runs whatever is in control.
+    safety = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(
+            get_package_share_directory("twinrover_navigation"), "launch", "collision_monitor.launch.py")),
+        launch_arguments={"profile": profile_path, "namespace": namespace}.items(),
+    )
+
+    return [description, ekf, mux, safety]
 
 
 def generate_launch_description():

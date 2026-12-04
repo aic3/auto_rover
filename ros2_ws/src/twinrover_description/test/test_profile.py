@@ -174,3 +174,19 @@ def test_list_and_get(capsys):
     assert capsys.readouterr().out.split() == prof.buildable_profiles(PROFILES)
     assert prof.main([str(PROFILES / "variants" / "scout.yaml"), "--get", "namespace"]) == 0
     assert capsys.readouterr().out.strip() == "scout"
+
+
+def test_launch_profile_defaults_and_overrides(monkeypatch):
+    monkeypatch.setenv("TWINROVER_PROFILES", str(PROFILES))
+    path, profile, namespace = prof.launch_profile()
+    assert path.endswith("twinrover_v1.yaml") and namespace == profile["namespace"] == "rover_1"
+    _, scout, namespace = prof.launch_profile("variants/scout.yaml", "test")
+    assert scout["name"] == "scout" and namespace == "test"
+
+
+def test_config_layers_add_the_overlay_only_if_it_exists(tmp_path):
+    (tmp_path / "config" / "env" / "outdoor").mkdir(parents=True)
+    (tmp_path / "config" / "env" / "outdoor" / "a.yaml").write_text("{}")
+    base = str(tmp_path / "config" / "base" / "a.yaml")
+    assert prof.config_layers(tmp_path, "a.yaml", "indoor") == [base]
+    assert prof.config_layers(tmp_path, "a.yaml", "outdoor") == [base, str(tmp_path / "config" / "env" / "outdoor" / "a.yaml")]
