@@ -6,7 +6,7 @@
 #
 #   scripts/smoke_bringup.sh                          # twinrover_v1
 #   scripts/smoke_bringup.sh variants/scout.yaml
-#   scripts/smoke_bringup.sh twinrover_v1.yaml --navigation --sim-time
+#   scripts/smoke_bringup.sh variants/scout.yaml --navigation --sim-time
 #
 # --navigation also starts slam_toolbox and Nav2 and checks that each node
 # configured. With no sim there is no scan or odom TF, so the costmaps never
@@ -18,8 +18,8 @@
 #
 # The namespace comes from the profile. CI runs this against every buildable
 # profile, with --navigation for twinrover_v1 and --navigation --sim-time for
-# variants/scout.yaml. It needs no sim or
-# hardware: joint_state_publisher stands in for the wheel joints.
+# variants/scout.yaml. It needs no sim or hardware: joint_state_publisher
+# stands in for the wheel joints.
 set -euo pipefail
 
 profile="${1:-twinrover_v1.yaml}"

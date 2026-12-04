@@ -49,9 +49,9 @@ def test_stops_at_once_for_a_process_that_is_gone(tmp_path):
     assert result.returncode == 0 and elapsed < 2
 
 
-@pytest.mark.parametrize("pid", [[], ["self"]])
-def test_reports_active(tmp_path, pid):
-    args = [str(os.getpid())] if pid else []
+@pytest.mark.parametrize("with_pid", [False, True], ids=["no-pid", "live-pid"])
+def test_reports_active(tmp_path, with_pid):
+    args = [str(os.getpid())] if with_pid else []
     result, _ = run(fake_ros2(tmp_path, "active"), *args)
     assert result.returncode == 0
     assert "is active" in result.stdout
