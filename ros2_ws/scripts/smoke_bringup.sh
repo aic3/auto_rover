@@ -40,6 +40,8 @@ trap stop_launch EXIT
 # joint_states), so check the count we expect. A subscriber on wheel/odom,
 # cmd_vel/nav or e_stop shows that the EKF or twist_mux loaded its config
 # file, and the cmd_vel_mux type shows that twist_mux follows the contract.
+# The collision monitor reads cmd_vel_mux and publishes cmd_vel once it's
+# configured, also as Twist.
 # Each check is "<topic>|<what>", where <what> is publisher, subscriber or
 # Twist (the exact message type).
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
@@ -64,6 +66,9 @@ checks=(
   "/$namespace/cmd_vel/nav|subscriber"
   "/$namespace/e_stop|subscriber"
   "/$namespace/cmd_vel_mux|Twist"
+  "/$namespace/cmd_vel_mux|subscriber"
+  "/$namespace/cmd_vel|publisher"
+  "/$namespace/cmd_vel|Twist"
 )
 for _ in $(seq 1 30); do
   missing=()

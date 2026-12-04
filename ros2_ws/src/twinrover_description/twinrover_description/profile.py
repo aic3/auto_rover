@@ -133,6 +133,24 @@ def find_profile(name):
     return path if path.is_absolute() or path.exists() else profiles_dir() / path
 
 
+def launch_profile(profile_arg="", namespace_arg=""):
+    """Resolve a launch file's profile:= and namespace:= arguments.
+
+    Returns (path, profile, namespace). An empty profile means twinrover_v1,
+    and an empty namespace means the profile's own.
+    """
+    path = find_profile(profile_arg or "twinrover_v1.yaml")
+    profile = load_profile(path)
+    return str(path), profile, namespace_arg or profile["namespace"]
+
+
+def config_layers(share_dir, name, environment):
+    """Config files for ``name``: config/base/ first, then config/env/<environment>/ if it has one."""
+    share = pathlib.Path(share_dir)
+    overlay = share / "config" / "env" / environment / name
+    return [str(share / "config" / "base" / name)] + ([str(overlay)] if overlay.exists() else [])
+
+
 def buildable_profiles(directory):
     """Every profile under ``directory`` that describes a rover, i.e. all but base.yaml, relative and sorted."""
     root = pathlib.Path(directory)

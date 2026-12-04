@@ -18,6 +18,7 @@ ros2 launch twinrover_bringup bringup.launch.py joint_state_publisher:=true
 | `twinrover_bringup` | Launch files; config layered as `base/` then `env/<environment>/` | Iteration 0 |
 | `twinrover_interfaces` | Custom messages (only where no standard message fits) | Iteration 0 |
 | `twinrover_eval` | Seeded test courses, the gate runner and gate scoring ([README](src/twinrover_eval/README.md)) | Iteration 0 |
+| `twinrover_navigation` | The collision monitor (`cmd_vel_mux` in, `cmd_vel` out), with zones sized from the profile. slam_toolbox and Nav2 come next | Iteration 0 |
 
 ## Planned packages
 
@@ -27,7 +28,6 @@ Create each when its iteration starts, with the `twinrover_` prefix, so the layo
 | --- | --- | --- |
 | `twinrover_base` | micro-ROS agent launch, joint_states, battery, safety watchdog glue | 1 |
 | `twinrover_drivers` | Lidar driver config, ToF grid adapters, masked-angle filter | 2–3 |
-| `twinrover_navigation` | slam_toolbox, Nav2 and collision monitor config per environment | 2–3 |
 | `twinrover_sim_bridge` | ROS-TCP-Endpoint launch and Unity mode switching (Sim, Shadow, Hybrid, Replay) | 0–2 |
 | `twinrover_voice` | Wake word, speech-to-text, intent grammar, TTS, earcons | 4 |
 | `twinrover_teleop` | Gamepad and web teleop, mode service | 4 |
@@ -50,7 +50,7 @@ Every launch file takes `profile:=<path>`, so a new variant needs no code change
 `colcon test` runs the profile, course and gate tests. Without a ROS install, you can run them with plain pytest:
 
 ```bash
-PYTHONPATH=src/twinrover_description:src/twinrover_eval pytest -q src/twinrover_description/test src/twinrover_eval/test
+PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test
 ```
 
 To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile.
