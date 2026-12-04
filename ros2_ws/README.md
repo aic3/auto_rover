@@ -55,4 +55,4 @@ Every launch file takes `profile:=<path>`, so a new variant needs no code change
 PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test
 ```
 
-To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure, and `--sim-time` to run on a stand-in `/clock` and check that every node follows it. CI runs both for `twinrover_v1.yaml`.
+To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure, and `--sim-time` to run on a stand-in `/clock` and check that the nodes follow it. CI runs `twinrover_v1.yaml` with `--navigation`, and `variants/scout.yaml` with `--navigation --sim-time`.

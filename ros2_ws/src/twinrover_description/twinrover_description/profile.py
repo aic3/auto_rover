@@ -144,14 +144,6 @@ def launch_profile(profile_arg="", namespace_arg=""):
     return str(path), profile, namespace_arg or profile["namespace"]
 
 
-def launch_flag(text, name="flag"):
-    """Read a true/false launch argument. Anything else is an error, not a silent false."""
-    value = str(text).strip().lower()
-    if value not in ("true", "false"):
-        raise ValueError(f"{name} must be true or false, not {text!r}")
-    return value == "true"
-
-
 def config_layers(share_dir, name, environment):
     """Config files for ``name``: config/base/ first, then config/env/<environment>/ if it has one."""
     share = pathlib.Path(share_dir)

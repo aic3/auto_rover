@@ -2,6 +2,7 @@
 
     ros2 launch twinrover_navigation navigation.launch.py
     ros2 launch twinrover_navigation navigation.launch.py profile:=variants/scout.yaml
+    ros2 launch twinrover_navigation navigation.launch.py use_sim_time:=true   # with the sim
 
 Bringup includes this with navigation:=true. It needs the description, the EKF
 and a scan, so run it alongside bringup, not on its own. Nav2 publishes to

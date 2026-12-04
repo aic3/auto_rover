@@ -13,13 +13,13 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 from twinrover_description import launch_args
-from twinrover_description.profile import config_layers, launch_flag
+from twinrover_description.profile import config_layers
 
 PACKAGE = "twinrover_bringup"
 
@@ -32,7 +32,7 @@ def layered(name, environment):
 def _launch(context):
     profile_path, profile, namespace = launch_args.profile(context)
     environment = profile["environment"]
-    forward = dict(launch_args.forward(context, profile_path, namespace))
+    forward = launch_args.forward(context, profile_path, namespace)
 
     description = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
@@ -68,7 +68,7 @@ def _launch(context):
 
     # clock() comes first, so use_sim_time reaches every node here and in the included files.
     actions = [*launch_args.clock(context), description, ekf, mux, safety]
-    if launch_flag(LaunchConfiguration("navigation").perform(context), "navigation"):
+    if launch_args.flag(context, "navigation"):
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(
                 get_package_share_directory("twinrover_navigation"), "launch", "navigation.launch.py")),
@@ -80,9 +80,8 @@ def _launch(context):
 def generate_launch_description():
     return LaunchDescription([
         *launch_args.declare(),
-        DeclareLaunchArgument("joint_state_publisher", default_value="false",
-                              description="true only when no firmware or sim publishes joint_states"),
-        DeclareLaunchArgument("navigation", default_value="false",
-                              description="true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
+        launch_args.declare_flag("joint_state_publisher", "false",
+                                 "true only when no firmware or sim publishes joint_states"),
+        launch_args.declare_flag("navigation", "false", "true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
         OpaqueFunction(function=_launch),
     ])

@@ -2,6 +2,7 @@
 
     ros2 launch twinrover_navigation collision_monitor.launch.py
     ros2 launch twinrover_navigation collision_monitor.launch.py profile:=variants/scout.yaml
+    ros2 launch twinrover_navigation collision_monitor.launch.py use_sim_time:=true   # with the sim
 
 Bringup includes this, so you only run it by hand to test it alone.
 """

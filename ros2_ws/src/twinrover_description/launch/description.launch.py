@@ -11,12 +11,11 @@ import tempfile
 import xacro
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
-from launch.substitutions import LaunchConfiguration
+from launch.actions import OpaqueFunction
 from launch_ros.actions import Node
 
 from twinrover_description import launch_args
-from twinrover_description.profile import launch_flag, write_resolved
+from twinrover_description.profile import write_resolved
 
 PACKAGE = "twinrover_description"
 
@@ -33,7 +32,7 @@ def render_urdf(profile_path):
 def _launch(context):
     profile_path, _, namespace = launch_args.profile(context)
     _, urdf = render_urdf(profile_path)
-    use_jsp = launch_flag(LaunchConfiguration("joint_state_publisher").perform(context), "joint_state_publisher")
+    use_jsp = launch_args.flag(context, "joint_state_publisher")
 
     nodes = [*launch_args.clock(context),
         Node(
@@ -52,6 +51,6 @@ def _launch(context):
 def generate_launch_description():
     return LaunchDescription([
         *launch_args.declare(),
-        DeclareLaunchArgument("joint_state_publisher", default_value="true", description="Publish zero wheel joints for viewing"),
+        launch_args.declare_flag("joint_state_publisher", "true", "Publish zero wheel joints for viewing"),
         OpaqueFunction(function=_launch),
     ])

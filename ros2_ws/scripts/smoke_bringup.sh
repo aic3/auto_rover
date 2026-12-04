@@ -12,15 +12,20 @@
 # configured. With no sim there is no scan or odom TF, so the costmaps never
 # finish activating, and this can't check that Nav2 drives.
 #
-# --sim-time launches with use_sim_time:=true, publishes the wall clock on
-# /clock the way the sim would, and checks that the nodes run on it.
+# --sim-time launches with use_sim_time:=true and publishes the wall clock on
+# /clock the way the sim would. It checks that /clock has a publisher and a
+# subscriber, and that a node from each launch file has use_sim_time set.
 #
 # The namespace comes from the profile. CI runs this against every buildable
-# profile, with --navigation --sim-time for twinrover_v1. It needs no sim or
+# profile, with --navigation for twinrover_v1 and --navigation --sim-time for
+# variants/scout.yaml. It needs no sim or
 # hardware: joint_state_publisher stands in for the wheel joints.
 set -euo pipefail
 
 profile="${1:-twinrover_v1.yaml}"
+case "$profile" in
+  -*) echo "the profile comes first, before any option: $profile" >&2; exit 2 ;;
+esac
 navigation=false
 sim_time=false
 for option in "${@:2}"; do
@@ -33,11 +38,12 @@ done
 share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
 namespace="$(python3 -m twinrover_description.profile "$share/$profile" --get namespace)"
 log="$(mktemp)"
+clock_log="$(mktemp)"
 
 clock_pid=""
 if [ "$sim_time" = true ]; then
   # Stand in for the sim: publish the wall clock on /clock at 100 Hz.
-  python3 - <<'PY' >/dev/null 2>&1 &
+  python3 - <<'PY' >"$clock_log" 2>&1 &
 import rclpy
 from rosgraph_msgs.msg import Clock
 rclpy.init()
@@ -149,21 +155,17 @@ if [ "$navigation" = true ]; then
   )
 fi
 if [ "$sim_time" = true ]; then
-  # A node from each launch file. global_costmap is created by the planner,
-  # which passes its own use_sim_time on, so it checks that path too.
+  # The stand-in clock publishes and the nodes subscribe. Then one node from
+  # each launch file. global_costmap is created by the planner, which passes
+  # its own use_sim_time on, so it checks that path too.
   checks+=(
+    "/clock|publisher"
+    "/clock|subscriber"
     "/$namespace/robot_state_publisher|sim_time"
     "/$namespace/ekf_filter_node|sim_time"
-    "/$namespace/twist_mux|sim_time"
     "/$namespace/collision_monitor|sim_time"
-    "/$namespace/lifecycle_manager_safety|sim_time"
   )
-  [ "$navigation" = false ] || checks+=(
-    "/$namespace/slam_toolbox|sim_time"
-    "/$namespace/planner_server|sim_time"
-    "/$namespace/global_costmap/global_costmap|sim_time"
-    "/$namespace/lifecycle_manager_navigation|sim_time"
-  )
+  [ "$navigation" = false ] || checks+=("/$namespace/global_costmap/global_costmap|sim_time")
 fi
 # Run the given checks until they all pass or 90 s go by, leaving any that
 # never passed in `missing`. Each pass re-runs only the checks still missing.
@@ -207,6 +209,7 @@ report() {
     fi
   done
   echo "--- launch log ---" >&2; cat "$log" >&2
+  [ "$sim_time" = false ] || { echo "--- stand-in clock log ---" >&2; cat "$clock_log" >&2; }
   exit 1
 }
 

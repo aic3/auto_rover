@@ -1,0 +1,57 @@
+"""Tests for scripts/lifecycle_up.sh, against a fake ros2 on PATH. They need only bash."""
+
+import os
+import pathlib
+import subprocess
+import threading
+import time
+
+import pytest
+
+SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "lifecycle_up.sh"
+
+
+def fake_ros2(tmp_path, state):
+    """A ros2 that always reports `state` and accepts every transition."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f'#!/bin/bash\n[ "$2" = get ] && echo "{state} [1]"\nexit 0\n')
+    ros2.chmod(0o755)
+    return {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+
+
+def run(env, *args, timeout=20):
+    began = time.monotonic()
+    result = subprocess.run(["bash", str(SCRIPT), "/rover_1/slam_toolbox", *args], env=env,
+                            capture_output=True, text=True, timeout=timeout)
+    return result, time.monotonic() - began
+
+
+def test_stops_when_the_watched_process_exits(tmp_path):
+    # A node stuck in unconfigured would keep the script going for 120 s,
+    # but its process is gone after 2 s, so the script should stop too.
+    # Reap it as soon as it exits, as launch does: kill -0 still succeeds on a zombie.
+    watched = subprocess.Popen(["sleep", "2"])
+    reaper = threading.Thread(target=watched.wait)
+    reaper.start()
+    result, elapsed = run(fake_ros2(tmp_path, "unconfigured"), str(watched.pid))
+    reaper.join()
+    assert result.returncode == 0
+    assert "exited" in result.stdout
+    assert elapsed < 10
+
+
+def test_stops_at_once_for_a_process_that_is_gone(tmp_path):
+    gone = subprocess.Popen(["true"])
+    gone.wait()
+    result, elapsed = run(fake_ros2(tmp_path, "unconfigured"), str(gone.pid))
+    assert result.returncode == 0 and elapsed < 2
+
+
+@pytest.mark.parametrize("pid", [[], ["self"]])
+def test_reports_active(tmp_path, pid):
+    args = [str(os.getpid())] if pid else []
+    result, _ = run(fake_ros2(tmp_path, "active"), *args)
+    assert result.returncode == 0
+    assert "is active" in result.stdout
