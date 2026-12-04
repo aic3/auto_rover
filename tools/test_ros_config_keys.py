@@ -23,3 +23,6 @@ def test_node_keys_match_any_namespace(path):
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     bare = [key for key in data if not str(key).startswith("/**")]
     assert not bare, f"use /**/<node> instead of: {bare}"
+    # A typo such as `ros_parameters` would also be ignored without a warning.
+    for key, value in data.items():
+        assert isinstance(value, dict) and "ros__parameters" in value, f"{key} has no ros__parameters"
