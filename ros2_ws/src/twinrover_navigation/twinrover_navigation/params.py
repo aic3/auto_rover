@@ -20,6 +20,10 @@ NAV_CONFIGS = ("slam_toolbox.yaml", "nav2.yaml")
 # keep the rover's corners clear of walls while it turns in place.
 INFLATION_MARGIN = 0.18  # m
 
+# The costmaps keep scan points up to this far above the lidar. The scan
+# source's default max_obstacle_height is 0.0, which drops every point.
+OBSTACLE_HEIGHT_MARGIN = 0.2  # m
+
 
 # Every Nav2 speed the profile caps: (node, parameter, profile drive limit, sign).
 # A sign of -1 marks a lower bound, such as reversing, capped at minus the limit.
@@ -40,6 +44,16 @@ def lidar(profile):
         if sensor["type"] == "lidar_2d":
             return sensor
     return None
+
+
+def lidar_height(profile, sensor):
+    """How far the lidar sits above base_footprint, in meters.
+
+    base_link is one wheel radius above base_footprint (urdf/chassis.xacro).
+    """
+    if sensor["parent"] != "base_link":
+        raise ValueError(f"{profile['name']}: the lidar must be mounted on base_link, not {sensor['parent']}")
+    return profile["geometry"]["wheel_radius"] + sensor["xyz"][2]
 
 
 def lidar_topic(profile):
@@ -114,12 +128,13 @@ def navigation(profile):
     if sensor is None:
         raise ValueError(f"{profile['name']}: navigation needs an enabled lidar_2d sensor")
     length, width, radius = footprint(profile)
+    max_height = round(lidar_height(profile, sensor) + OBSTACLE_HEIGHT_MARGIN, 3)
 
     def costmap():
         # A new dict for each costmap, so the written YAML has no shared anchors.
         return {"ros__parameters": {
             "footprint": rectangle(length, width),
-            "obstacle_layer": {"scan": {"topic": sensor["topic"]}},
+            "obstacle_layer": {"scan": {"topic": sensor["topic"], "max_obstacle_height": max_height}},
             "inflation_layer": {"inflation_radius": round(radius + INFLATION_MARGIN, 3)},
         }}
 

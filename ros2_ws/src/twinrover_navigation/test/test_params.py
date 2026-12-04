@@ -144,11 +144,16 @@ def test_the_map_and_frames_follow_the_contract(v1):
         assert value(nav, node, "robot_base_frame") == "base_footprint", node
 
 
-def test_costmaps_keep_lidar_points(v1):
+@pytest.mark.parametrize("name", PROFILES)
+def test_costmaps_keep_lidar_points(name):
     # The scan source drops points above max_obstacle_height, which defaults to 0.0.
     # base_link sits on the axle plane, one wheel radius above base_footprint.
-    height = v1["geometry"]["wheel_radius"] + v1["sensors"]["lidar"]["xyz"][2]
-    nav = params.merged(nav_files("indoor"), v1)
+    profile = load_profile(profiles_dir() / name)
+    sensor = params.lidar(profile)
+    if sensor is None:
+        pytest.skip("no lidar, so no navigation (ADR 0005)")
+    height = profile["geometry"]["wheel_radius"] + sensor["xyz"][2]
+    nav = params.merged(nav_files(profile["environment"]), profile)
     for costmap in params.COSTMAPS:
         scan = value(nav, costmap, "obstacle_layer.scan")
         assert scan.get("min_obstacle_height", 0.0) < height < scan["max_obstacle_height"], costmap
@@ -167,3 +172,15 @@ def test_slam_toolbox_skips_the_lifecycle_bond(v1):
     # navigation.launch.py drives its transitions instead. Revisit on the next release.
     nav = params.merged(nav_files("indoor"), v1)
     assert value(nav, "/**/slam_toolbox", "use_lifecycle_manager") is False
+
+
+def test_a_taller_lidar_raises_the_obstacle_height(v1):
+    v1["sensors"]["lidar"]["xyz"][2] = 0.6
+    scan = value(params.navigation(v1), params.COSTMAPS[0], "obstacle_layer.scan")
+    assert scan["max_obstacle_height"] > v1["geometry"]["wheel_radius"] + 0.6
+
+
+def test_the_lidar_must_sit_on_base_link(v1):
+    v1["sensors"]["lidar"]["parent"] = "mast_link"
+    with pytest.raises(ValueError, match="base_link"):
+        params.navigation(v1)

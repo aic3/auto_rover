@@ -100,9 +100,14 @@ if [ "$navigation" = true ]; then
   # controller_server's lifecycle service blocks while its costmap waits on
   # TF, so we check its follow_path action instead. Each server creates its
   # action at configure. behavior_server's publishers alone would satisfy a
-  # cmd_vel/nav check, so we don't use one.
+  # cmd_vel/nav check, so we don't use one. slam_toolbox needs no TF, so it
+  # reaches active, and only then publishes the per-rover map.
+  slam_checks=(
+    "/$namespace/slam_toolbox|active"
+    "/$namespace/map|publisher"
+  )
   checks+=(
-    "/$namespace/slam_toolbox|configured"
+    "${slam_checks[@]}"
     "/$namespace/planner_server|configured"
     "/$namespace/behavior_server|configured"
     "/$namespace/bt_navigator|configured"
@@ -111,42 +116,59 @@ if [ "$navigation" = true ]; then
     "/$namespace/navigate_to_pose|action"
   )
 fi
-# Each pass re-runs only the checks still missing. A check can take up to 10 s
-# when a service doesn't answer, so the loop stops at a deadline instead of
-# after a count of passes, and the report below always prints.
-deadline=$((SECONDS + 90))
-missing=("${checks[@]}")
-while :; do
-  still=()
-  for check in "${missing[@]}"; do
-    check_ok "${check%%|*}" "${check#*|}" || still+=("$check")
+# Run the given checks until they all pass or 90 s go by, leaving any that
+# never passed in `missing`. Each pass re-runs only the checks still missing.
+# A check can take up to 10 s when a service doesn't answer, so the loop stops
+# at a deadline instead of after a count of passes.
+wait_for() {
+  local deadline=$((SECONDS + 90)) check still
+  missing=("$@")
+  while :; do
+    still=()
+    for check in "${missing[@]}"; do
+      check_ok "${check%%|*}" "${check#*|}" || still+=("$check")
+    done
+    missing=("${still[@]}")
+    [ "${#missing[@]}" -eq 0 ] && return 0
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep 1
   done
-  missing=("${still[@]}")
-  if [ "${#missing[@]}" -eq 0 ]; then
-    echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
-    exit 0
-  fi
-  [ "$SECONDS" -lt "$deadline" ] || break
-  sleep 1
-done
+}
 
-echo "FAIL  $profile:" >&2
-for check in "${missing[@]}"; do
-  name="${check%%|*}" what="${check#*|}"
-  case "$what" in
-    active|configured) echo "  $name is not $what" >&2 ;;
-    action) echo "  $name is not an action server" >&2 ;;
-    *) echo "  $name needs a $what" >&2 ;;
-  esac
-done
-echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
-for check in "${missing[@]}"; do
-  name="${check%%|*}"
-  if [ "${check#*|}" = active ] || [ "${check#*|}" = configured ]; then
-    echo "--- ros2 lifecycle get $name ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true
-  else
-    echo "--- ros2 topic info $name ---" >&2; timeout 10 ros2 topic info "$name" >&2 || true
+report() {
+  echo "FAIL  $profile:" >&2
+  for check in "${missing[@]}"; do
+    name="${check%%|*}" what="${check#*|}"
+    case "$what" in
+      active|configured) echo "  $name is not $what" >&2 ;;
+      action) echo "  $name is not an action server" >&2 ;;
+      *) echo "  $name needs a $what" >&2 ;;
+    esac
+  done
+  echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
+  for check in "${missing[@]}"; do
+    name="${check%%|*}"
+    if [ "${check#*|}" = active ] || [ "${check#*|}" = configured ]; then
+      echo "--- ros2 lifecycle get $name ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true
+    else
+      echo "--- ros2 topic info $name ---" >&2; timeout 10 ros2 topic info "$name" >&2 || true
+    fi
+  done
+  echo "--- launch log ---" >&2; cat "$log" >&2
+  exit 1
+}
+
+wait_for "${checks[@]}" || report
+echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
+if [ "$navigation" = true ]; then
+  # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
+  # brings it back after a crash. Kill it once and check that it does.
+  if ! pkill -KILL -f async_slam_toolbox_node; then
+    missing=("/$namespace/slam_toolbox|active")
+    echo "no async_slam_toolbox_node process to kill" >&2
+    report
   fi
-done
-echo "--- launch log ---" >&2; cat "$log" >&2
-exit 1
+  sleep 3
+  wait_for "${slam_checks[@]}" || report
+  echo "ok  $profile: slam_toolbox came back after a crash in $SECONDS s"
+fi

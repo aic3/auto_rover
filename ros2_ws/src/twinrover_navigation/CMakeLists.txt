@@ -8,6 +8,8 @@ ament_python_install_package(${PROJECT_NAME})
 
 install(DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/lifecycle_up.sh
+  DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)

@@ -1,6 +1,7 @@
 # Nav2: planner, controller, behaviors and the behavior tree navigator.
 #
-# The profile sets the footprint, the scan topic and the inflation radius, and caps every speed
+# The profile sets the footprint, the scan topic, the obstacle height and the
+# inflation radius, and caps every speed
 # below at drive.max_speed and drive.max_yaw_rate (twinrover_navigation/params.py).
 # An environment overlay can lower speeds but never raise them past the profile.
 #
@@ -109,7 +110,6 @@
         clearing: true
         obstacle_max_range: 2.5     # m
         raytrace_max_range: 3.0
-        max_obstacle_height: 0.5    # m above the ground; the default 0.0 drops every lidar point
     inflation_layer:
       plugin: nav2_costmap_2d::InflationLayer
       cost_scaling_factor: 5.0      # inflation_radius comes from the profile
@@ -135,7 +135,6 @@
         clearing: true
         obstacle_max_range: 2.5
         raytrace_max_range: 3.0
-        max_obstacle_height: 0.5
     inflation_layer:
       plugin: nav2_costmap_2d::InflationLayer
       cost_scaling_factor: 5.0
