@@ -1,7 +1,7 @@
 """Publish a TwinRover's URDF from its robot profile.
 
     ros2 launch twinrover_description description.launch.py
-    ros2 launch twinrover_description description.launch.py profile:=/path/to/variant.yaml
+    ros2 launch twinrover_description description.launch.py profile:=variants/scout.yaml
 """
 
 import os
@@ -14,13 +14,9 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from twinrover_description.profile import write_resolved
+from twinrover_description.profile import launch_profile, write_resolved
 
 PACKAGE = "twinrover_description"
-
-
-def default_profile():
-    return os.path.join(get_package_share_directory(PACKAGE), "profiles", "twinrover_v1.yaml")
 
 
 def render_urdf(profile_path):
@@ -33,9 +29,9 @@ def render_urdf(profile_path):
 
 
 def _launch(context):
-    profile_path = LaunchConfiguration("profile").perform(context) or default_profile()
-    profile, urdf = render_urdf(profile_path)
-    namespace = LaunchConfiguration("namespace").perform(context) or profile["namespace"]
+    profile_path, _, namespace = launch_profile(
+        LaunchConfiguration("profile").perform(context), LaunchConfiguration("namespace").perform(context))
+    _, urdf = render_urdf(profile_path)
     use_jsp = LaunchConfiguration("joint_state_publisher").perform(context).lower() == "true"
 
     nodes = [

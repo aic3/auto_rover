@@ -1,10 +1,12 @@
 # Nav2 collision monitor: the last step before the drive. It takes twist_mux's
-# output (cmd_vel_mux) and publishes cmd_vel to the ESP32 or the Unity drive,
-# stopping or slowing the rover near obstacles. It sits behind every command
-# source, so teleop, voice and the policy get the same protection as Nav2.
+# output (cmd_vel_mux) and publishes cmd_vel to the ESP32 or the Unity drive.
+# It sits behind every command source, so teleop, voice and the policy get the
+# same protection as Nav2.
 #
-# The polygon points and the scan topic come from the robot profile
-# (twinrover_navigation/params.py), so they're not set here.
+# The footprint points and the scan source come from the robot profile
+# (twinrover_navigation/params.py), so they're not set here. With no scan, or
+# one older than source_timeout, it publishes a stop. A profile with no lidar
+# passes commands through instead (ADR 0005).
 /**/collision_monitor:
   ros__parameters:
     enable_stamped_cmd_vel: false   # contract v1.0: geometry_msgs/Twist
@@ -12,24 +14,20 @@
     odom_frame_id: odom
     cmd_vel_in_topic: cmd_vel_mux
     cmd_vel_out_topic: cmd_vel
-    state_topic: collision_monitor_state
     transform_tolerance: 0.2
     source_timeout: 1.0             # s; a scan older than this counts as no scan
     base_shift_correction: true
     stop_pub_timeout: 2.0
-    polygons: [Stop, FootprintApproach]
-    Stop:                           # footprint plus STOP_MARGIN: anything inside stops the rover
-      type: polygon
-      action_type: stop
-      min_points: 3
-      visualize: true
-      polygon_pub_topic: collision_monitor/stop
+    # Approach only, as upstream ships it. A static stop zone would also block
+    # reversing away, so it could trap the rover against a wall. Near-field
+    # stops come with the ToF imagers in iteration 3.
+    polygons: [FootprintApproach]
     FootprintApproach:              # slow down so the footprint stays 1 s from contact
       type: polygon
       action_type: approach
       time_before_collision: 1.0
       simulation_time_step: 0.1
-      min_points: 3
+      min_points: 6
     observation_sources: [scan]
     scan:
       type: scan

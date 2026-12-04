@@ -28,7 +28,12 @@ def _launch(context):
             executable="collision_monitor",
             name="collision_monitor",
             namespace=namespace,
-            parameters=[params.write(params.build(files, params.collision_monitor(profile)))],
+            # Later entries win, so the profile's values go last.
+            parameters=[*files, params.collision_monitor(profile)],
+            # After a crash the lifecycle manager waits up to 10 s for the
+            # node to come back, then configures and activates it again.
+            respawn=True,
+            respawn_delay=2.0,
         ),
         Node(
             package="nav2_lifecycle_manager",
