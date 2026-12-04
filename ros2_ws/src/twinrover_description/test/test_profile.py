@@ -160,7 +160,8 @@ def test_out_writes_the_resolved_profile(tmp_path):
 
 
 def test_buildable_profiles_skip_base():
-    assert prof.buildable_profiles(PROFILES) == ["twinrover_v1.yaml", "twinrover_v1_outdoor.yaml", "variants/scout.yaml"]
+    assert prof.buildable_profiles(PROFILES) == [
+        "twinrover_v1.yaml", "twinrover_v1_outdoor.yaml", "variants/chassis.yaml", "variants/scout.yaml"]
 
 
 def test_find_profile_uses_the_profiles_dir(monkeypatch):
