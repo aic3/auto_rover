@@ -53,6 +53,10 @@ Edit [docs/ros2-contract.md](docs/ros2-contract.md) first. Additive change: mino
 
 Add `ros2_ws/src/twinrover_bringup/config/env/<name>/`, add the name to `ENVIRONMENTS` in `profile.py`, and document it in [docs/design.md](docs/design.md). Base config stays in `config/base/`; overlays only override.
 
+In every ROS parameter file, start each node key with `/**/`, for example `/**/twist_mux:`. Rovers run under a namespace, and rclcpp reads a bare `twist_mux:` as `/twist_mux`, so the node under `/rover_1` would silently ignore the file. `tools/test_ros_config_keys.py` checks this.
+
+Contract v1.0 sends velocity commands as `geometry_msgs/Twist`, but twist_mux and Nav2 both default to `TwistStamped`. Set `use_stamped: false` for twist_mux and `enable_stamped_cmd_vel: false` for every Nav2 node that sends or receives `cmd_vel`. The bringup smoke test checks the type on `cmd_vel_mux`.
+
 ## Add a ROS 2 package
 
 Name it `twinrover_<area>` and add it to the package table in [ros2_ws/README.md](ros2_ws/README.md). Planned packages and their iterations are listed there.

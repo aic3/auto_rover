@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Launch bringup for one profile, check that its topics come up under the
-# profile's namespace and that each has a publisher, then shut it down. Run
-# from ros2_ws after sourcing install/setup.bash:
+# Launch bringup for one profile, check its topics under the profile's
+# namespace (publishers, subscribers that show each config file loaded, and
+# message types), then shut it down. Run from ros2_ws after sourcing
+# install/setup.bash:
 #
 #   scripts/smoke_bringup.sh                          # twinrover_v1
 #   scripts/smoke_bringup.sh variants/scout.yaml
@@ -36,31 +37,51 @@ stop_launch() {
 trap stop_launch EXIT
 
 # A topic can exist with only subscribers (robot_state_publisher subscribes to
-# joint_states), so check that each one has a publisher.
+# joint_states), so check the count we expect. A subscriber on wheel/odom,
+# cmd_vel/nav or e_stop shows that the EKF or twist_mux loaded its config
+# file, and the cmd_vel_mux type shows that twist_mux follows the contract.
+# Each check is "<topic>|<what>", where <what> is publisher, subscriber or
+# Twist (the exact message type).
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
-has_publisher() {
-  local info
+topic_ok() {
+  local info pattern
+  case "$2" in
+    publisher) pattern='Publisher count:[[:space:]]*[1-9]' ;;
+    subscriber) pattern='Subscription count:[[:space:]]*[1-9]' ;;
+    Twist) pattern='Type: geometry_msgs/msg/Twist$' ;;
+    *) echo "unknown check: $2" >&2; return 1 ;;
+  esac
   info="$(timeout 10 ros2 topic info "$1" 2>/dev/null || true)"
-  grep -Eq '^[[:space:]]*Publisher count:[[:space:]]*[1-9]' <<<"$info"
+  grep -Eq "^[[:space:]]*$pattern" <<<"$info"
 }
 
-expected=("/$namespace/robot_description" "/$namespace/joint_states" "/$namespace/cmd_vel_mux" "/$namespace/odometry/filtered")
+checks=(
+  "/$namespace/robot_description|publisher"
+  "/$namespace/joint_states|publisher"
+  "/$namespace/odometry/filtered|publisher"
+  "/$namespace/wheel/odom|subscriber"
+  "/$namespace/cmd_vel/nav|subscriber"
+  "/$namespace/e_stop|subscriber"
+  "/$namespace/cmd_vel_mux|Twist"
+)
 for _ in $(seq 1 30); do
   missing=()
-  for topic in "${expected[@]}"; do
-    has_publisher "$topic" || missing+=("$topic")
+  for check in "${checks[@]}"; do
+    topic_ok "${check%%|*}" "${check#*|}" || missing+=("$check")
   done
   if [ "${#missing[@]}" -eq 0 ]; then
-    echo "ok  $profile: ${expected[*]}"
+    echo "ok  $profile: ${#checks[@]} checks"
     exit 0
   fi
   sleep 1
 done
 
-echo "FAIL  $profile: no publisher on ${missing[*]}" >&2
+echo "FAIL  $profile:" >&2
+printf '  %s\n' "${missing[@]//|/ needs a }" >&2
 echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
-for topic in "${missing[@]}"; do
+for check in "${missing[@]}"; do
+  topic="${check%%|*}"
   echo "--- ros2 topic info $topic ---" >&2; timeout 10 ros2 topic info "$topic" >&2 || true
 done
 echo "--- launch log ---" >&2; cat "$log" >&2
