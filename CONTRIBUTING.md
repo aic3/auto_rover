@@ -53,6 +53,8 @@ Edit [docs/ros2-contract.md](docs/ros2-contract.md) first. Additive change: mino
 
 Add `ros2_ws/src/twinrover_bringup/config/env/<name>/`, add the name to `ENVIRONMENTS` in `profile.py`, and document it in [docs/design.md](docs/design.md). Base config stays in `config/base/`; overlays only override.
 
+In every ROS parameter file, start each node key with `/**/`, for example `/**/twist_mux:`. Rovers run under a namespace, and rclcpp reads a bare `twist_mux:` as `/twist_mux`, so the node under `/rover_1` would silently ignore the file. `tools/test_ros_config_keys.py` checks this.
+
 ## Add a ROS 2 package
 
 Name it `twinrover_<area>` and add it to the package table in [ros2_ws/README.md](ros2_ws/README.md). Planned packages and their iterations are listed there.

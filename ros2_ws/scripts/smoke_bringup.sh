@@ -36,31 +36,44 @@ stop_launch() {
 trap stop_launch EXIT
 
 # A topic can exist with only subscribers (robot_state_publisher subscribes to
-# joint_states), so check that each one has a publisher.
+# joint_states), so check the count we expect. A subscriber on cmd_vel/nav or
+# wheel/odom shows that twist_mux and the EKF loaded their config files, and
+# the cmd_vel_mux type shows that twist_mux follows the contract.
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
-has_publisher() {
+# Each check is "<topic>|<pattern in ros2 topic info>".
+topic_ok() {
   local info
   info="$(timeout 10 ros2 topic info "$1" 2>/dev/null || true)"
-  grep -Eq '^[[:space:]]*Publisher count:[[:space:]]*[1-9]' <<<"$info"
+  grep -Eq "^[[:space:]]*$2" <<<"$info"
 }
 
-expected=("/$namespace/robot_description" "/$namespace/joint_states" "/$namespace/cmd_vel_mux" "/$namespace/odometry/filtered")
+publisher='Publisher count:[[:space:]]*[1-9]'
+subscriber='Subscription count:[[:space:]]*[1-9]'
+checks=(
+  "/$namespace/robot_description|$publisher"
+  "/$namespace/joint_states|$publisher"
+  "/$namespace/odometry/filtered|$publisher"
+  "/$namespace/wheel/odom|$subscriber"
+  "/$namespace/cmd_vel/nav|$subscriber"
+  "/$namespace/cmd_vel_mux|Type: geometry_msgs/msg/Twist\$"
+)
 for _ in $(seq 1 30); do
   missing=()
-  for topic in "${expected[@]}"; do
-    has_publisher "$topic" || missing+=("$topic")
+  for check in "${checks[@]}"; do
+    topic_ok "${check%%|*}" "${check#*|}" || missing+=("$check")
   done
   if [ "${#missing[@]}" -eq 0 ]; then
-    echo "ok  $profile: ${expected[*]}"
+    echo "ok  $profile: ${#checks[@]} checks"
     exit 0
   fi
   sleep 1
 done
 
-echo "FAIL  $profile: no publisher on ${missing[*]}" >&2
+echo "FAIL  $profile: ${missing[*]}" >&2
 echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
-for topic in "${missing[@]}"; do
+for check in "${missing[@]}"; do
+  topic="${check%%|*}"
   echo "--- ros2 topic info $topic ---" >&2; timeout 10 ros2 topic info "$topic" >&2 || true
 done
 echo "--- launch log ---" >&2; cat "$log" >&2

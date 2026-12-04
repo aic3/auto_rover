@@ -2,8 +2,10 @@
 # Output (cmd_vel_mux) goes to Nav2's collision monitor, which publishes cmd_vel to the base.
 # Add a new command source: add a topic here with a priority, and document it in
 # docs/ros2-contract.md.
-twist_mux:
+# The /**/ key matches the node in any namespace (see ekf.yaml).
+/**/twist_mux:
   ros__parameters:
+    use_stamped: false             # the contract says geometry_msgs/Twist; twist_mux defaults to TwistStamped
     topics:
       teleop:
         topic: cmd_vel/teleop      # gamepad, web panel, Unity console
