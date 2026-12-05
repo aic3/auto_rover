@@ -13,7 +13,17 @@ the rover's namespace, which it reads from the gate's robot profile (or
   ground_truth/pose  (in)      where the rover really is, in the course frame
 
 slam_toolbox puts the `map` origin at the start pose, so goals are converted
-from the course frame first. The time limit per goal is wall-clock seconds.
+from the course frame first. Each goal's time and limit are on the ROS clock,
+so with the sim, run it with use_sim_time and a slow sim isn't failed for
+being slow:
+
+    ros2 run twinrover_eval gate_runner ... --ros-args -p use_sim_time:=true
+
+Before the first goal, the runner waits up to CLOCK_STALL_S of wall time for
+the clock to start (the first /clock message). If the clock stops (the sim
+paused or crashed) for CLOCK_STALL_S of wall time, the goal ends as
+clock_stalled rather than waiting forever. If it goes backward (the sim was
+reset), the goal and every goal after it end as clock_reset.
 Score a set of runs with `python3 -m twinrover_eval.gate`.
 
 Everything that doesn't need ROS is a plain function here, so the tests cover
@@ -34,6 +44,57 @@ DEFAULT_PROFILE = "twinrover_v1.yaml"
 SEND_TIMEOUT_S = 10.0       # for Nav2 to accept or reject a goal
 CANCEL_TIMEOUT_S = 5.0
 SETTLE_S = 1.0              # wait for a fresh ground-truth pose after each goal
+CLOCK_STALL_S = 30.0        # wall seconds with no ROS clock progress before giving up
+SPIN_S = 0.1                # longest wait between clock checks; any callback wakes the loop sooner
+
+
+class GoalTimer:
+    """Time one goal on the ROS clock, with a wall-clock guard for a stopped clock.
+
+    Call update() with both clocks in seconds. It returns None while the goal
+    may go on, "timeout" once `limit_s` of ROS time has passed,
+    "clock_stalled" once the ROS clock hasn't moved for `stall_s` of wall time,
+    and "clock_reset" if the ROS clock goes backward (the sim was reset).
+    Start it only once the clock runs: under sim time, ROS time is 0 until the
+    first /clock message (see wait_for_clock).
+    """
+
+    def __init__(self, limit_s, ros_now_s, wall_now_s, stall_s=CLOCK_STALL_S):
+        if ros_now_s <= 0:
+            raise ValueError("the ROS clock hasn't started; call wait_for_clock first")
+        self.limit_s, self.stall_s = limit_s, stall_s
+        self.began = self.last_ros = ros_now_s
+        self.last_move = wall_now_s
+
+    def elapsed(self, ros_now_s):
+        # After a reset, count only the time before it.
+        return max(ros_now_s, self.last_ros) - self.began
+
+    def update(self, ros_now_s, wall_now_s):
+        if ros_now_s < self.last_ros:
+            return "clock_reset"
+        if ros_now_s > self.last_ros:
+            self.last_ros, self.last_move = ros_now_s, wall_now_s
+        if self.elapsed(ros_now_s) >= self.limit_s:
+            return "timeout"
+        if wall_now_s - self.last_move >= self.stall_s:
+            return "clock_stalled"
+        return None
+
+
+def wait_for_clock(spin, ros_now_s, wall_now_s, limit_s=CLOCK_STALL_S):
+    """Spin until the ROS clock reads more than 0, for at most `limit_s` of wall time.
+
+    Under sim time a fresh node reads 0 until its first /clock message, and
+    each course runs in a new process. Returns True once the clock runs.
+    The arguments are callables, so this runs without ROS in the tests.
+    """
+    give_up = wall_now_s() + limit_s
+    while ros_now_s() <= 0:
+        if wall_now_s() >= give_up:
+            return False
+        spin()
+    return True
 
 
 def _yaw_quaternion(yaw):
@@ -120,6 +181,13 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
         if not client.wait_for_server(timeout_sec=server_timeout_s):
             node.get_logger().error(f"no navigate_to_pose server under /{namespace} after {server_timeout_s:.0f} s")
             return unreachable_log(course)
+
+        def ros_now():
+            return node.get_clock().now().nanoseconds / 1e9
+
+        if not wait_for_clock(lambda: rclpy.spin_once(node, timeout_sec=SPIN_S), ros_now, time.monotonic):
+            node.get_logger().error(f"the ROS clock didn't start in {CLOCK_STALL_S:.0f} s; is /clock published?")
+            return unreachable_log(course, "clock_stalled")
         log = new_log(course)
         for index, goal in enumerate(course["goals"]):
             x, y, q = goal_in_map(goal, course["start"])
@@ -130,7 +198,7 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
             o = request.pose.pose.orientation
             o.x, o.y, o.z, o.w = q
 
-            began = time.monotonic()
+            timer = GoalTimer(float(limits["goal_timeout_s"]), ros_now(), time.monotonic())
             sent = client.send_goal_async(request)
             rclpy.spin_until_future_complete(node, sent, timeout_sec=SEND_TIMEOUT_S)
             handle = sent.result()
@@ -138,13 +206,16 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
                 log["goals"].append(goal_entry(index, "rejected"))
                 continue
             done = handle.get_result_async()
-            rclpy.spin_until_future_complete(node, done, timeout_sec=float(limits["goal_timeout_s"]))
+            ended = None
+            while not done.done() and ended is None:
+                rclpy.spin_once(node, timeout_sec=SPIN_S)
+                ended = timer.update(ros_now(), time.monotonic())
             if done.done():
                 status = status_name(done.result().status)
             else:
-                status = "timeout"
+                status = ended
                 rclpy.spin_until_future_complete(node, handle.cancel_goal_async(), timeout_sec=CANCEL_TIMEOUT_S)
-            elapsed = time.monotonic() - began
+            elapsed = timer.elapsed(ros_now())
 
             # Let a fresh ground-truth pose arrive before measuring the error.
             truth["pose"] = None
@@ -155,6 +226,10 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
             log["goals"].append(entry)
             node.get_logger().info(f"goal {index}: {status} in {elapsed:.1f} s"
                                    + ("" if entry["error_m"] is None else f", {entry['error_m']:.2f} m from the goal"))
+            if status == "clock_reset":
+                # The course no longer matches the sim, so the rest measure nothing.
+                log["goals"] += [goal_entry(i, "clock_reset") for i in range(index + 1, len(course["goals"]))]
+                break
         log["collisions"] = bumper.count
         log["ground_truth_frame"] = truth["frame"]
         return log

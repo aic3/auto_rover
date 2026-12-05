@@ -42,7 +42,7 @@ ros2 run twinrover_eval gate_runner --gate gates/iteration0.yaml \
   --course courses/iteration0/clutter_s1.json --out runs/clutter_s1.json --ros-args -p use_sim_time:=true
 ```
 
-The gate's time limits are measured on the wall clock for now. That's fair while the sim runs in real time.
+With `use_sim_time:=true`, the gate's time limits are measured on the sim's clock, so a sim that runs slower than real time isn't failed for it. If the sim's clock stops for 30 s of wall time, the runner ends that goal as `clock_stalled` instead of waiting forever. Before the first goal it waits up to 30 s for the first `/clock` message, and if none comes every goal is logged as `clock_stalled`. If the clock goes backward, because the sim was reset, that goal and the rest of the course end as `clock_reset`.
 
 The runner sends each goal to Nav2's `navigate_to_pose`, counts presses on `bumper` as collisions, and measures how far the rover stopped from each goal using `ground_truth/pose`. It writes a run log and prints whether that course passed. It talks to the rover under the namespace in the gate's robot profile. Pass `--profile` or `--namespace` to run another rover.
 
