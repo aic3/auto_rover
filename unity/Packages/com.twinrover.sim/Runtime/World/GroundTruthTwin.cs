@@ -29,7 +29,14 @@ namespace TwinRover.Sim.World
             if (rig.Profile == null) { enabled = false; return; }
             bridge = rig.Bridge;
             topic = RosNames.Resolve(rig.Profile.Namespace, "ground_truth/pose");
-            footprint = FindLink("base_footprint") ?? transform;
+            footprint = rig.FindLink("base_footprint");
+            if (footprint == null)
+            {
+                // The rig's own transform doesn't move with the articulation, so it isn't a fallback.
+                Debug.LogError($"{rig.Profile.Name}: no base_footprint link under {name}, so no ground truth");
+                enabled = false;
+                return;
+            }
             schedule = new PeriodicSchedule(rateHz);
             bridge.Advertise<PoseStampedMsg>(topic, Qos.SensorData);
         }
@@ -41,13 +48,6 @@ namespace TwinRover.Sim.World
             message.Position = footprint.position.ToRos();
             message.Orientation = footprint.rotation.ToRos();
             bridge.Publish(topic, message);
-        }
-
-        Transform FindLink(string linkName)
-        {
-            foreach (var t in GetComponentsInChildren<Transform>())
-                if (t.name == linkName) return t;
-            return null;
         }
     }
 }

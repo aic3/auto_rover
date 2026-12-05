@@ -23,6 +23,13 @@ namespace TwinRover.Sim.Core
 
         public static (double x, double y, double z, double w) ToUnity(Quaterniond q) => (-q.Y, q.Z, q.X, -q.W);
 
+        /// <summary>
+        /// A size (length along x, width along y, height along z) as a Unity
+        /// localScale. A size is an extent, not a position, so the axes swap
+        /// without the sign flip on y.
+        /// </summary>
+        public static (double x, double y, double z) SizeToUnity(Vector3d size) => (size.Y, size.Z, size.X);
+
         /// <summary>The ROS quaternion for a yaw about z, counterclockwise seen from above.</summary>
         public static Quaterniond FromYaw(double yaw) => new Quaterniond(0, 0, System.Math.Sin(yaw / 2), System.Math.Cos(yaw / 2));
     }

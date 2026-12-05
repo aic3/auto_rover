@@ -17,7 +17,7 @@ namespace TwinRover.Sim.World
     /// <summary>Marks a solid the world builder made, so the bumper twin can tell course solids from the floor.</summary>
     public sealed class CourseSolid : MonoBehaviour { }
 
-    [DefaultExecutionOrder(-100)]   // build before the twins start casting rays
+    [DefaultExecutionOrder(-100)]   // place the rover in Start before other scripts' Start runs
     public sealed class WorldBuilder : MonoBehaviour
     {
         public string courseName = "clutter_s1";
@@ -44,6 +44,7 @@ namespace TwinRover.Sim.World
 
         void Start()
         {
+            if (Course == null) return;   // Awake threw, and Unity logged the reason
             if (rover == null) rover = FindAnyObjectByType<RoverRig>();
             if (rover == null)
             {
@@ -76,10 +77,9 @@ namespace TwinRover.Sim.World
             go.name = name ?? block.Shape.ToString();
             go.transform.SetParent(parent, false);
             go.transform.SetPositionAndRotation(block.Center.ToUnity(), RosFrames.FromYaw(block.Yaw).ToUnity());
-            // ROS x, y, z lie along Unity z, x, y. Unity's cylinder is 2 m tall, so halve its height.
-            go.transform.localScale = cylinder
-                ? new Vector3((float)block.Size.Y, (float)block.Size.Z / 2, (float)block.Size.X)
-                : new Vector3((float)block.Size.Y, (float)block.Size.Z, (float)block.Size.X);
+            var scale = block.Size.SizeToUnity();
+            if (cylinder) scale.y /= 2;   // Unity's cylinder primitive is 2 m tall
+            go.transform.localScale = scale;
             if (cylinder)
             {
                 // The primitive's capsule collider rounds off the top, where a lidar could see it.

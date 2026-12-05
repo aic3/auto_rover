@@ -28,6 +28,13 @@ namespace TwinRover.Sim.Robot
             return new Vector3((float)x, (float)y, (float)z);
         }
 
+        /// <summary>A size in ROS axes (length, width, height) as a Unity localScale.</summary>
+        public static Vector3 SizeToUnity(this Vector3d size)
+        {
+            var (x, y, z) = RosFrames.SizeToUnity(size);
+            return new Vector3((float)x, (float)y, (float)z);
+        }
+
         public static Quaternion ToUnity(this Quaterniond q)
         {
             var (x, y, z, w) = RosFrames.ToUnity(q);

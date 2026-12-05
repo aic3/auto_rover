@@ -20,7 +20,7 @@ namespace TwinRover.Sim.Sensors
             foreach (var entry in rig.Profile.EnabledSensors)
             {
                 var name = entry.Key;
-                var link = FindLink(name + "_link");
+                var link = rig.FindLink(name + "_link");
                 if (link == null)
                 {
                     Debug.LogWarning($"{rig.Profile.Name}: no {name}_link under {this.name}, so no {name} twin");
@@ -39,13 +39,6 @@ namespace TwinRover.Sim.Sensors
                 }
                 index++;
             }
-        }
-
-        Transform FindLink(string linkName)
-        {
-            foreach (var t in GetComponentsInChildren<Transform>())
-                if (t.name == linkName) return t;
-            return null;
         }
     }
 }
