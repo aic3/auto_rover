@@ -15,7 +15,7 @@ from launch_ros.actions import Node
 from twinrover_description import launch_args
 from twinrover_description.profile import config_layers
 from twinrover_navigation import params
-from twinrover_navigation.nodes import lifecycle_manager
+from twinrover_navigation.nodes import self_managed
 
 PACKAGE = "twinrover_navigation"
 
@@ -27,22 +27,23 @@ def _launch(context):
     if params.lidar_topic(profile) is None:
         warnings.append(LogInfo(msg=f"WARNING: {profile['name']} has no enabled lidar_2d, so the collision "
                                     "monitor passes commands through (ADR 0005)"))
-    return warnings + [
-        Node(
-            package="nav2_collision_monitor",
-            executable="collision_monitor",
-            name="collision_monitor",
-            namespace=namespace,
-            # Later entries win, so the profile's values go last.
-            parameters=[*files, params.collision_monitor(profile)],
-            remappings=launch_args.remaps(),
-            # After a crash the lifecycle manager waits up to 10 s for the
-            # node to come back, then configures and activates it again.
-            respawn=True,
-            respawn_delay=2.0,
-        ),
-        lifecycle_manager("lifecycle_manager_safety", namespace, ["collision_monitor"]),
-    ]
+    monitor = Node(
+        package="nav2_collision_monitor",
+        executable="collision_monitor",
+        name="collision_monitor",
+        namespace=namespace,
+        # Later entries win, so the profile's values go last.
+        parameters=[*files, params.collision_monitor(profile)],
+        remappings=launch_args.remaps(),
+        respawn=True,
+        respawn_delay=2.0,
+    )
+    # lifecycle_up.sh, not a Nav2 lifecycle manager, steps it to active each
+    # time its process starts, respawns included. The manager sends each
+    # transition once and waits for the reply, and a reply lost while DDS
+    # discovery catches up left the monitor inactive with every command
+    # dropped. lifecycle_up.sh retries with a 5 s timeout until it's active.
+    return warnings + [monitor, self_managed(monitor, namespace, "collision_monitor")]
 
 
 def generate_launch_description():

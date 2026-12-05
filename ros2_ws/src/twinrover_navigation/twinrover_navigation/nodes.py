@@ -28,10 +28,12 @@ def lifecycle_manager(name, namespace, node_names):
 def self_managed(node, namespace, name):
     """Bring the lifecycle node `name` to active each time its process starts, respawns included.
 
-    For a node that can't be under a lifecycle manager. scripts/lifecycle_up.sh
-    retries each transition with a timeout, which a one-shot launch event
-    can't do. It gets the process id and stops once that process exits, so a
-    crash loop leaves one script running, not one per crash.
+    For a node that can't be under a lifecycle manager, or that must reach
+    active even if a lifecycle reply is lost. scripts/lifecycle_up.sh retries
+    each transition with a timeout, which a one-shot launch event or a Nav2
+    lifecycle manager doesn't do. It gets the process id and stops once that
+    process exits, so a crash loop leaves one script running, not one per
+    crash.
     """
     script = os.path.join(get_package_prefix("twinrover_navigation"), "lib", "twinrover_navigation", "lifecycle_up.sh")
     full_name = "/" + "/".join(part for part in (namespace.strip("/"), name) if part)

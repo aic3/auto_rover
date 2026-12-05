@@ -269,6 +269,18 @@ if ! grep -Eq '^[[:space:]]*sec: 4242$' "$echo_log" || ! grep -Eq '^frame_id: ba
   exit 1
 fi
 echo "ok  $profile: a command's header reaches cmd_vel unchanged"
+
+# lifecycle_up.sh brings the collision monitor back after a crash. Kill it
+# once and check that it's active again.
+killed=$SECONDS
+if ! pkill -KILL -f "__node:=collision_monitor"; then
+  missing=("/$namespace/collision_monitor|active")
+  echo "no collision_monitor process to kill" >&2
+  report
+fi
+sleep 3
+wait_for "/$namespace/collision_monitor|active" || report
+echo "ok  $profile: the collision monitor came back $((SECONDS - killed)) s after a crash"
 if [ "$navigation" = true ]; then
   # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
   # brings it back after a crash. Kill it once and check that it does.
