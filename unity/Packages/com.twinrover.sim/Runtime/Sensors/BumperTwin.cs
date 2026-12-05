@@ -18,9 +18,6 @@ namespace TwinRover.Sim.Sensors
         /// <summary>A contact whose normal is closer than this to vertical is the floor, not a hit.</summary>
         public const float FloorNormalY = 0.7f;
 
-        [Tooltip("Messages per second. A hit between two messages still reads as one press")]
-        public float rateHz = 20f;
-
         IRosBridge bridge;
         string topic;
         PeriodicSchedule schedule;
@@ -31,22 +28,25 @@ namespace TwinRover.Sim.Sensors
         {
             bridge = rosBridge;
             topic = profile.TopicFor(sensorName);
+            // Messages per second. A hit between two messages still reads as one press.
+            var rateHz = profile.Sensor(sensorName).Param("rate_hz", 20.0);
+            if (!(rateHz > 0)) throw new ProfileException($"{profile.Name}: {sensorName} rate_hz must be above 0, got {rateHz}");
             schedule = new PeriodicSchedule(rateHz);
             bridge.Advertise<BoolMsg>(topic, Qos.Default);
             foreach (var body in GetComponentsInChildren<ArticulationBody>())
                 body.gameObject.AddComponent<ContactRelay>().twin = this;
         }
 
-        internal void Report(Collision collision, bool ended)
+        internal void Report(ContactRelay body, Collision collision, bool ended)
         {
             var other = collision.collider;
             if (other.transform.IsChildOf(transform)) return;     // the rover touching itself
-            var id = other.GetInstanceID();
-            if (ended) { latch.End(id); return; }
+            int bodyId = body.GetInstanceID(), otherId = other.GetInstanceID();
+            if (ended) { latch.End(bodyId, otherId); return; }
             for (var i = 0; i < collision.contactCount; i++)
                 if (Mathf.Abs(collision.GetContact(i).normal.y) < FloorNormalY)
                 {
-                    latch.Begin(id);
+                    latch.Begin(bodyId, otherId);
                     return;
                 }
         }
@@ -64,9 +64,10 @@ namespace TwinRover.Sim.Sensors
     {
         internal BumperTwin twin;
 
-        void OnCollisionEnter(Collision c) => twin.Report(c, false);
-        // A wheel can roll along the floor into a wall, so check again while touching.
-        void OnCollisionStay(Collision c) => twin.Report(c, false);
-        void OnCollisionExit(Collision c) => twin.Report(c, true);
+        void OnCollisionEnter(Collision c) => twin.Report(this, c, false);
+        // A contact can start with a floor-like normal and turn horizontal, as on
+        // the edge of an obstacle, so check again while touching.
+        void OnCollisionStay(Collision c) => twin.Report(this, c, false);
+        void OnCollisionExit(Collision c) => twin.Report(this, c, true);
     }
 }

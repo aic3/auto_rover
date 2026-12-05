@@ -3,15 +3,19 @@ using Xunit;
 
 public class ContactLatchTests
 {
+    const int Wheel = 1, Shell = 2, WallA = 5, WallB = 6;
+
     [Fact]
     public void PressedWhileTouching()
     {
         var latch = new ContactLatch();
         Assert.False(latch.Sample());
-        latch.Begin(7);
+        latch.Begin(Shell, WallA);
+        Assert.True(latch.Touching);
         Assert.True(latch.Sample());
         Assert.True(latch.Sample());
-        latch.End(7);
+        latch.End(Shell, WallA);
+        Assert.False(latch.Touching);
         Assert.False(latch.Sample());
     }
 
@@ -19,8 +23,8 @@ public class ContactLatchTests
     public void ABriefHitBetweenSamplesStillCountsOnce()
     {
         var latch = new ContactLatch();
-        latch.Begin(3);
-        latch.End(3);
+        latch.Begin(Shell, WallA);
+        latch.End(Shell, WallA);
         Assert.False(latch.Touching);
         Assert.True(latch.Sample());
         Assert.False(latch.Sample());
@@ -30,11 +34,30 @@ public class ContactLatchTests
     public void StaysPressedUntilTheLastContactEnds()
     {
         var latch = new ContactLatch();
-        latch.Begin(1);
-        latch.Begin(2);
-        latch.End(1);
+        latch.Begin(Shell, WallA);
+        latch.Begin(Shell, WallB);
+        Assert.True(latch.Sample());      // clears the hit flag, so later samples read only the contacts
+        latch.End(Shell, WallA);
+        Assert.True(latch.Touching);
         Assert.True(latch.Sample());
-        latch.End(2);
+        latch.End(Shell, WallB);
+        Assert.False(latch.Sample());
+    }
+
+    [Fact]
+    public void TwoBodiesOnOneWallAreTwoContacts()
+    {
+        // The wheel leaving the wall mustn't release the bumper while the shell
+        // still touches it (PR 69 review, F1).
+        var latch = new ContactLatch();
+        latch.Begin(Wheel, WallA);
+        latch.Begin(Shell, WallA);
+        Assert.True(latch.Sample());
+        latch.End(Wheel, WallA);
+        Assert.True(latch.Touching);
+        Assert.True(latch.Sample());
+        latch.End(Shell, WallA);
+        Assert.False(latch.Touching);
         Assert.False(latch.Sample());
     }
 
@@ -42,7 +65,10 @@ public class ContactLatchTests
     public void EndingAContactThatNeverBeganIsHarmless()
     {
         var latch = new ContactLatch();
-        latch.End(9);
-        Assert.False(latch.Sample());
+        latch.Begin(Shell, WallA);
+        latch.Sample();
+        latch.End(Wheel, WallA);
+        latch.End(Shell, WallB);
+        Assert.True(latch.Sample());
     }
 }

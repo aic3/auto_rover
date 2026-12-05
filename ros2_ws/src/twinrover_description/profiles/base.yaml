@@ -95,7 +95,7 @@ sensors:
     xyz: [0.105, 0.0, -0.015]
     rpy: [0.0, 0.0, 0.0]
     topic: bumper
-    params: {}
+    params: {rate_hz: 20}            # bumper messages per second (sim and firmware)
   gnss:                        # optional add-on, not in v1 (ADR 0004)
     type: gnss
     model: u-blox ZED-F9P
