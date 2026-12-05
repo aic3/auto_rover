@@ -33,6 +33,10 @@ namespace TwinRover.Sim.Sensors
                         if (lidar == null) lidar = link.gameObject.AddComponent<LidarTwin>();
                         lidar.Init(rig.Bridge, rig.Profile, name, seed + index);
                         break;
+                    case "contact":
+                        // Contacts come from every rover body, so this lives on the root, not the link.
+                        gameObject.AddComponent<BumperTwin>().Init(rig.Bridge, rig.Profile, name);
+                        break;
                     default:
                         Debug.Log($"{name}: no twin for sensor type {entry.Value.Type} yet");
                         break;

@@ -4,7 +4,7 @@ Unity 6 LTS. One project serves four modes: **Sim** (twins feed ROS 2, Unity phy
 
 ## Layout
 
-`Runtime/Core`, `Runtime/Bridge`, `Runtime/Robot`, the lidar twin in `Runtime/Sensors`, the course builder in `Runtime/World` and the generated profiles exist. The rest of the tree is planned.
+`Runtime/Core`, `Runtime/Bridge`, `Runtime/Robot`, the lidar and bumper twins in `Runtime/Sensors`, the course builder in `Runtime/World` and the generated profiles exist. The rest of the tree is planned.
 
 ```
 unity/
@@ -79,5 +79,6 @@ Start with the `twinrover_v1_chassis` profile (`variants/chassis.yaml`), which h
 6. Stop publishing. The rover should stop within 0.5 s (`DriveCommand.DefaultArrivalTimeout`).
 7. Try the lidar. Render and import `twinrover_v1` as in step 2 (`profiles/twinrover_v1.yaml`), set `profileName` to `twinrover_v1`, and run bringup with only `use_sim_time:=true`, which loads `twinrover_v1`. Add `SensorRig` next to `RoverRig` and put the rover's own colliders on a layer that `LidarTwin.layers` leaves out. `ros2 topic hz /rover_1/scan` should show about 10 Hz. In RViz, with TF remapped to `/rover_1/tf` and the fixed frame `base_link`, the scan should line up with the walls. If it's mirrored left to right, the frame conversion is wrong, so report it. Driving should still work, and the rover should stop short of a wall.
 8. Try a course. Add `WorldBuilder` to an empty GameObject and set `courseName`, such as `clutter_s1`. On Play it builds the course from `ros2_ws/src/twinrover_eval/courses/iteration0` and puts the rover on the start pose. `ros2 topic echo /rover_1/ground_truth/pose` should show the course's `start` x and y in frame `world`. Drive forward: x and y should move along the start's yaw.
-9. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
-10. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.
+9. With the course loaded, run `ros2 topic echo /rover_1/bumper` and drive into a wall. It should read `true` while the rover touches the wall, and `false` on open floor. If it stays `false`, Unity isn't reporting contacts on the ArticulationBody GameObjects, so report it.
+10. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
+11. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.

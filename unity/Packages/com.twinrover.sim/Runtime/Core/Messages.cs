@@ -97,4 +97,11 @@ namespace TwinRover.Sim.Core
         public Vector3d Position;
         public Quaterniond Orientation = Quaterniond.Identity;
     }
+
+    /// <summary>std_msgs/Bool, as the bumper twin publishes on bumper.</summary>
+    public sealed class BoolMsg : IRosMessage
+    {
+        public string RosType => "std_msgs/Bool";
+        public bool Data;
+    }
 }
