@@ -1,7 +1,6 @@
-// The skid-steer drive twin: reads cmd_vel (TwistStamped, ADR 0007), drops
-// stale commands by the contract's rule, and turns the wheels' articulation
-// drives. Like the ESP32 watchdog, it stops when no usable command has
-// arrived for ArrivalTimeout seconds.
+// The skid-steer drive twin: reads cmd_vel (TwistStamped, ADR 0007) and turns
+// the wheels' articulation drives. DriveCommand in Core holds the stale rule and
+// the arrival timeout. This file only turns its rad/s into drive targets.
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Core.Drive;
 using UnityEngine;
@@ -10,49 +9,59 @@ namespace TwinRover.Sim.Robot
 {
     public sealed class DriveTwin : MonoBehaviour
     {
-        public const float ArrivalTimeout = 0.5f;
+        // Proposed until iteration 1 system identification measures the gearmotor.
+        // Unity's angular drive force is damping * (targetVelocity - velocity) in
+        // N·m with velocities in deg/s, capped at forceLimit.
+        public const float Damping = 0.05f;      // N·m per deg/s: the cap is reached 20 deg/s off target
+        public const float ForceLimit = 1.0f;    // N·m per wheel, a placeholder for the stall torque
 
-        [Tooltip("The URDF importer's left wheel bodies, front and rear")]
-        public ArticulationBody[] leftWheels;
-        [Tooltip("The URDF importer's right wheel bodies, front and rear")]
-        public ArticulationBody[] rightWheels;
-        [Tooltip("Set to -1 if a positive command drives the rover backwards in the sim")]
-        public float wheelSign = 1f;
-
-        SkidSteer drive;
+        ArticulationBody[] leftWheels, rightWheels;
+        float wheelSign = 1f;
+        DriveCommand command;
         System.IDisposable subscription;
-        readonly StaleCommandFilter filter = new StaleCommandFilter();
-        WheelSpeeds target;
-        float lastCommandAt = float.NegativeInfinity;
         float lastWarningAt = float.NegativeInfinity;
 
-        public void Init(IRosBridge bridge, RobotProfile profile)
+        public void Init(IRosBridge bridge, RobotProfile profile,
+                         ArticulationBody[] left, ArticulationBody[] right, float sign)
         {
-            drive = SkidSteer.FromProfile(profile);
+            subscription?.Dispose();
+            leftWheels = left; rightWheels = right; wheelSign = sign;
+            command = new DriveCommand(SkidSteer.FromProfile(profile));
+            foreach (var body in leftWheels) MakeVelocityDrive(body);
+            foreach (var body in rightWheels) MakeVelocityDrive(body);
             subscription = bridge.Subscribe<TwistStampedMsg>(RosNames.Resolve(profile.Namespace, "cmd_vel"), Qos.Default, OnCommand);
+        }
+
+        // Stiffness 0 so nothing pulls the wheel back to an angle.
+        static void MakeVelocityDrive(ArticulationBody body)
+        {
+            var d = body.xDrive;
+            d.stiffness = 0;
+            d.target = 0;
+            d.damping = Damping;
+            d.forceLimit = ForceLimit;
+            d.targetVelocity = 0;
+            body.xDrive = d;
         }
 
         void OnCommand(TwistStampedMsg cmd)
         {
-            var verdict = filter.Check(cmd.Header.Stamp, SimClock.Now);
-            if (!StaleCommandFilter.IsUsable(verdict) || verdict == CommandVerdict.UseZeroStamp)
+            var verdict = command.Accept(cmd, SimClock.Now);
+            if (verdict != CommandVerdict.Use)
                 WarnOncePerSecond($"cmd_vel: {verdict} (stamp {cmd.Header.Stamp}, sim time {SimClock.Now})");
-            if (!StaleCommandFilter.IsUsable(verdict)) return;
-            target = drive.ToWheels(cmd.Linear.X, cmd.Angular.Z);
-            lastCommandAt = Time.time;
         }
 
         void FixedUpdate()
         {
-            if (drive == null) return;
-            var wheels = Time.time - lastCommandAt > ArrivalTimeout ? new WheelSpeeds(0, 0) : target;
-            SetRate(leftWheels, wheels.Left);
-            SetRate(rightWheels, wheels.Right);
+            if (command == null) return;
+            var rates = command.WheelRates(SimClock.Now);
+            SetRate(leftWheels, rates.Left);
+            SetRate(rightWheels, rates.Right);
         }
 
-        void SetRate(ArticulationBody[] bodies, double rimSpeed)
+        void SetRate(ArticulationBody[] bodies, double radiansPerSecond)
         {
-            var degreesPerSecond = (float)(drive.WheelRate(rimSpeed) * Mathf.Rad2Deg) * wheelSign;
+            var degreesPerSecond = (float)(radiansPerSecond * Mathf.Rad2Deg) * wheelSign;
             foreach (var body in bodies)
             {
                 var d = body.xDrive;

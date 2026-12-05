@@ -13,6 +13,9 @@ namespace TwinRover.Sim.Robot
         /// <summary>The sim's time, which twins stamp their messages with.</summary>
         public static RosTime Now => RosTime.FromSeconds(Time.timeAsDouble);
 
+        /// <summary>False for a SimClock placed in the scene by hand, until a RoverRig calls Init.</summary>
+        public bool HasBridge => bridge != null;
+
         public void Init(IRosBridge rosBridge)
         {
             bridge = rosBridge;

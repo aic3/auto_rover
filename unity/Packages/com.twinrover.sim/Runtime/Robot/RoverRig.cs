@@ -11,6 +11,8 @@ namespace TwinRover.Sim.Robot
     {
         [Tooltip("A profile name from Resources/TwinRover/Profiles, such as twinrover_v1")]
         public string profileName = "twinrover_v1";
+        [Tooltip("Set to -1 if a positive command drives the rover backwards in the sim, and report it")]
+        public float wheelSign = 1f;
 
         public RobotProfile Profile { get; private set; }
         IRosBridge bridge;
@@ -27,13 +29,16 @@ namespace TwinRover.Sim.Robot
             Profile = RobotProfile.FromJson(json.text);
             bridge = new RosTcpBridge();
 
-            if (FindAnyObjectByType<SimClock>() == null)
-                new GameObject("SimClock").AddComponent<SimClock>().Init(bridge);
+            var clock = FindAnyObjectByType<SimClock>();
+            if (clock == null) clock = new GameObject("SimClock").AddComponent<SimClock>();
+            if (!clock.HasBridge) clock.Init(bridge);
 
-            var drive = gameObject.AddComponent<DriveTwin>();
-            drive.leftWheels = new[] { Wheel("front_left"), Wheel("rear_left") };
-            drive.rightWheels = new[] { Wheel("front_right"), Wheel("rear_right") };
-            drive.Init(bridge, Profile);
+            var drive = GetComponent<DriveTwin>();
+            if (drive == null) drive = gameObject.AddComponent<DriveTwin>();
+            drive.Init(bridge, Profile,
+                       new[] { Wheel("front_left"), Wheel("rear_left") },
+                       new[] { Wheel("front_right"), Wheel("rear_right") },
+                       wheelSign);
         }
 
         ArticulationBody Wheel(string prefix)

@@ -60,11 +60,22 @@ unity/
 
 Nobody has run `Runtime/Bridge` and `Runtime/Robot` in Unity yet. CI compiles them against stubs ("Compile check" above), but only Unity shows whether they work. On the first try, work through this list and fix what it finds:
 
-1. Open `TwinRoverSim` in Unity 6 LTS and add ROS-TCP-Connector (with `#v0.7.0` on its git URL, see Dependencies) and URDF Importer from their git URLs, then this package from disk. Set Robotics > ROS Settings > Protocol to ROS2. That adds the `ROS2` scripting define, which gives the connector's `HeaderMsg` and `TimeMsg` their ROS 2 fields. The console should show no compile errors.
-2. Import `twinrover_v1.urdf` (render it with `xacro`) with the URDF Importer. Pick "Articulation Body", and check that the wheel links are named `front_left_wheel` and so on.
-3. Add `RoverRig` to the imported root and set `profileName`. On Play it adds `SimClock` and `DriveTwin`.
-4. Start the ROS side with `ros2 launch ros_tcp_endpoint endpoint.py`, then check `ros2 topic hz /clock`.
-5. Drive it with the keyboard command in `ros2_ws/README.md`. If `i` drives the rover backward, set `DriveTwin.wheelSign` to -1 and tell us, so the default can change. If it turns the wrong way, the left and right wheel lists are swapped.
-6. Stop publishing. The rover should stop within 0.5 s (`DriveTwin.ArrivalTimeout`).
+Until the lidar twin lands, use the `twinrover_v1_chassis` profile (`variants/chassis.yaml`), which has the lidar off. With `twinrover_v1` the collision monitor gets no scan and stops the rover ([ADR 0005](../docs/adr/0005-collision-monitor-without-a-lidar.md)).
+
+1. Create a Unity 6 LTS project named `TwinRoverSim` under `unity/` (the repo doesn't have one yet). Add ROS-TCP-Connector (with `#v0.7.0` on its git URL, see Dependencies) and URDF Importer from their git URLs, then this package from disk. Set Robotics > ROS Settings > Protocol to ROS2. That adds the `ROS2` scripting define, which gives the connector's `HeaderMsg` and `TimeMsg` their ROS 2 fields. The console should show no compile errors.
+2. Render the URDF from a resolved profile, from `ros2_ws/src/twinrover_description`:
+   ```bash
+   PYTHONPATH=. python3 -m twinrover_description.profile profiles/variants/chassis.yaml --out /tmp/chassis.yaml
+   xacro urdf/twinrover.urdf.xacro profile:=/tmp/chassis.yaml > /tmp/twinrover_v1_chassis.urdf
+   ```
+   Import it with the URDF Importer and pick "Articulation Body". Check that the wheel links are named `front_left_wheel` and so on. Remove the `Controller` component the importer adds to the root, because it sets its own drive values at Start.
+3. Add `RoverRig` to the imported root and set `profileName` to `twinrover_v1_chassis`. On Play it adds `SimClock` and `DriveTwin`, and sets each wheel to a velocity drive (stiffness 0, damping and force limit from `DriveTwin`).
+4. Start the ROS side. Clone the `main-ros2` branch of [ROS-TCP-Endpoint](https://github.com/Unity-Technologies/ROS-TCP-Endpoint) into `ros2_ws/src` and build it with the workspace. Run `ros2 run ros_tcp_endpoint default_server_endpoint --ros-args -p ROS_IP:=0.0.0.0`, and set the same IP and port (10000 by default) in Unity's ROS Settings. In a second terminal, run bringup on sim time:
+   ```bash
+   ros2 launch twinrover_bringup bringup.launch.py profile:=$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles/variants/chassis.yaml use_sim_time:=true
+   ```
+   Press Play, then check `ros2 topic hz /clock`.
+5. Drive it with the keyboard command in `ros2_ws/README.md`. If `i` drives the rover backward, set `RoverRig.wheelSign` to -1 and report it as a bug, so the default can change. If it turns the wrong way, report that too: the left and right wheel lists are swapped.
+6. Stop publishing. The rover should stop within 0.5 s (`DriveCommand.DefaultArrivalTimeout`).
 7. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
 8. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.

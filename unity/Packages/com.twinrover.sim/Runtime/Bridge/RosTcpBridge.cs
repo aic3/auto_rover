@@ -34,7 +34,7 @@ namespace TwinRover.Sim.Bridge
 
         public void Advertise<T>(string topic, Qos qos) where T : IRosMessage, new()
         {
-            WarnIfUnmet(topic, qos);
+            WarnIfUnmet(topic, qos, subscribing: false);
             MessageMap.AdvertiseOn<T>(connection, topic, qos.Depth, qos.Durability == Durability.TransientLocal);
         }
 
@@ -43,7 +43,7 @@ namespace TwinRover.Sim.Bridge
 
         public IDisposable Subscribe<T>(string topic, Qos qos, Action<T> handler) where T : IRosMessage, new()
         {
-            WarnIfUnmet(topic, qos);
+            WarnIfUnmet(topic, qos, subscribing: true);
             if (!handlers.TryGetValue(topic, out var list))
             {
                 handlers[topic] = list = new List<Delegate>();
@@ -77,10 +77,18 @@ namespace TwinRover.Sim.Bridge
             public void Dispose() { undo?.Invoke(); undo = null; }
         }
 
-        void WarnIfUnmet(string topic, Qos qos)
+        void WarnIfUnmet(string topic, Qos qos, bool subscribing)
         {
-            if (qos.Reliability == Reliability.BestEffort && warned.Add(topic))
-                Debug.LogWarning($"{topic}: ROS-TCP-Endpoint publishes reliable only, not best effort");
+            string unmet = null;
+            if (qos.Reliability == Reliability.BestEffort)
+                unmet = subscribing
+                    ? "ROS-TCP-Endpoint subscribes reliable only, so a best-effort publisher won't connect"
+                    : "ROS-TCP-Endpoint publishes reliable only, not best effort";
+            else if (qos.Durability == Durability.TransientLocal)
+                unmet = subscribing
+                    ? "ROS-TCP-Endpoint subscribes volatile only, so messages sent before it joined are lost"
+                    : "ROS-TCP-Endpoint may not keep this for late joiners, so republish it about once a second";
+            if (unmet != null && warned.Add(topic)) Debug.LogWarning($"{topic}: {unmet}");
         }
     }
 }
