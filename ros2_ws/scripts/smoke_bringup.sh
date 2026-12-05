@@ -230,6 +230,21 @@ report() {
 wait_for "${checks[@]}" || report
 echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
 
+# bt_navigator passes as configured whether it's waiting for the planner or
+# failing to load its tree, so the launch log says which. lifecycle_up.sh
+# should hold its activate until the planner is active, which with no TF is
+# never, and so it should never try to load the tree.
+if [ "$navigation" = true ]; then
+  waiting_line="/$namespace/bt_navigator: waiting for /$namespace/planner_server to be active"
+  for _ in $(seq 10); do grep -Fq "$waiting_line" "$log" && break; sleep 1; done
+  if ! grep -Fq "$waiting_line" "$log" || grep -q "Error loading BT" "$log"; then
+    echo "FAIL  $profile: bt_navigator should wait for the planner, with no 'Error loading BT'" >&2
+    echo "--- launch log ---" >&2; cat "$log" >&2
+    exit 1
+  fi
+  echo "ok  $profile: bt_navigator waits for the planner"
+fi
+
 # Each rover's TF stays on /<namespace>/tf and /<namespace>/tf_static (ADR
 # 0006). A node without the remaps would use /tf, and a node in a nested
 # namespace, such as a costmap, would use /<namespace>/<node>/tf. This runs

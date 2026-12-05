@@ -43,7 +43,12 @@ while [ "$SECONDS" -lt "$deadline" ]; do
       if [ -n "$after" ] && [ "${after_state%% *}" != active ]; then
         [ -n "$waiting" ] || echo "$node: waiting for $after to be active"
         waiting=1
+        # Each pass starts ros2 CLI processes, and the wait has no limit, so
+        # poll slower. The deadline moves after the sleep, so it never lapses
+        # while we wait.
+        sleep 4
         deadline=$((SECONDS + limit))
+        continue
       else
         # The limit counts from when the node it waits for turned active.
         [ -z "$waiting" ] || { waiting=""; deadline=$((SECONDS + limit)); }
