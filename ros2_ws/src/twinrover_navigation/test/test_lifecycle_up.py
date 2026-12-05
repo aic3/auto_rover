@@ -57,20 +57,30 @@ def test_reports_active(tmp_path, with_pid):
     assert "is active" in result.stdout
 
 
-def test_recovers_from_a_lost_reply(tmp_path):
-    # As in CI run 47547347257: the node configures, but the reply never comes.
-    # The script's 5 s timeout ends the call, it reads the node as inactive,
-    # and it activates it.
+
+# The first configure call hangs for 30 s. "reply": the node configures, but
+# the reply never comes, as in CI run 47547347257. "request": the call never
+# reaches the node, as after a respawn when it can go to the dead process's
+# change_state service, so the script has to send configure again. Either
+# way the script's 5 s timeout ends the call and it carries on to active.
+@pytest.mark.parametrize("lost", ["reply", "request"])
+def test_recovers_from_a_lost_call(tmp_path, lost):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     state = tmp_path / "state"
     state.write_text("unconfigured")
+    calls = tmp_path / "configure_calls"
+    calls.write_text("")
+    first = "echo inactive > \"$state_file\"" if lost == "reply" else ":"
     ros2 = bin_dir / "ros2"
     ros2.write_text(f"""#!/bin/bash
 state_file={state}
 case "$2 $4" in
   "get ") echo "$(cat "$state_file") [1]" ;;
-  "set configure") echo inactive > "$state_file"; exec sleep 30 ;;
+  "set configure")
+    echo x >> {calls}
+    if [ "$(wc -l < {calls})" -eq 1 ]; then {first}; exec sleep 30; fi
+    echo inactive > "$state_file" ;;
   "set activate") echo active > "$state_file" ;;
 esac
 exit 0
@@ -80,4 +90,5 @@ exit 0
     result, elapsed = run(env)
     assert result.returncode == 0
     assert "is active" in result.stdout
+    assert len(calls.read_text().splitlines()) == (1 if lost == "reply" else 2)
     assert 5 <= elapsed < 15
