@@ -19,8 +19,11 @@ being slow:
 
     ros2 run twinrover_eval gate_runner ... --ros-args -p use_sim_time:=true
 
-If the clock stops (the sim paused or crashed) for CLOCK_STALL_S of wall time,
-the goal ends as clock_stalled rather than waiting forever.
+Before the first goal, the runner waits up to CLOCK_STALL_S of wall time for
+the clock to start (the first /clock message). If the clock stops (the sim
+paused or crashed) for CLOCK_STALL_S of wall time, the goal ends as
+clock_stalled rather than waiting forever. If it goes backward (the sim was
+reset), the goal and every goal after it end as clock_reset.
 Score a set of runs with `python3 -m twinrover_eval.gate`.
 
 Everything that doesn't need ROS is a plain function here, so the tests cover
@@ -64,7 +67,8 @@ class GoalTimer:
         self.last_move = wall_now_s
 
     def elapsed(self, ros_now_s):
-        return ros_now_s - self.began
+        # After a reset, count only the time before it.
+        return max(ros_now_s, self.last_ros) - self.began
 
     def update(self, ros_now_s, wall_now_s):
         if ros_now_s < self.last_ros:
@@ -222,6 +226,10 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
             log["goals"].append(entry)
             node.get_logger().info(f"goal {index}: {status} in {elapsed:.1f} s"
                                    + ("" if entry["error_m"] is None else f", {entry['error_m']:.2f} m from the goal"))
+            if status == "clock_reset":
+                # The course no longer matches the sim, so the rest measure nothing.
+                log["goals"] += [goal_entry(i, "clock_reset") for i in range(index + 1, len(course["goals"]))]
+                break
         log["collisions"] = bumper.count
         log["ground_truth_frame"] = truth["frame"]
         return log

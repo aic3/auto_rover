@@ -172,6 +172,7 @@ def test_goal_timer_ends_the_goal_when_the_clock_goes_back():
     assert timer.update(ros_now_s=504.0, wall_now_s=4.0) is None
     # A sim reset sends the clock back to 10 s.
     assert timer.update(ros_now_s=10.0, wall_now_s=5.0) == "clock_reset"
+    assert timer.elapsed(10.0) == pytest.approx(4.0)     # the time before the reset, not -490 s
 
 
 def test_goal_timer_refuses_a_clock_that_has_not_started():
