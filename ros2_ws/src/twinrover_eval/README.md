@@ -25,7 +25,7 @@ PYTHONPATH=.:../twinrover_description python3 -m twinrover_eval.generate gates/i
 
 CI fails if the committed courses don't match what the generator produces.
 
-**For the Unity world loader:** build each wall as a box along its segment, with the given thickness and height. Build each obstacle at its pose and size, and place the rover at `start`. Convert to Unity axes only inside the bridge folder, as for every other topic.
+**In Unity,** `WorldBuilder` (`unity/Packages/com.twinrover.sim/Runtime/World`) builds each wall as a box along its segment, with the given thickness and height and running thickness/2 past each end. It builds each obstacle at its pose and size, places the rover at `start`, and publishes `ground_truth/pose` in frame `world`, the course frame.
 
 ## Running the gate
 

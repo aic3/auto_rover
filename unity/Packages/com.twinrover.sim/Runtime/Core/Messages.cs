@@ -88,4 +88,13 @@ namespace TwinRover.Sim.Core
         public float[] Ranges = Array.Empty<float>();
         public float[] Intensities = Array.Empty<float>();
     }
+
+    /// <summary>geometry_msgs/PoseStamped, as the sim publishes on ground_truth/pose.</summary>
+    public sealed class PoseStampedMsg : IRosMessage
+    {
+        public string RosType => "geometry_msgs/PoseStamped";
+        public Header Header;
+        public Vector3d Position;
+        public Quaterniond Orientation = Quaterniond.Identity;
+    }
 }

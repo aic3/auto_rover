@@ -4,7 +4,7 @@ Unity 6 LTS. One project serves four modes: **Sim** (twins feed ROS 2, Unity phy
 
 ## Layout
 
-`Runtime/Core`, `Runtime/Bridge`, `Runtime/Robot`, the lidar twin in `Runtime/Sensors` and the generated profiles exist. The rest of the tree is planned.
+`Runtime/Core`, `Runtime/Bridge`, `Runtime/Robot`, the lidar twin in `Runtime/Sensors`, the course builder in `Runtime/World` and the generated profiles exist. The rest of the tree is planned.
 
 ```
 unity/
@@ -18,7 +18,7 @@ unity/
         Robot/                      RoverRig (profile + bridge setup), SimClock (/clock), DriveTwin (cmd_vel to wheels)
         Sensors/                    SensorRig, and one twin per sensor type: LidarTwin, then ToF, IMU, encoder, and GNSS for the add-on
         Modes/                      Sim, Shadow, Hybrid, Replay
-        World/                      Seeded procedural world generator
+        World/                      WorldBuilder (builds a seeded course from ros2_ws), GroundTruthTwin
         Fleet/                      Spawn N rovers from profiles
       Tests/
         Core~/, CoreTests~/         dotnet projects that build and test Runtime/Core without Unity
@@ -58,7 +58,7 @@ unity/
 
 ## Driving the twin in Unity
 
-Nobody has run `Runtime/Bridge`, `Runtime/Robot` and `Runtime/Sensors` in Unity yet. CI compiles them against stubs ("Compile check" above), but only Unity shows whether they work. On the first try, work through this list and fix what it finds:
+Nobody has run `Runtime/Bridge`, `Runtime/Robot`, `Runtime/Sensors` and `Runtime/World` in Unity yet. CI compiles them against stubs ("Compile check" above), but only Unity shows whether they work. On the first try, work through this list and fix what it finds:
 
 Start with the `twinrover_v1_chassis` profile (`variants/chassis.yaml`), which has the lidar off, so the drive steps don't depend on the lidar twin. With `twinrover_v1` and no scan, the collision monitor stops the rover ([ADR 0005](../docs/adr/0005-collision-monitor-without-a-lidar.md)). Step 7 switches to `twinrover_v1` for the lidar.
 
@@ -78,5 +78,6 @@ Start with the `twinrover_v1_chassis` profile (`variants/chassis.yaml`), which h
 5. Drive it with the keyboard command in `ros2_ws/README.md`. If `i` drives the rover backward, set `RoverRig.wheelSign` to -1 and report it as a bug, so the default can change. If it turns the wrong way, report that too: the left and right wheel lists are swapped.
 6. Stop publishing. The rover should stop within 0.5 s (`DriveCommand.DefaultArrivalTimeout`).
 7. Try the lidar. Render and import `twinrover_v1` as in step 2 (`profiles/twinrover_v1.yaml`), set `profileName` to `twinrover_v1`, and run bringup with only `use_sim_time:=true`, which loads `twinrover_v1`. Add `SensorRig` next to `RoverRig` and put the rover's own colliders on a layer that `LidarTwin.layers` leaves out. `ros2 topic hz /rover_1/scan` should show about 10 Hz. In RViz, with TF remapped to `/rover_1/tf` and the fixed frame `base_link`, the scan should line up with the walls. If it's mirrored left to right, the frame conversion is wrong, so report it. Driving should still work, and the rover should stop short of a wall.
-8. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
-9. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.
+8. Try a course. Add `WorldBuilder` to an empty GameObject and set `courseName`, such as `clutter_s1`. On Play it builds the course from `ros2_ws/src/twinrover_eval/courses/iteration0` and puts the rover on the start pose. `ros2 topic echo /rover_1/ground_truth/pose` should show the course's `start` x and y in frame `world`. Drive forward: x and y should move along the start's yaw.
+9. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
+10. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.

@@ -1,7 +1,7 @@
 // Converts between TwinRover.Sim.Core messages and ROS-TCP-Connector's
 // generated types. Add a case here when Core gains a message. Values are
 // already in ROS conventions on both sides, so nothing here flips axes. Core
-// and the connector share type names (ClockMsg, LaserScanMsg, TwistStampedMsg),
+// and the connector share type names (ClockMsg, LaserScanMsg, TwistStampedMsg, PoseStampedMsg),
 // so the connector's types are always written out in full here.
 using System;
 using RosMessageTypes.BuiltinInterfaces;
@@ -19,6 +19,7 @@ namespace TwinRover.Sim.Bridge
             if (typeof(T) == typeof(ClockMsg)) c.RegisterPublisher<RosMessageTypes.Rosgraph.ClockMsg>(topic, depth, latch);
             else if (typeof(T) == typeof(LaserScanMsg)) c.RegisterPublisher<RosMessageTypes.Sensor.LaserScanMsg>(topic, depth, latch);
             else if (typeof(T) == typeof(TwistStampedMsg)) c.RegisterPublisher<RosMessageTypes.Geometry.TwistStampedMsg>(topic, depth, latch);
+            else if (typeof(T) == typeof(PoseStampedMsg)) c.RegisterPublisher<RosMessageTypes.Geometry.PoseStampedMsg>(topic, depth, latch);
             else throw Unsupported(typeof(T));
         }
 
@@ -34,6 +35,10 @@ namespace TwinRover.Sim.Bridge
                 case TwistStampedMsg m:
                     return new RosMessageTypes.Geometry.TwistStampedMsg(ToRosHeader(m.Header),
                         new RosMessageTypes.Geometry.TwistMsg(ToRosVector(m.Linear), ToRosVector(m.Angular)));
+                case PoseStampedMsg m:
+                    return new RosMessageTypes.Geometry.PoseStampedMsg(ToRosHeader(m.Header), new RosMessageTypes.Geometry.PoseMsg(
+                        new RosMessageTypes.Geometry.PointMsg(m.Position.X, m.Position.Y, m.Position.Z),
+                        new RosMessageTypes.Geometry.QuaternionMsg(m.Orientation.X, m.Orientation.Y, m.Orientation.Z, m.Orientation.W)));
                 default:
                     throw Unsupported(message.GetType());
             }

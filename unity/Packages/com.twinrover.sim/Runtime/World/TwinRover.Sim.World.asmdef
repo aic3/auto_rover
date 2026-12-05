@@ -1,0 +1,7 @@
+{
+  "name": "TwinRover.Sim.World",
+  "rootNamespace": "TwinRover.Sim.World",
+  "references": ["TwinRover.Sim.Core", "TwinRover.Sim.Robot"],
+  "autoReferenced": true,
+  "noEngineReferences": false
+}
