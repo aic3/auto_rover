@@ -81,9 +81,11 @@ jobs:
           printf 'path-exclude=/usr/share/doc/*\npath-exclude=/usr/share/man/*\n' > /etc/dpkg/dpkg.cfg.d/ci-no-docs
           apt-get update
           rosdep update --rosdistro lyrical
-          # One apt-get call for every rosdep key, where rosdep install makes
-          # one per key. slam_toolbox pulls in rviz, so skip Recommends.
-          packages="$(rosdep keys --from-paths src --ignore-src | xargs rosdep resolve --rosdistro lyrical | grep -v '^#')"
+          # One apt-get call, where rosdep install makes one per key. --simulate
+          # lists only what's missing, so packages the image already has
+          # aren't upgraded past their own dependencies. slam_toolbox pulls in
+          # rviz, so skip Recommends.
+          packages="$(rosdep install --from-paths src --ignore-src --simulate --rosdistro lyrical | awk '/apt-get install/ {print $NF}')"
           apt-get install -y --no-install-recommends python3-colcon-common-extensions python3-pytest $packages
           rosdep check --from-paths src --ignore-src --rosdistro lyrical
       - name: Build
