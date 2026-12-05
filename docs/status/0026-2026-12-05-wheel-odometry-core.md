@@ -6,7 +6,7 @@
 
 ## Accomplished
 
-- **The encoder twin has its model.** `WheelOdometry` (Core) takes the four wheel joint angles after each physics step and fills `wheel/odom` (nav_msgs/Odometry, `odom` to `base_footprint`) and `joint_states` for `front_left_wheel_joint`, `front_right_wheel_joint`, `rear_left_wheel_joint` and `rear_right_wheel_joint`. These are the last two sensor topics the twins didn't cover. The EKF fuses `wheel/odom`, and robot_state_publisher turns `joint_states` into the wheel TF.
+- **The encoder twin has its model.** `WheelOdometry` (Core) takes the four wheel joint angles after each physics step and fills `wheel/odom` (nav_msgs/Odometry, `odom` to `base_footprint`) and `joint_states` for `front_left_wheel_joint`, `front_right_wheel_joint`, `rear_left_wheel_joint` and `rear_right_wheel_joint`. Encoders are the last of the four sensors in the iteration 0 twins item. The EKF fuses `wheel/odom`, and robot_state_publisher turns `joint_states` into the wheel TF.
 - **Any engine angle convention reads the same.** The model sums each angle's change wrapped to ±π, so a joint angle that wraps gives the same pose and joint positions as one that doesn't. A test drives 10 m, about 32 wheel turns, both ways.
 - **Encoder counts are ready for iteration 1.** Once `drive.encoder_counts_per_wheel_rev` is set, the angles are rounded down to whole counts, as a quadrature counter reads them. It's null today, so the angles are exact.
 - **One kinematics formula.** The odometry and the drive both call `SkidSteer.FromWheels`. When iteration 1 measures the effective track, there's one place to change.
