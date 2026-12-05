@@ -14,6 +14,7 @@ Usage:
 
 import argparse
 import copy
+import json
 import math
 import os
 import pathlib
@@ -157,6 +158,27 @@ def buildable_profiles(directory):
     return sorted(str(p.relative_to(root)) for p in root.rglob("*.y*ml") if p.name not in ("base.yaml", "base.yml"))
 
 
+# Where the Unity package reads profiles: Resources.Load("TwinRover/Profiles/<name>").
+UNITY_PROFILES = "unity/Packages/com.twinrover.sim/Runtime/Resources/TwinRover/Profiles"
+
+
+def unity_profiles(directory):
+    """{file name: JSON text} for every buildable profile, resolved, as the Unity package reads them."""
+    out = {}
+    for relative in buildable_profiles(directory):
+        profile = load_profile(pathlib.Path(directory) / relative)
+        profile["profile_path"] = relative   # not the absolute path, which differs per checkout
+        out[f"{profile['name']}.json"] = json.dumps(profile, indent=2) + "\n"
+    return out
+
+
+def write_unity_profiles(directory, out_dir):
+    out = pathlib.Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, text in unity_profiles(directory).items():
+        (out / name).write_text(text, encoding="utf-8")
+
+
 def write_resolved(path, out_path):
     profile = load_profile(path)
     with open(out_path, "w", encoding="utf-8") as handle:
@@ -183,11 +205,18 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true", help="validate every profile given (files or directories)")
     parser.add_argument("--list", action="store_true", help="print the buildable profiles in the directory given")
     parser.add_argument("--get", metavar="KEY", help="print one top-level value of the resolved profile")
+    parser.add_argument("--unity", metavar="DIR", help=f"write every buildable profile in the directory given as "
+                                                       f"JSON into DIR (the repo's is {UNITY_PROFILES})")
     args = parser.parse_args(argv)
 
     if args.list:
         for directory in args.profiles:
             print("\n".join(buildable_profiles(directory)))
+        return 0
+
+    if args.unity:
+        for directory in args.profiles:
+            write_unity_profiles(directory, args.unity)
         return 0
 
     if args.check:

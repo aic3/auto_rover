@@ -2,7 +2,9 @@
 
 Unity 6 LTS. One project serves four modes: **Sim** (twins feed ROS 2, Unity physics moves the rover), **Shadow** (mirror a live rover), **Hybrid** (real rover, virtual obstacles injected into `/scan`) and **Replay** (play back MCAP recordings). Work starts in iteration 0.
 
-## Planned layout
+## Layout
+
+`Runtime/Core` and the generated profiles exist. The rest of the tree is planned.
 
 ```
 unity/
@@ -10,6 +12,8 @@ unity/
   Packages/
     com.twinrover.sim/              Reusable code as a local UPM package
       Runtime/
+        Core/                       Engine-free code: contract messages, IRosBridge, RosNames, RosFrames, RobotProfile
+        Resources/TwinRover/Profiles/  Resolved robot profiles as JSON, generated from ros2_ws (don't edit)
         Bridge/                     IRosBridge interface + ROS-TCP-Connector implementation
         Robot/                      Profile loader, URDF import glue, skid-steer drive model
         Sensors/                    One twin per sensor type: Lidar2D, TofImager, Imu, Encoder, plus Gnss for the add-on
@@ -17,6 +21,7 @@ unity/
         World/                      Seeded procedural world generator
         Fleet/                      Spawn N rovers from profiles
       Tests/
+        Core~/, CoreTests~/         dotnet projects that build and test Runtime/Core without Unity
 ```
 
 ## Dependencies
@@ -26,9 +31,19 @@ unity/
 
 ## Rules that keep it changeable
 
-- **Bridge behind an interface.** ROS-TCP-Connector is in maintenance mode, so all ROS traffic goes through `IRosBridge`. Swapping to another bridge touches one folder.
-- **Twins read the profile.** Each sensor twin takes its rate, range, field of view and noise from the robot profile's `sensors.<name>.params`, so a new rover or sensor setting needs no code change.
+- **Bridge behind an interface.** ROS-TCP-Connector is in maintenance mode, so all ROS traffic goes through `IRosBridge`, which carries the plain messages in `Core/Messages.cs`. Swapping to another bridge touches one folder. Each topic declares its QoS, and a bridge that can't honor one, such as transient-local for `tf_static`, must log it and work around it.
+- **Twins read the profile.** Each sensor twin takes its rate, range, field of view and noise from the robot profile's `sensors.<name>.params`, so a new rover or sensor setting needs no code change. Twins read the JSON in `Resources/TwinRover/Profiles`, which the Python loader writes with every variant resolved. After you change a profile, regenerate it (a test in `twinrover_description` fails until you do):
+
+  ```bash
+  cd ros2_ws/src/twinrover_description
+  PYTHONPATH=. python3 -m twinrover_description.profile profiles --unity ../../../unity/Packages/com.twinrover.sim/Runtime/Resources/TwinRover/Profiles
+  ```
 - **One twin per sensor type**, matched to the `type` values in the profile. Adding a type means one new twin class.
-- **Coordinate conversion in one place:** Unity is Y-up and left-handed; convert with ROS-TCP-Connector's `To<FLU>()` helpers inside the bridge only.
+- **Coordinate conversion in one place:** Unity is y-up and left-handed, and ROS is z-up and right-handed. Convert with `Core/RosFrames.cs` and nowhere else. It treats angular velocity as an axial vector, so a Unity yaw rate flips sign, which ROS-TCP-Connector's `To<FLU>()` doesn't do.
+- **Engine-free core.** Code that doesn't need UnityEngine goes in `Runtime/Core`, whose asmdef sets `noEngineReferences`. CI's `unity-core` job builds it as Unity would (netstandard2.1, C# 9) and runs its tests:
+
+  ```bash
+  dotnet test unity/Packages/com.twinrover.sim/Tests/CoreTests~
+  ```
 - **Seeded worlds**, so any failure can be replayed exactly.
 - **Headless smoke test** in CI once the project exists: load a world, drive a short Nav2 route, check for no collisions.

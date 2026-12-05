@@ -192,3 +192,14 @@ def test_config_layers_add_the_overlay_only_if_it_exists(tmp_path):
     assert prof.config_layers(tmp_path, "a.yaml", "indoor") == [base]
     assert prof.config_layers(tmp_path, "a.yaml", "outdoor") == [base, str(tmp_path / "config" / "env" / "outdoor" / "a.yaml")]
 
+
+def test_committed_unity_profiles_are_current():
+    repo = PROFILES.parents[3]
+    committed = repo / prof.UNITY_PROFILES
+    expected = prof.unity_profiles(PROFILES)
+    found = {p.name for p in committed.glob("*.json")}
+    regenerate = (f"regenerate with: cd ros2_ws/src/twinrover_description && "
+                  f"PYTHONPATH=. python3 -m twinrover_description.profile profiles --unity ../../../{prof.UNITY_PROFILES}")
+    assert found == set(expected), regenerate
+    for name, text in expected.items():
+        assert (committed / name).read_text(encoding="utf-8") == text, f"{name} is stale; {regenerate}"
