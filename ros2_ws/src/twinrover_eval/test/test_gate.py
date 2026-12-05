@@ -148,6 +148,32 @@ def test_goal_entry_measures_error_in_the_course_frame():
     assert goal_entry(0, "timeout", 120.0)["error_m"] is None
 
 
+def test_goal_timer_counts_ros_time_not_wall_time():
+    from twinrover_eval.gate_runner import GoalTimer
+    timer = GoalTimer(limit_s=120.0, ros_now_s=1000.0, wall_now_s=0.0)
+    # A sim at half speed: 200 s of wall time is only 100 s of sim time.
+    assert timer.update(ros_now_s=1100.0, wall_now_s=200.0) is None
+    assert timer.update(ros_now_s=1120.0, wall_now_s=240.0) == "timeout"
+    assert timer.elapsed(1120.0) == pytest.approx(120.0)
+
+
+def test_goal_timer_gives_up_when_the_clock_stops():
+    from twinrover_eval.gate_runner import GoalTimer
+    timer = GoalTimer(limit_s=120.0, ros_now_s=50.0, wall_now_s=0.0, stall_s=30.0)
+    assert timer.update(ros_now_s=60.0, wall_now_s=10.0) is None
+    # The sim pauses at 60 s: no ROS time passes while the wall clock runs on.
+    assert timer.update(ros_now_s=60.0, wall_now_s=39.0) is None
+    assert timer.update(ros_now_s=60.0, wall_now_s=40.0) == "clock_stalled"
+
+
+def test_a_stalled_goal_fails_the_gate():
+    from twinrover_eval.gate_runner import goal_entry
+    log = {"format": gt.RUN_FORMAT, "course": "c", "collisions": 0,
+           "goals": [goal_entry(0, "clock_stalled", 12.0)]}
+    result = gt.score_run(log, expected_goals=1)
+    assert not result["passed"] and "clock_stalled" in result["reasons"][0]
+
+
 def test_unreachable_log_fails_every_goal():
     from twinrover_eval.gate_runner import unreachable_log
     course = {"name": "clutter_s1", "goals": [{}] * 3}

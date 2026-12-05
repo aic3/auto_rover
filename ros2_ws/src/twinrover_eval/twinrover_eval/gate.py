@@ -18,8 +18,8 @@ Run log, format 1:
       "ground_truth_frame": "world"
     }
 `ground_truth_frame` is the frame_id the ground-truth poses came in, for the
-record; scoring ignores it. `status` is one of succeeded, aborted, canceled, rejected, timeout or
-no_server. `error_m` is null when no ground-truth pose arrived.
+record; scoring ignores it. `status` is one of succeeded, aborted, canceled, rejected, timeout,
+clock_stalled or no_server. `time_s` is on the ROS clock, so sim time in the sim. `error_m` is null when no ground-truth pose arrived.
 """
 
 import argparse
