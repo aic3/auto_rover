@@ -1,0 +1,10 @@
+{
+  "name": "com.twinrover.sim",
+  "version": "0.1.0",
+  "displayName": "TwinRover Sim",
+  "description": "Digital twins of TwinRover rovers: the ROS bridge, robot profiles and sensor twins.",
+  "unity": "6000.0",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  }
+}

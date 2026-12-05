@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "name": "twinrover_v1",
+  "namespace": "rover_1",
+  "environment": "indoor",
+  "iteration": 0,
+  "geometry": {
+    "wheel_radius": 0.05,
+    "wheel_width": 0.036,
+    "wheelbase": 0.14,
+    "track": 0.202,
+    "ground_clearance": 0.04,
+    "tub": {
+      "length": 0.19,
+      "width": 0.16,
+      "height": 0.05
+    },
+    "lid_thickness": 0.004,
+    "shell": {
+      "length": 0.205,
+      "width": 0.176,
+      "height": 0.06,
+      "z_bottom": 0.062
+    }
+  },
+  "mass": {
+    "body": 2.6,
+    "wheel": 0.15
+  },
+  "drive": {
+    "type": "skid_steer",
+    "motors": 4,
+    "encoder_counts_per_wheel_rev": null,
+    "max_speed": 0.6,
+    "max_yaw_rate": 2.0
+  },
+  "materials": {
+    "rigid": "PLA",
+    "flexible": "TPU95A",
+    "tolerances": {
+      "PLA": {
+        "hole_offset": null,
+        "insert_bore": null,
+        "latch_clearance": null
+      },
+      "ASA": {
+        "hole_offset": null,
+        "insert_bore": null,
+        "latch_clearance": null
+      }
+    }
+  },
+  "sensors": {
+    "lidar": {
+      "type": "lidar_2d",
+      "model": "LDROBOT LD19",
+      "enabled": true,
+      "parent": "base_link",
+      "xyz": [
+        0.0,
+        0.0,
+        0.095
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "topic": "scan",
+      "params": {
+        "range_min": 0.02,
+        "range_max": 12.0,
+        "rate_hz": 10,
+        "samples_per_scan": 450,
+        "noise_std": 0.01,
+        "masked_angles_deg": []
+      }
+    },
+    "tof_left": {
+      "type": "tof_imager",
+      "model": "ST VL53L5CX",
+      "enabled": true,
+      "parent": "base_link",
+      "xyz": [
+        0.1,
+        0.049,
+        0.02
+      ],
+      "rpy": [
+        0.0,
+        0.17,
+        0.349
+      ],
+      "topic": "tof/left",
+      "params": {
+        "zones": 8,
+        "fov_deg": 45,
+        "range_max": 4.0,
+        "rate_hz": 15
+      }
+    },
+    "tof_right": {
+      "type": "tof_imager",
+      "model": "ST VL53L5CX",
+      "enabled": true,
+      "parent": "base_link",
+      "xyz": [
+        0.1,
+        -0.049,
+        0.02
+      ],
+      "rpy": [
+        0.0,
+        0.17,
+        -0.349
+      ],
+      "topic": "tof/right",
+      "params": {
+        "zones": 8,
+        "fov_deg": 45,
+        "range_max": 4.0,
+        "rate_hz": 15
+      }
+    },
+    "imu": {
+      "type": "imu",
+      "model": "BNO085",
+      "enabled": true,
+      "parent": "base_link",
+      "xyz": [
+        0.0,
+        0.0,
+        0.01
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "topic": "imu/data",
+      "params": {
+        "rate_hz": 100
+      }
+    },
+    "bumper": {
+      "type": "contact",
+      "model": "microswitch x2",
+      "enabled": true,
+      "parent": "base_link",
+      "xyz": [
+        0.105,
+        0.0,
+        -0.015
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "topic": "bumper",
+      "params": {}
+    },
+    "gnss": {
+      "type": "gnss",
+      "model": "u-blox ZED-F9P",
+      "enabled": false,
+      "parent": "base_link",
+      "xyz": [
+        0.046,
+        0.041,
+        0.06
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "topic": "gnss/fix",
+      "params": {
+        "rate_hz": 5
+      }
+    },
+    "mic": {
+      "type": "microphone",
+      "model": "mic array",
+      "enabled": true,
+      "parent": "base_link",
+      "xyz": [
+        -0.048,
+        0.045,
+        0.06
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "topic": "audio/in",
+      "params": {}
+    },
+    "speaker": {
+      "type": "speaker",
+      "model": "3 W + I2S amp",
+      "enabled": true,
+      "parent": "base_link",
+      "xyz": [
+        0.0,
+        0.075,
+        0.035
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        1.5708
+      ],
+      "topic": "audio/out",
+      "params": {}
+    }
+  },
+  "voice": {
+    "wake_word": "rover",
+    "fleet_wake_word": "all rovers",
+    "tts_voice": null
+  },
+  "status_light": {
+    "color": "#7FD1C7"
+  },
+  "enabled_sensors": [
+    "bumper",
+    "imu",
+    "lidar",
+    "mic",
+    "speaker",
+    "tof_left",
+    "tof_right"
+  ],
+  "profile_path": "twinrover_v1.yaml"
+}

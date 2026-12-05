@@ -10,10 +10,12 @@ Usage:
     python -m twinrover_description.profile --check DIR_OR_FILE...  # validate only
     python -m twinrover_description.profile --list DIR              # buildable profiles, one per line
     python -m twinrover_description.profile PROFILE.yaml --get namespace   # one resolved value
+    python -m twinrover_description.profile DIR --unity OUT_DIR     # every buildable profile as JSON for Unity
 """
 
 import argparse
 import copy
+import json
 import math
 import os
 import pathlib
@@ -157,6 +159,49 @@ def buildable_profiles(directory):
     return sorted(str(p.relative_to(root)) for p in root.rglob("*.y*ml") if p.name not in ("base.yaml", "base.yml"))
 
 
+# Where the Unity package reads profiles: Resources.Load("TwinRover/Profiles/<name>").
+UNITY_PROFILES = "unity/Packages/com.twinrover.sim/Runtime/Resources/TwinRover/Profiles"
+
+
+def unity_profiles(directory):
+    """{file name: JSON text} for every buildable profile, resolved, as the Unity package reads them."""
+    out, sources = {}, {}
+    for relative in buildable_profiles(directory):
+        profile = load_profile(pathlib.Path(directory) / relative)
+        profile["profile_path"] = relative   # not the absolute path, which differs per checkout
+        name = f"{profile['name']}.json"
+        if name in out:
+            # Unity loads a profile by name, so two with one name can't both reach it.
+            raise ProfileError(f"{relative} and {sources[name]} are both named {profile['name']!r}")
+        out[name], sources[name] = json.dumps(profile, indent=2) + "\n", relative
+    return out
+
+
+def write_unity_profiles(directory, out_dir):
+    """Write every profile as JSON into out_dir, and delete the JSON we wrote there for profiles that no longer exist.
+
+    Only files that look generated (a JSON object with profile_path) are deleted, so
+    a wrong out_dir can't take package.json with it. Unity's .meta beside each goes too.
+    """
+    out = pathlib.Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    profiles = unity_profiles(directory)
+    for stale in out.glob("*.json"):
+        if stale.name not in profiles and _is_generated(stale):
+            stale.unlink()
+            stale.with_name(stale.name + ".meta").unlink(missing_ok=True)
+    for name, text in profiles.items():
+        (out / name).write_text(text, encoding="utf-8")
+
+
+def _is_generated(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and "profile_path" in data
+
+
 def write_resolved(path, out_path):
     profile = load_profile(path)
     with open(out_path, "w", encoding="utf-8") as handle:
@@ -183,11 +228,20 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true", help="validate every profile given (files or directories)")
     parser.add_argument("--list", action="store_true", help="print the buildable profiles in the directory given")
     parser.add_argument("--get", metavar="KEY", help="print one top-level value of the resolved profile")
+    parser.add_argument("--unity", metavar="DIR", help=f"write every buildable profile in the directory given as "
+                                                       f"JSON into DIR (the repo's is {UNITY_PROFILES})")
     args = parser.parse_args(argv)
 
     if args.list:
         for directory in args.profiles:
             print("\n".join(buildable_profiles(directory)))
+        return 0
+
+    if args.unity:
+        # One folder: it covers its subfolders, and a second call would delete the first one's JSON.
+        if len(args.profiles) != 1 or not os.path.isdir(args.profiles[0]):
+            parser.error("--unity takes one profiles directory, e.g. profiles")
+        write_unity_profiles(args.profiles[0], args.unity)
         return 0
 
     if args.check:

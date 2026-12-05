@@ -192,3 +192,40 @@ def test_config_layers_add_the_overlay_only_if_it_exists(tmp_path):
     assert prof.config_layers(tmp_path, "a.yaml", "indoor") == [base]
     assert prof.config_layers(tmp_path, "a.yaml", "outdoor") == [base, str(tmp_path / "config" / "env" / "outdoor" / "a.yaml")]
 
+
+def test_committed_unity_profiles_are_current():
+    repo = PROFILES.parents[3]
+    committed = repo / prof.UNITY_PROFILES
+    expected = prof.unity_profiles(PROFILES)
+    found = {p.name for p in committed.glob("*.json")}
+    regenerate = (f"regenerate with: cd ros2_ws/src/twinrover_description && "
+                  f"PYTHONPATH=. python3 -m twinrover_description.profile profiles --unity ../../../{prof.UNITY_PROFILES}")
+    assert found == set(expected), regenerate
+    for name, text in expected.items():
+        assert (committed / name).read_text(encoding="utf-8") == text, f"{name} is stale; {regenerate}"
+
+
+def test_unity_profiles_refuse_two_profiles_with_one_name(tmp_path):
+    write(tmp_path, "a.yaml", minimal(name="same"))
+    write(tmp_path, "variants/b.yaml", minimal(name="same"))
+    with pytest.raises(prof.ProfileError, match="both named 'same'"):
+        prof.unity_profiles(tmp_path)
+
+
+def test_writing_unity_profiles_removes_stale_ones(tmp_path):
+    write(tmp_path / "profiles", "a.yaml", minimal(name="a"))
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "renamed_away.json").write_text('{"name": "renamed_away", "profile_path": "renamed_away.yaml"}')
+    (out / "renamed_away.json.meta").write_text("guid: 0")
+    (out / "package.json").write_text('{"name": "com.twinrover.sim"}')   # not ours: must survive
+    (out / "notes.txt").write_text("not a profile")
+    prof.write_unity_profiles(tmp_path / "profiles", out)
+    assert sorted(p.name for p in out.iterdir()) == ["a.json", "notes.txt", "package.json"]
+
+
+def test_unity_takes_one_profiles_directory(tmp_path, capsys):
+    write(tmp_path / "profiles", "a.yaml", minimal(name="a"))
+    with pytest.raises(SystemExit):
+        prof.main([str(tmp_path / "profiles"), str(tmp_path / "profiles"), "--unity", str(tmp_path / "out")])
+    assert "--unity takes one profiles directory" in capsys.readouterr().err

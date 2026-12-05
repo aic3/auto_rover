@@ -46,3 +46,10 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# The Unity package's dotnet test projects live in folders ending in ~, which
+# Unity skips. Keep them, despite the *~ rule above, but not their builds.
+!unity/Packages/*/Tests/*~/
+!unity/Packages/*/Tests/*~/*.csproj
+unity/Packages/*/Tests/*~/bin/
+unity/Packages/*/Tests/*~/obj/
