@@ -2,6 +2,9 @@
 // A command (linear x, angular z, in base_footprint) becomes a speed for the
 // left and right wheels. The command is first capped at the profile's
 // drive.max_speed and drive.max_yaw_rate, as Nav2's own limits are.
+// The wheels themselves aren't capped, as in diff_drive_controller: at
+// 0.6 m/s and 2.0 rad/s the outer wheel runs at 0.80 m/s. A wheel cap that
+// keeps the turn radius is proposed for iteration 1 (docs/iterations.md).
 using System;
 
 namespace TwinRover.Sim.Core.Drive
@@ -31,12 +34,28 @@ namespace TwinRover.Sim.Core.Drive
         {
             if (profile.Geometry == null || profile.Drive == null)
                 throw new ProfileException($"{profile.Name}: the drive twin needs geometry and drive");
+            Require(profile, "geometry.track", profile.Geometry.Track);
+            Require(profile, "geometry.wheel_radius", profile.Geometry.WheelRadius);
+            Require(profile, "drive.max_speed", profile.Drive.MaxSpeed);
+            Require(profile, "drive.max_yaw_rate", profile.Drive.MaxYawRate);
             return new SkidSteer(profile.Geometry.Track, profile.Geometry.WheelRadius,
                                  profile.Drive.MaxSpeed, profile.Drive.MaxYawRate);
         }
 
+        static void Require(RobotProfile profile, string key, double value)
+        {
+            if (!(value > 0) || double.IsInfinity(value))
+                throw new ProfileException($"{profile.Name}: the drive twin needs {key} above 0, got {value}");
+        }
+
+        /// <summary>
+        /// Wheel speeds for a command. A command with a NaN or infinite part
+        /// stops the rover, because the other part alone could still drive it.
+        /// </summary>
         public WheelSpeeds ToWheels(double linear, double angular)
         {
+            if (!double.IsFinite(linear) || !double.IsFinite(angular))
+                return new WheelSpeeds(0, 0);
             var v = Clamp(linear, MaxSpeed);
             var w = Clamp(angular, MaxYawRate);
             return new WheelSpeeds(v - w * Track / 2, v + w * Track / 2);
@@ -49,7 +68,6 @@ namespace TwinRover.Sim.Core.Drive
         public (double linear, double angular) FromWheels(WheelSpeeds wheels) =>
             ((wheels.Left + wheels.Right) / 2, (wheels.Right - wheels.Left) / Track);
 
-        static double Clamp(double value, double limit) =>
-            double.IsNaN(value) ? 0 : Math.Max(-limit, Math.Min(limit, value));
+        static double Clamp(double value, double limit) => Math.Max(-limit, Math.Min(limit, value));
     }
 }

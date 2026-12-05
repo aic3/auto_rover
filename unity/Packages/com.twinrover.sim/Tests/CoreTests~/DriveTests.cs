@@ -14,6 +14,7 @@ public class StaleCommandFilterTests
     [InlineData(99.7, CommandVerdict.Use)]          // exactly at the limit
     [InlineData(99.6, CommandVerdict.DropTooOld)]
     [InlineData(100.05, CommandVerdict.Use)]        // a little ahead is clock jitter
+    [InlineData(100.1, CommandVerdict.Use)]         // exactly at the future limit
     [InlineData(100.2, CommandVerdict.DropFromFuture)]
     public void ChecksTheAgeBothWays(double stamp, CommandVerdict expected) =>
         Assert.Equal(expected, filter.Check(RosTime.FromSeconds(stamp), Now));
@@ -21,12 +22,21 @@ public class StaleCommandFilterTests
     [Fact]
     public void TheLimitIsExactAtWallClockTimes()
     {
-        // At wall-clock times a difference of doubles can't tell 0.3 s from 0.3 s + 0.2 us.
+        // At wall-clock times a difference of doubles can't tell 0.3 s from 0.3 s + 0.2 µs.
         var now = new RosTime(1_800_000_000, 300_000_000);
         Assert.Equal(CommandVerdict.Use, filter.Check(new RosTime(1_800_000_000, 0), now));
         Assert.Equal(CommandVerdict.DropTooOld, filter.Check(new RosTime(1_799_999_999, 999_999_999), now));
         Assert.Equal(CommandVerdict.DropFromFuture, filter.Check(new RosTime(1_800_000_000, 400_000_001), now));
         Assert.Equal(CommandVerdict.Use, filter.Check(new RosTime(1_800_000_000, 400_000_000), now));
+    }
+
+    [Fact]
+    public void HandlesNegativeSeconds()
+    {
+        // ROS time before the epoch: -0.5 s is Sec = -1, Nanosec = 500_000_000.
+        var now = new RosTime(0, 100_000_000);
+        Assert.Equal(CommandVerdict.Use, filter.Check(new RosTime(-1, 900_000_000), now));
+        Assert.Equal(CommandVerdict.DropTooOld, filter.Check(new RosTime(-1, 500_000_000), now));
     }
 
     [Fact]
@@ -67,8 +77,17 @@ public class SkidSteerTests
         var (v, yaw) = drive.FromWheels(drive.ToWheels(5.0, -10.0));
         Assert.Equal(0.6, v, 9);
         Assert.Equal(-2.0, yaw, 9);
-        var nan = drive.ToWheels(double.NaN, double.NaN);
-        Assert.Equal((0.0, 0.0), (nan.Left, nan.Right));
+    }
+
+    [Theory]
+    [InlineData(double.NaN, 1.0)]
+    [InlineData(0.3, double.NaN)]
+    [InlineData(double.PositiveInfinity, 0.0)]
+    [InlineData(0.0, double.NegativeInfinity)]
+    public void ANonFiniteCommandStops(double linear, double angular)
+    {
+        var w = drive.ToWheels(linear, angular);
+        Assert.Equal((0.0, 0.0), (w.Left, w.Right));
     }
 
     [Fact]
@@ -86,5 +105,15 @@ public class SkidSteerTests
         var d = SkidSteer.FromProfile(RobotProfile.FromJson(json));
         Assert.Equal(0.202, d.Track, 9);
         Assert.Equal(0.6, d.MaxSpeed, 9);
+    }
+
+    [Fact]
+    public void AMissingDriveKeyNamesTheKey()
+    {
+        var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Profiles", "twinrover_v1.json"));
+        var o = Newtonsoft.Json.Linq.JObject.Parse(json);
+        ((Newtonsoft.Json.Linq.JObject)o["drive"]!).Remove("max_speed");
+        var e = Assert.Throws<ProfileException>(() => SkidSteer.FromProfile(RobotProfile.FromJson(o.ToString())));
+        Assert.Contains("drive.max_speed", e.Message);
     }
 }
