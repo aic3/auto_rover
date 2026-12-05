@@ -46,5 +46,11 @@ unity/
   ```bash
   dotnet test unity/Packages/com.twinrover.sim/Tests/CoreTests~
   ```
+- **Compile check.** CI also compiles the Unity code in `Runtime` (every asmdef that uses the engine) without Unity, one dotnet project per asmdef in `Tests/CompileCheck~`, with the same references. UnityEngine is stubbed, and the connector's message classes come from its v0.7.0 source with the `ROS2` define. It catches C# errors, wrong connector signatures and missing asmdef references. It can't catch a wrong stub, so the first run in Unity still matters. A new asmdef needs a project there too, and `tools/test_unity_compile_check.py` fails until it has one. To run it:
+
+  ```bash
+  git clone -b v0.7.0 --depth 1 https://github.com/Unity-Technologies/ROS-TCP-Connector.git /tmp/ros-tcp-connector
+  dotnet build "unity/Packages/com.twinrover.sim/Tests/CompileCheck~/TwinRover.Sim.CompileCheck.csproj" -p:RosTcpConnector=/tmp/ros-tcp-connector
+  ```
 - **Seeded worlds**, so any failure can be replayed exactly.
 - **Headless smoke test** in CI once the project exists: load a world, drive a short Nav2 route, check for no collisions.

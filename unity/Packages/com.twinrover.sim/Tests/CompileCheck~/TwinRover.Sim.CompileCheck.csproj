@@ -1,0 +1,19 @@
+<!--
+  Compiles the package's Unity code outside Unity: one project per asmdef in
+  Runtime, in a folder named after it (Bridge/TwinRover.Sim.Bridge.csproj),
+  with the same references, so a missing asmdef reference fails here too.
+  UnityEngine is stubbed in UnityEngine/UnityEngineStubs.cs, and ROSConnection
+  in Connector/ROSConnectionStub.cs. The connector's message classes are
+  compiled from its source. unity/README.md ("Compile check") has the
+  commands, and CI's unity-core job runs them.
+
+  A pass means the code is consistent with these signatures and references.
+  It doesn't prove it compiles or runs in Unity. The first-run checklist does.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- The connector builds even before any Unity assembly uses it, so a bad clone fails early. -->
+    <ProjectReference Include="Connector/*.csproj" />
+    <ProjectReference Include="*/TwinRover.Sim.*.csproj" />
+  </ItemGroup>
+</Project>

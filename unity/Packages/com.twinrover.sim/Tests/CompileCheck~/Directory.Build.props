@@ -1,0 +1,16 @@
+<!-- Shared settings for the compile check: build as Unity would. -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);ROS2</DefineConstants>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Unity only gives an assembly the references its asmdef lists. -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <RosTcpConnector Condition="'$(RosTcpConnector)' == ''">/tmp/ros-tcp-connector</RosTcpConnector>
+    <ConnectorRuntime>$(RosTcpConnector)/com.unity.robotics.ros-tcp-connector/Runtime</ConnectorRuntime>
+    <Package>$(MSBuildThisFileDirectory)../..</Package>
+  </PropertyGroup>
+</Project>

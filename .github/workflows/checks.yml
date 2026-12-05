@@ -65,7 +65,9 @@ jobs:
 
   unity-core:
     # The Unity package's engine-free code (TwinRover.Sim.Core), built as Unity
-    # would (netstandard2.1, C# 9) and unit-tested with dotnet. No Unity needed.
+    # would (netstandard2.1, C# 9) and unit-tested with dotnet. Then the rest of
+    # the package is compiled against UnityEngine stubs and ROS-TCP-Connector's
+    # messages, one project per asmdef. No Unity needed.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
@@ -75,6 +77,10 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Build and test TwinRover.Sim.Core
         run: dotnet test unity/Packages/com.twinrover.sim/Tests/CoreTests~ -nologo
+      - name: Compile the Unity assemblies against stubs
+        run: |
+          git clone -q -b v0.7.0 --depth 1 https://github.com/Unity-Technologies/ROS-TCP-Connector.git /tmp/ros-tcp-connector
+          dotnet build "unity/Packages/com.twinrover.sim/Tests/CompileCheck~/TwinRover.Sim.CompileCheck.csproj" -nologo -p:RosTcpConnector=/tmp/ros-tcp-connector
 
   ros2-build:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository

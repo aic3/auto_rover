@@ -1,0 +1,13 @@
+<!-- Only the messages the package maps, from the clone named by RosTcpConnector. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS0108;CS0114;CS0162;CS0168;CS0219;CS0414;CS0618;CS0649;CS1998</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ConnectorRuntime)/Messages/HandwrittenMessages/msg/TimeMsg.cs;$(ConnectorRuntime)/Messages/HandwrittenMessages/msg/DurationMsg.cs;$(ConnectorRuntime)/Messages/HandwrittenMessages/msg/HeaderMsg.cs" />
+    <Compile Include="$(ConnectorRuntime)/Messages/Std/msg/*.cs;$(ConnectorRuntime)/Messages/Geometry/msg/*.cs;$(ConnectorRuntime)/Messages/Rosgraph/msg/*.cs" />
+    <Compile Include="$(ConnectorRuntime)/Messages/Sensor/msg/LaserScanMsg.cs" />
+    <ProjectReference Include="../UnityEngine/UnityEngine.csproj" />
+    <ProjectReference Include="Unity.Robotics.ROSTCPConnector.MessageGeneration.csproj" />
+  </ItemGroup>
+</Project>

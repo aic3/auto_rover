@@ -1,0 +1,13 @@
+<!-- The connector's own source, from the clone named by RosTcpConnector. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS0108;CS0114;CS0162;CS0168;CS0219;CS0414;CS0618;CS0649;CS1998</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ConnectorRuntime)/MessageGeneration/*.cs" />
+    <ProjectReference Include="../UnityEngine/UnityEngine.csproj" />
+  </ItemGroup>
+  <Target Name="CheckConnector" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(ConnectorRuntime)')" Text="No ROS-TCP-Connector source at $(RosTcpConnector). See unity/README.md, 'Compile check'." />
+  </Target>
+</Project>
