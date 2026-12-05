@@ -29,7 +29,9 @@ namespace TwinRover.Sim.Sensors
                 switch (entry.Value.Type)
                 {
                     case "lidar_2d":
-                        link.gameObject.AddComponent<LidarTwin>().Init(rig.Bridge, rig.Profile, name, seed + index);
+                        var lidar = link.GetComponent<LidarTwin>();
+                        if (lidar == null) lidar = link.gameObject.AddComponent<LidarTwin>();
+                        lidar.Init(rig.Bridge, rig.Profile, name, seed + index);
                         break;
                     default:
                         Debug.Log($"{name}: no twin for sensor type {entry.Value.Type} yet");

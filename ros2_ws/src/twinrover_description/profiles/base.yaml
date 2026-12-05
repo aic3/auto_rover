@@ -57,7 +57,8 @@ sensors:
     rpy: [0.0, 0.0, 0.0]
     topic: scan
     # masked_angles_deg: arcs the hood pillars block, as [from, to] in degrees,
-    # counterclockwise from straight ahead, e.g. [[55, 65], [175, -175]]. Masked rays read NaN.
+    # counterclockwise from straight ahead, e.g. [[55, 65], [175, -175]]. Each arc runs
+    # counterclockwise from `from` to `to`, so [-10, 10] masks 20° across the front. Masked rays read NaN.
     params: {range_min: 0.02, range_max: 12.0, rate_hz: 10, samples_per_scan: 450, noise_std: 0.010, masked_angles_deg: []}
   tof_left:
     type: tof_imager

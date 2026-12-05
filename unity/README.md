@@ -16,7 +16,7 @@ unity/
         Resources/TwinRover/Profiles/  Resolved robot profiles as JSON, generated from ros2_ws (don't edit)
         Bridge/                     IRosBridge interface + ROS-TCP-Connector implementation
         Robot/                      RoverRig (profile + bridge setup), SimClock (/clock), DriveTwin (cmd_vel to wheels)
-        Sensors/                    One twin per sensor type: Lidar2D, TofImager, Imu, Encoder, plus Gnss for the add-on
+        Sensors/                    SensorRig, and one twin per sensor type: LidarTwin, then ToF, IMU, encoder, and GNSS for the add-on
         Modes/                      Sim, Shadow, Hybrid, Replay
         World/                      Seeded procedural world generator
         Fleet/                      Spawn N rovers from profiles
@@ -58,7 +58,7 @@ unity/
 
 ## Driving the twin in Unity
 
-Nobody has run `Runtime/Bridge` and `Runtime/Robot` in Unity yet. CI compiles them against stubs ("Compile check" above), but only Unity shows whether they work. On the first try, work through this list and fix what it finds:
+Nobody has run `Runtime/Bridge`, `Runtime/Robot` and `Runtime/Sensors` in Unity yet. CI compiles them against stubs ("Compile check" above), but only Unity shows whether they work. On the first try, work through this list and fix what it finds:
 
 Start with the `twinrover_v1_chassis` profile (`variants/chassis.yaml`), which has the lidar off, so the drive steps don't depend on the lidar twin. With `twinrover_v1` and no scan, the collision monitor stops the rover ([ADR 0005](../docs/adr/0005-collision-monitor-without-a-lidar.md)). Step 7 switches to `twinrover_v1` for the lidar.
 

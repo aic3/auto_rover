@@ -67,7 +67,7 @@ namespace TwinRover.Sim.Core.Sensors
         {
             foreach (var (from, to) in Settings.Masked)
             {
-                // Work in [0, 360) and allow an arc that crosses 180.
+                // Work in [0, 360). An arc across straight ahead (0°) has from > to after wrapping.
                 double a = Wrap(degrees), f = Wrap(from), t = Wrap(to);
                 if (f <= t ? a >= f && a <= t : a >= f || a <= t) return true;
             }

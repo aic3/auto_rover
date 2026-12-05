@@ -1,7 +1,8 @@
 // The 2D lidar twin. It casts one ray per sample in the lidar link's
 // horizontal plane, then LidarScan (in Core) adds noise, range limits and
-// masks and builds the LaserScan. Put it on the "<name>_link" GameObject the
-// URDF Importer made, or let SensorRig add it.
+// masks and builds the LaserScan. SensorRig adds it to the "<name>_link"
+// GameObject the URDF Importer made and calls Init. One placed by hand is
+// reused, but still needs SensorRig to call Init.
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Core.Sensors;
 using TwinRover.Sim.Robot;
@@ -19,7 +20,8 @@ namespace TwinRover.Sim.Sensors
         LidarScan scan;
         Vector3[] directions;
         double[] ranges;
-        float nextScanAt;
+        PeriodicSchedule schedule;
+        bool warned;
 
         public void Init(IRosBridge rosBridge, RobotProfile profile, string sensorName, int seed)
         {
@@ -36,13 +38,19 @@ namespace TwinRover.Sim.Sensors
                 var a = scan.AngleOf(i);
                 directions[i] = new Vector3d(System.Math.Cos(a), System.Math.Sin(a), 0).ToUnity();
             }
+            schedule = new PeriodicSchedule(scan.Settings.RateHz);
             bridge.Advertise<LaserScanMsg>(topic, Qos.SensorData);
         }
 
         void FixedUpdate()
         {
-            if (scan == null || Time.time < nextScanAt) return;
-            nextScanAt = Time.time + 1f / scan.Settings.RateHz;
+            if (scan == null)
+            {
+                if (!warned) Debug.LogWarning($"{name}: LidarTwin has no Init. Add SensorRig next to RoverRig");
+                warned = true;
+                return;
+            }
+            if (!schedule.Due(Time.timeAsDouble)) return;
             // The real LD19 sweeps for a whole period. We cast every ray at
             // once, which is fine below about 1 m/s and 2 rad/s.
             var origin = transform.position;
