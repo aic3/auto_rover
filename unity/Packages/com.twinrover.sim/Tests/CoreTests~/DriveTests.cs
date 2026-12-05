@@ -131,3 +131,66 @@ public class SkidSteerTests
         Assert.Contains($"{block}.{key}", e.Message);
     }
 }
+
+public class DriveCommandTests
+{
+    // Track 0.2 m, wheel radius 0.05 m: 0.5 m/s straight is 10 rad/s on every wheel.
+    readonly DriveCommand command = new DriveCommand(new SkidSteer(0.2, 0.05, 1.0, 3.0));
+
+    static TwistStampedMsg Cmd(double stamp, double linear, double angular = 0) => new TwistStampedMsg
+    {
+        Header = new Header { Stamp = stamp == 0 ? new RosTime(0, 0) : RosTime.FromSeconds(stamp) },
+        Linear = new Vector3d { X = linear },
+        Angular = new Vector3d { Z = angular },
+    };
+
+    static RosTime T(double seconds) => RosTime.FromSeconds(seconds);
+
+    [Fact]
+    public void StandsStillBeforeTheFirstCommand() =>
+        Assert.Equal(0.0, command.WheelRates(T(100)).Left);
+
+    [Fact]
+    public void TurnsACommandIntoWheelRates()
+    {
+        Assert.Equal(CommandVerdict.Use, command.Accept(Cmd(100, 0.5), T(100)));
+        var rates = command.WheelRates(T(100.1));
+        Assert.Equal(10.0, rates.Left, 9);
+        Assert.Equal(10.0, rates.Right, 9);
+
+        command.Accept(Cmd(100.2, 0, 1.0), T(100.2));   // turn left in place: right wheels forward
+        rates = command.WheelRates(T(100.2));
+        Assert.Equal(-2.0, rates.Left, 9);
+        Assert.Equal(2.0, rates.Right, 9);
+    }
+
+    [Fact]
+    public void UsesAZeroStamp()
+    {
+        Assert.Equal(CommandVerdict.UseZeroStamp, command.Accept(Cmd(0, 0.5), T(100)));
+        Assert.Equal(10.0, command.WheelRates(T(100)).Left, 9);
+    }
+
+    [Fact]
+    public void StopsJustAfterTheArrivalTimeout()
+    {
+        command.Accept(Cmd(100, 0.5), T(100));
+        Assert.Equal(10.0, command.WheelRates(T(100.5)).Left, 9);           // exactly 0.5 s: still driving
+        Assert.Equal(0.0, command.WheelRates(new RosTime(100, 500_000_001)).Left);
+    }
+
+    [Theory]
+    [InlineData(99.0)]    // too old
+    [InlineData(101.0)]   // from the future
+    public void ADroppedCommandNeitherDrivesNorResetsTheTimer(double stamp)
+    {
+        command.Accept(Cmd(100, 0.5), T(100));
+        Assert.False(StaleCommandFilter.IsUsable(command.Accept(Cmd(stamp, -0.5), T(100.4))));
+        Assert.Equal(10.0, command.WheelRates(T(100.4)).Left, 9);         // the old command still holds
+        Assert.Equal(0.0, command.WheelRates(T(100.6)).Left);             // and still times out at 100.5
+    }
+
+    [Fact]
+    public void RejectsANonPositiveTimeout() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DriveCommand(new SkidSteer(0.2, 0.05, 1, 3), null, 0));
+}

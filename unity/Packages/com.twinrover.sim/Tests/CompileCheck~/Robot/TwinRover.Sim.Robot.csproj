@@ -1,0 +1,9 @@
+<!-- References must match Runtime/Robot/TwinRover.Sim.Robot.asmdef; tools/test_unity_compile_check.py checks that. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="$(Package)/Runtime/Robot/**/*.cs" />
+    <ProjectReference Include="../UnityEngine/UnityEngine.csproj" />
+    <ProjectReference Include="../../Core~/TwinRover.Sim.Core.csproj" />
+    <ProjectReference Include="../Bridge/TwinRover.Sim.Bridge.csproj" />
+  </ItemGroup>
+</Project>

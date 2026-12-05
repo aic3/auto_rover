@@ -1,0 +1,12 @@
+{
+  "name": "TwinRover.Sim.Bridge",
+  "rootNamespace": "TwinRover.Sim.Bridge",
+  "references": [
+    "TwinRover.Sim.Core",
+    "Unity.Robotics.ROSTCPConnector",
+    "Unity.Robotics.ROSTCPConnector.Messages",
+    "Unity.Robotics.ROSTCPConnector.MessageGeneration"
+  ],
+  "autoReferenced": true,
+  "noEngineReferences": false
+}

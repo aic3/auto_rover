@@ -1,0 +1,11 @@
+<!-- References must match Runtime/Bridge/TwinRover.Sim.Bridge.asmdef; tools/test_unity_compile_check.py checks that. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="$(Package)/Runtime/Bridge/**/*.cs" />
+    <ProjectReference Include="../UnityEngine/UnityEngine.csproj" />
+    <ProjectReference Include="../../Core~/TwinRover.Sim.Core.csproj" />
+    <ProjectReference Include="../Connector/Unity.Robotics.ROSTCPConnector.csproj" />
+    <ProjectReference Include="../Connector/Unity.Robotics.ROSTCPConnector.Messages.csproj" />
+    <ProjectReference Include="../Connector/Unity.Robotics.ROSTCPConnector.MessageGeneration.csproj" />
+  </ItemGroup>
+</Project>
