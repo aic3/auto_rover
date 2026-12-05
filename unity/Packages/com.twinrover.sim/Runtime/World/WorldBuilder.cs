@@ -14,7 +14,7 @@ using UnityEngine;
 
 namespace TwinRover.Sim.World
 {
-    /// <summary>Marks a solid the world builder made, so the bumper twin can tell course solids from the floor.</summary>
+    /// <summary>Marks a solid the world builder made, as opposed to the floor. The bumper twin tells the floor by contact normal instead, so it works without a course.</summary>
     public sealed class CourseSolid : MonoBehaviour { }
 
     [DefaultExecutionOrder(-100)]   // place the rover in Start before other scripts' Start runs
