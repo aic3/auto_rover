@@ -50,6 +50,14 @@ namespace TwinRover.Sim.Robot
             throw new MissingComponentException($"{Profile.Name}: no {prefix}_wheel link under {name}");
         }
 
+        /// <summary>The child transform named after a URDF link, or null.</summary>
+        public Transform FindLink(string linkName)
+        {
+            foreach (var t in GetComponentsInChildren<Transform>())
+                if (t.name == linkName) return t;
+            return null;
+        }
+
         void OnDestroy() => bridge?.Dispose();
     }
 }

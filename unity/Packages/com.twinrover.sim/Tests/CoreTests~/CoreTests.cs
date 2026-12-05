@@ -91,6 +91,43 @@ public class RosFramesTests
         Assert.Equal(0, rotated.Item3, 9);
     }
 
+    [Theory]
+    [InlineData(0.3)]
+    [InlineData(1.2)]
+    [InlineData(-2.5)]
+    public void AYawedBoxKeepsItsLengthAlongItsYaw(double yaw)
+    {
+        // How WorldBuilder places a block: a unit cube scaled by SizeToUnity and
+        // rotated by FromYaw, both in Unity. Each scaled local axis, turned back
+        // into ROS, should be the box's length, width and height.
+        var (sx, sy, sz) = RosFrames.SizeToUnity(new Vector3d(2.0, 0.5, 0.3));
+        var q = RosFrames.ToUnity(RosFrames.FromYaw(yaw));
+        Vector3d Edge(double x, double y, double z)
+        {
+            var (rx, ry, rz) = Rotate(q, (x, y, z));
+            return RosFrames.ToRos(rx, ry, rz);
+        }
+        var length = Edge(0, 0, sz);
+        var width = Edge(sx, 0, 0);
+        var height = Edge(0, sy, 0);
+        Assert.Equal(2.0 * Math.Cos(yaw), length.X, 9);
+        Assert.Equal(2.0 * Math.Sin(yaw), length.Y, 9);
+        Assert.Equal(0.0, length.Z, 9);
+        // Unity +x is ROS -y, so a positive width lies to the right of the length.
+        // A negative scale would mirror the mesh.
+        Assert.Equal(0.5 * Math.Sin(yaw), width.X, 9);
+        Assert.Equal(-0.5 * Math.Cos(yaw), width.Y, 9);
+        Assert.Equal((0.0, 0.0, 0.3), (Math.Round(height.X, 9), Math.Round(height.Y, 9), Math.Round(height.Z, 9)));
+    }
+
+    static (double, double, double) Rotate((double x, double y, double z, double w) q, (double x, double y, double z) v)
+    {
+        // v' = v + 2w(q x v) + 2 q x (q x v), with q = (x, y, z)
+        double cx = q.y * v.z - q.z * v.y, cy = q.z * v.x - q.x * v.z, cz = q.x * v.y - q.y * v.x;
+        double dx = q.y * cz - q.z * cy, dy = q.z * cx - q.x * cz, dz = q.x * cy - q.y * cx;
+        return (v.x + 2 * (q.w * cx + dx), v.y + 2 * (q.w * cy + dy), v.z + 2 * (q.w * cz + dz));
+    }
+
     [Fact]
     public void FromYawTurnsAboutZ()
     {

@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.0.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.1.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -12,6 +12,7 @@
 - **Sensor topics and frames come from the profile:** a sensor's `topic` and `<name>_link` frame are defined there.
 - **Velocity commands are `TwistStamped`** ([ADR 0007](adr/0007-stamped-velocity-commands.md)). `header.frame_id` is `base_footprint`, and `header.stamp` is when the source made the command, on the ROS clock. twist_mux and the collision monitor pass the header through. The base and the Unity drive drop a command more than a limit old (proposed 0.3 s, set in iteration 1) or more than 0.1 s in the future, and treat a zero stamp as now. Every command source in the sim runs on sim time, and every machine that commands a real rover keeps its clock synced with the Pi.
 - **Clock:** the sim, and a replay, publish `/clock`, and every node then runs with `use_sim_time:=true`. On the rover there's no `/clock`, and nodes use the wall clock.
+- **Ground truth:** `ground_truth/pose` is where `base_footprint` really is, in frame `world`. In the sim, `world` is the course frame, with x and y as in the course file and z up. In a lab, it's the frame the mocap or AprilTag layout defines. It uses sensor-data QoS (best effort), as the gate runner reads it. Nothing on the rover reads it, and Nav2 never sees it.
 - **Nav2 and slam_toolbox internals aren't part of the contract.** Their costmaps, plans and lifecycle services can change with a Nav2 release. Depend on `map`, `navigate_to_pose` and `cmd_vel/nav` only.
 
 ## Changing the contract
@@ -42,7 +43,7 @@
 | `tf` | TF | robot_state_publisher (wheels), robot_localization (`odom` → `base_footprint`), slam_toolbox (`map` → `odom`) | Same | 1.0, sources listed in 1.3 |
 | `gnss/fix` | sensor_msgs/NavSatFix | GNSS driver | Unity GNSS twin | 1.0, reserved for the GNSS add-on |
 | `audio/in`, `audio/out` | TBD (iteration 4) | Mic / speaker nodes | Unity text injection, spatial audio | planned |
-| `ground_truth/pose` | geometry_msgs/PoseStamped | Mocap / AprilTags | Unity | 1.0 |
+| `ground_truth/pose` | geometry_msgs/PoseStamped | Mocap / AprilTags | Unity (`GroundTruthTwin`) | 1.0, frame and QoS defined in 2.1 |
 
 ## Global topics
 
