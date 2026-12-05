@@ -95,7 +95,7 @@ Originals: [design doc](https://claude.ai/artifact/1gPW3DDNV9jkyFDWsPH9v6) and [
    cd ros2_ws
    colcon build --symlink-install
    source install/setup.bash
-   ros2 launch twinrover_description description.launch.py
+   ros2 launch twinrover_description description.launch.py rviz:=true
    ```
 3. Print the tolerance coupons in PLA (see [docs/iterations.md](docs/iterations.md#iteration-0--sim-first)).
 4. Create the Unity project under `unity/` (see [unity/README.md](unity/README.md)).
