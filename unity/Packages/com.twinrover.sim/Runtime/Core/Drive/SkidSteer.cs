@@ -73,8 +73,14 @@ namespace TwinRover.Sim.Core.Drive
         public double WheelRate(double rimSpeed) => rimSpeed / WheelRadius;
 
         /// <summary>(linear, angular) of the body for the given wheel rim speeds, as odometry sees it.</summary>
-        public (double linear, double angular) FromWheels(WheelSpeeds wheels) =>
-            ((wheels.Left + wheels.Right) / 2, (wheels.Right - wheels.Left) / Track);
+        public (double linear, double angular) FromWheels(WheelSpeeds wheels) => FromWheels(wheels, Track);
+
+        /// <summary>
+        /// The same for a given track, for the encoder twin, which needs no speed
+        /// limits. Iteration 1 replaces the track with the measured effective one.
+        /// </summary>
+        public static (double linear, double angular) FromWheels(WheelSpeeds wheels, double track) =>
+            ((wheels.Left + wheels.Right) / 2, (wheels.Right - wheels.Left) / track);
 
         static double Clamp(double value, double limit) => Math.Max(-limit, Math.Min(limit, value));
     }

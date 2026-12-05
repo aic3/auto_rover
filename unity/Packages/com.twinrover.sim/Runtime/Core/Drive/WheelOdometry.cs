@@ -19,9 +19,11 @@
 // Iteration 1 system identification measures the effective track. In the sim
 // the wheels slip too, and ground_truth/pose shows how far the odometry drifts.
 //
-// The covariances are proposed and the EKF only reads vx and the yaw rate
-// (config/base/ekf.yaml). Values we don't measure get a variance of 1e3, so
-// nothing reads them as known.
+// The covariances are proposed. The EKF only reads vx and the yaw rate
+// (twinrover_bringup/config/base/ekf.yaml). Values the wheels don't measure,
+// vy included because the wheels slip sideways, get a variance of 1e3, so
+// nothing reads them as known. The pose covariance is a fixed placeholder that
+// nothing fuses. A real one would grow with the distance driven.
 using System;
 using System.Collections.Generic;
 
@@ -36,12 +38,32 @@ namespace TwinRover.Sim.Core.Drive
 
         public static EncoderSettings FromProfile(RobotProfile profile)
         {
-            var drive = SkidSteer.FromProfile(profile);   // checks track and wheel_radius
-            var counts = profile.Drive.EncoderCountsPerWheelRev;
-            if (counts.HasValue && (!(counts.Value > 0) || double.IsInfinity(counts.Value)))
-                throw new ProfileException($"{profile.Name}: drive.encoder_counts_per_wheel_rev must be above 0 or null, got {counts}");
-            return new EncoderSettings { Track = drive.Track, WheelRadius = drive.WheelRadius, CountsPerRev = counts };
+            if (profile.Geometry == null || profile.Drive == null)
+                throw new ProfileException($"{profile.Name}: the encoder twin needs geometry and drive");
+            var s = new EncoderSettings
+            {
+                Track = profile.Geometry.Track,
+                WheelRadius = profile.Geometry.WheelRadius,
+                CountsPerRev = profile.Drive.EncoderCountsPerWheelRev,
+            };
+            var problem = s.Problem();
+            if (problem != null) throw new ProfileException($"{profile.Name}: {problem}");
+            return s;
         }
+
+        /// <summary>What's wrong with these settings, or null.</summary>
+        public string Problem()
+        {
+            foreach (var (key, value) in new[] { ("geometry.track", Track), ("geometry.wheel_radius", WheelRadius),
+                                                 ("speed std", SpeedStd), ("yaw rate std", YawRateStd),
+                                                 ("position std", PositionStd), ("yaw std", YawStd) })
+                if (!Finite(value)) return $"the encoder twin needs {key} above 0, got {value}";
+            if (CountsPerRev.HasValue && !Finite(CountsPerRev.Value))
+                return $"drive.encoder_counts_per_wheel_rev must be above 0 or null, got {CountsPerRev}";
+            return null;
+        }
+
+        static bool Finite(double value) => value > 0 && !double.IsInfinity(value);
     }
 
     public sealed class WheelOdometry
@@ -65,10 +87,12 @@ namespace TwinRover.Sim.Core.Drive
 
         public WheelOdometry(EncoderSettings settings)
         {
+            var problem = settings.Problem();
+            if (problem != null) throw new ArgumentException(problem, nameof(settings));
             this.settings = settings;
             countAngle = settings.CountsPerRev.HasValue ? 2 * Math.PI / settings.CountsPerRev.Value : 0;
             poseCovariance = Diagonal(settings.PositionStd, settings.PositionStd, settings.YawStd);
-            twistCovariance = Diagonal(settings.SpeedStd, settings.SpeedStd, settings.YawRateStd);
+            twistCovariance = Diagonal(settings.SpeedStd, 0, settings.YawRateStd);
         }
 
         /// <summary>Forget the last angles, as after the twin is disabled. The pose and counts carry on.</summary>
@@ -104,10 +128,11 @@ namespace TwinRover.Sim.Core.Drive
             }
             lastTime = time;
 
-            var left = settings.WheelRadius * (change[FrontLeft] + change[RearLeft]) / 2;
-            var right = settings.WheelRadius * (change[FrontRight] + change[RearRight]) / 2;
-            var distance = (left + right) / 2;
-            var turn = (right - left) / settings.Track;
+            var left = settings.WheelRadius * (velocity[FrontLeft] + velocity[RearLeft]) / 2;
+            var right = settings.WheelRadius * (velocity[FrontRight] + velocity[RearRight]) / 2;
+            var (speed, yawRate) = SkidSteer.FromWheels(new WheelSpeeds(left, right), settings.Track);
+            var distance = speed * dt;
+            var turn = yawRate * dt;
             var heading = Yaw + turn / 2;
             X += distance * Math.Cos(heading);
             Y += distance * Math.Sin(heading);
@@ -119,8 +144,8 @@ namespace TwinRover.Sim.Core.Drive
             odom.Position = new Vector3d(X, Y, 0);
             odom.Orientation = RosFrames.FromYaw(Yaw);
             odom.PoseCovariance = poseCovariance;
-            odom.Linear = new Vector3d(distance / dt, 0, 0);
-            odom.Angular = new Vector3d(0, 0, turn / dt);
+            odom.Linear = new Vector3d(speed, 0, 0);
+            odom.Angular = new Vector3d(0, 0, yawRate);
             odom.TwistCovariance = twistCovariance;
 
             joints.Header = new Header { Stamp = stamp, FrameId = "" };
@@ -131,7 +156,7 @@ namespace TwinRover.Sim.Core.Drive
             return true;
         }
 
-        // A row-major 6x6 over x, y, z, roll, pitch, yaw with the planar terms set.
+        // A row-major 6x6 over x, y, z, roll, pitch, yaw. A std of 0 means not measured.
         static double[] Diagonal(double x, double y, double yaw)
         {
             var c = new double[36];

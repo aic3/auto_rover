@@ -154,8 +154,50 @@ public class WheelOdometryTests
             Assert.True(odom.TwistCovariance[i * 7] > 0);
         }
         Near(0.03 * 0.03, odom.TwistCovariance[0]);
-        Near(0.1 * 0.1, odom.TwistCovariance[35]);
+        Near(1e3, odom.TwistCovariance[7]);   // vy: the wheels don't see sideways slip
         Near(1e3, odom.TwistCovariance[14]);
+        Near(0.1 * 0.1, odom.TwistCovariance[35]);
+        Near(0.1 * 0.1, odom.PoseCovariance[0]);
+        Near(0.2 * 0.2, odom.PoseCovariance[35]);
+    }
+
+    [Fact]
+    public void AveragesEachSidesTwoWheels()
+    {
+        // Rear-left stalled: the left side moves at half the front-left's speed.
+        double fl = 0.4, fr = 0.5, rl = 0.0, rr = 0.3;   // rim speeds, m/s
+        var model = Model();
+        var odom = new OdometryMsg();
+        var joints = new JointStateMsg();
+        const int steps = 10;
+        for (var k = 0; k <= steps; k++)
+        {
+            var angles = new[] { fl, fr, rl, rr };
+            for (var i = 0; i < 4; i++) angles[i] = angles[i] / Radius * k * Dt;
+            model.Step(k * Dt, angles, odom, joints);
+        }
+        double left = (fl + rl) / 2, right = (fr + rr) / 2;
+        Near((left + right) / 2, odom.Linear.X);
+        Near((right - left) / Track, odom.Angular.Z);
+        Near((right - left) / Track * steps * Dt, model.Yaw);
+        var expected = new[] { fl, fr, rl, rr };
+        for (var i = 0; i < 4; i++)
+        {
+            Near(expected[i] / Radius, joints.Velocity[i]);
+            Near(expected[i] / Radius * steps * Dt, joints.Position[i]);
+        }
+    }
+
+    [Theory]
+    [InlineData(0.0, 0.05, 100.0)]
+    [InlineData(0.202, 0.0, 100.0)]
+    [InlineData(0.202, 0.05, 0.0)]
+    [InlineData(0.202, 0.05, -100.0)]
+    [InlineData(double.PositiveInfinity, 0.05, 100.0)]
+    public void RejectsBadSettings(double track, double radius, double counts)
+    {
+        var s = new EncoderSettings { Track = track, WheelRadius = radius, CountsPerRev = counts };
+        Assert.Throws<ArgumentException>(() => new WheelOdometry(s));
     }
 
     [Fact]
