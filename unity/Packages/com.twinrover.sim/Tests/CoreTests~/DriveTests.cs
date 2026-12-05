@@ -36,6 +36,8 @@ public class StaleCommandFilterTests
         // ROS time before the epoch: -0.5 s is Sec = -1, Nanosec = 500_000_000.
         var now = new RosTime(0, 100_000_000);
         Assert.Equal(CommandVerdict.Use, filter.Check(new RosTime(-1, 900_000_000), now));
+        Assert.Equal(CommandVerdict.Use, filter.Check(new RosTime(-1, 800_000_000), now));        // exactly 0.3 s old
+        Assert.Equal(CommandVerdict.DropTooOld, filter.Check(new RosTime(-1, 799_999_999), now));
         Assert.Equal(CommandVerdict.DropTooOld, filter.Check(new RosTime(-1, 500_000_000), now));
     }
 
@@ -115,13 +117,17 @@ public class SkidSteerTests
         Assert.Equal("wheelRadius", Assert.Throws<ArgumentOutOfRangeException>(() => new SkidSteer(0.2, 0, 0.6, 2.0)).ParamName);
     }
 
-    [Fact]
-    public void AMissingDriveKeyNamesTheKey()
+    [Theory]
+    [InlineData("geometry", "track")]
+    [InlineData("geometry", "wheel_radius")]
+    [InlineData("drive", "max_speed")]
+    [InlineData("drive", "max_yaw_rate")]
+    public void AMissingDriveKeyNamesTheKey(string block, string key)
     {
         var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Profiles", "twinrover_v1.json"));
         var o = Newtonsoft.Json.Linq.JObject.Parse(json);
-        ((Newtonsoft.Json.Linq.JObject)o["drive"]!).Remove("max_speed");
+        ((Newtonsoft.Json.Linq.JObject)o[block]!).Remove(key);
         var e = Assert.Throws<ProfileException>(() => SkidSteer.FromProfile(RobotProfile.FromJson(o.ToString())));
-        Assert.Contains("drive.max_speed", e.Message);
+        Assert.Contains($"{block}.{key}", e.Message);
     }
 }
