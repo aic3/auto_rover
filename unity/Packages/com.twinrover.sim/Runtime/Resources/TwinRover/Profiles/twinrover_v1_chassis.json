@@ -47,6 +47,9 @@
         "hole_offset": null,
         "insert_bore": null,
         "latch_clearance": null
+      },
+      "TPU95A": {
+        "key_clearance": null
       }
     }
   },
