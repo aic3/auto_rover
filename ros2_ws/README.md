@@ -55,7 +55,7 @@ Every launch file takes `profile:=<path>`, so a new variant needs no code change
 PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test
 ```
 
-To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure, and `--sim-time` to run on a stand-in `/clock` and check that the nodes follow it. CI runs `twinrover_v1.yaml` with `--navigation`, and `variants/scout.yaml` with `--navigation --sim-time`. The smoke test also checks that `/<namespace>/tf` has a publisher, and that no other TF topic exists, such as the global `/tf` or a costmap's `/<namespace>/global_costmap/tf`.
+To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure, and `--sim-time` to run on a stand-in `/clock` and check that the nodes follow it. CI runs `twinrover_v1.yaml` with `--navigation`, and `variants/scout.yaml` with `--navigation --sim-time`. The smoke test also checks that `/<namespace>/tf` has a publisher, and that nothing uses the global `/tf` or a TF topic nested under the rover, such as a costmap's `/<namespace>/global_costmap/tf`.
 
 ### Looking at one rover's TF
 

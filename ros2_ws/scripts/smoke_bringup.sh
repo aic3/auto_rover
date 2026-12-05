@@ -232,14 +232,16 @@ echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
 # once and wait_for would never look again. The list must hold our own tf, so
 # a list call that times out can't pass.
 topics="$(timeout 10 ros2 topic list 2>/dev/null || true)"
-stray="$(grep -E '/tf(_static)?$' <<<"$topics" | grep -vFx -e "/$namespace/tf" -e "/$namespace/tf_static" || true)"
+# Another rover's /<its namespace>/tf is fine, so only the global topics and
+# topics nested under our own namespace count as stray.
+stray="$(grep -E "^/tf(_static)?\$|^/$namespace/.+/tf(_static)?\$" <<<"$topics" || true)"
 if ! grep -Fxq "/$namespace/tf" <<<"$topics"; then
   echo "FAIL  $profile: /$namespace/tf isn't in the topic list" >&2
   echo "--- topics ---" >&2; echo "$topics" >&2
   exit 1
 fi
 if [ -n "$stray" ]; then
-  echo "FAIL  $profile: TF topics outside /$namespace, so a node is missing the TF remaps (ADR 0006):" >&2
+  echo "FAIL  $profile: global or nested TF topics, so a node is missing the TF remaps (ADR 0006):" >&2
   for topic in $stray; do
     echo "--- ros2 topic info -v $topic ---" >&2; timeout 10 ros2 topic info -v "$topic" >&2 || true
   done
