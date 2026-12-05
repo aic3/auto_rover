@@ -75,10 +75,19 @@ jobs:
       - name: Install dependencies
         working-directory: ros2_ws
         run: |
+          # This container is thrown away after the job, so dpkg can skip
+          # fsync and the docs and man pages.
+          echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci-unsafe-io
+          printf 'path-exclude=/usr/share/doc/*\npath-exclude=/usr/share/man/*\n' > /etc/dpkg/dpkg.cfg.d/ci-no-docs
           apt-get update
-          apt-get install -y python3-colcon-common-extensions python3-pytest
           rosdep update --rosdistro lyrical
-          rosdep install --from-paths src --ignore-src -y --rosdistro lyrical
+          # One apt-get call, where rosdep install makes one per key. --simulate
+          # lists only what's missing, so packages the image already has
+          # aren't upgraded past their own dependencies. slam_toolbox pulls in
+          # rviz, so skip Recommends.
+          packages="$(rosdep install --from-paths src --ignore-src --simulate --rosdistro lyrical | awk '/apt-get install/ {print $NF}')"
+          apt-get install -y --no-install-recommends python3-colcon-common-extensions python3-pytest $packages
+          rosdep check --from-paths src --ignore-src --rosdistro lyrical
       - name: Build
         working-directory: ros2_ws
         run: |

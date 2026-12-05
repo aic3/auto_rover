@@ -16,7 +16,7 @@ from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
+from launch_ros.actions import LifecycleNode, Node
 
 from twinrover_description import launch_args
 from twinrover_description.profile import config_layers
@@ -43,12 +43,16 @@ def _launch(context):
         }.items(),
     )
 
-    ekf = Node(
+    # From robot_localization 3.11 the EKF is a lifecycle node that starts
+    # unconfigured, so launch steps it to active. It has no bond for a
+    # lifecycle manager.
+    ekf = LifecycleNode(
         package="robot_localization",
         executable="ekf_node",
         name="ekf_filter_node",
         namespace=namespace,
         parameters=layered("ekf.yaml", environment),
+        autostart=True,
     )
 
     mux = Node(
