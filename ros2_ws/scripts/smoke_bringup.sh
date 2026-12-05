@@ -153,7 +153,8 @@ if [ "$navigation" = true ]; then
   # don't use one. behavior_server and slam_toolbox need no TF, so they reach
   # active, and slam_toolbox only then publishes the per-rover map. bt_navigator
   # can't: loading its tree needs the planner's is_path_valid service, which the
-  # planner only offers once active, so with no TF it stays inactive.
+  # planner only offers once active, so lifecycle_up.sh holds its activate until
+  # the planner is active, and with no TF it stays inactive.
   slam_checks=(
     "/$namespace/slam_toolbox|active"
     "/$namespace/map|publisher"
