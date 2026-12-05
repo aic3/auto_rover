@@ -2,6 +2,8 @@
 ros2_ws/build/
 ros2_ws/install/
 ros2_ws/log/
+# The owner runbook clones ROS-TCP-Endpoint here. Don't commit it.
+ros2_ws/src/ros_tcp_endpoint/
 
 # Python
 __pycache__/
