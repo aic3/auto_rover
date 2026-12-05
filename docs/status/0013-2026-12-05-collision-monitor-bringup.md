@@ -18,12 +18,13 @@
 - `test_lifecycle_up.py` adds `test_recovers_from_a_lost_call`, with a `reply` and a `request` case.
 - `docs/iterations.md`: the slam_toolbox item says `lifecycle_up.sh` stays for the collision monitor. A new iteration 2 item covers `lifecycle_manager_navigation` if CI shows it losing a reply too.
 - Tests on cd11bab in CI: 155 Python tests passed and 3 skipped, 41 tool tests passed, 72 dotnet tests passed, and the ROS 2 smoke test passed on all 4 profiles.
-- Review: one review and two re-reviews, 5 findings, all handled.
+- Review: one review and two re-reviews, 6 findings. The last re-review approved cd11bab.
   - F1: no test covered the retry after a lost reply. Added, and the reviewer checked that it fails without the script's 5 s timeout.
   - F2: the `lifecycle_manager_navigation` follow-up is now on the iteration 2 checklist.
   - F3: the `self_managed()` docstring is reflowed.
   - F4: the PR description said `activate`. The CI log shows `configure`, and the description now says so.
   - F5: no test covered a lost request. The `request` case does, and a script that sends `configure` only once now fails it.
+  - F6: a nitpick about a third blank line in `test_lifecycle_up.py`. We'll drop it the next time that file changes.
 
 ## Risks
 
