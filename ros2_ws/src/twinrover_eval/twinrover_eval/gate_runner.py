@@ -42,18 +42,23 @@ SEND_TIMEOUT_S = 10.0       # for Nav2 to accept or reject a goal
 CANCEL_TIMEOUT_S = 5.0
 SETTLE_S = 1.0              # wait for a fresh ground-truth pose after each goal
 CLOCK_STALL_S = 30.0        # wall seconds with no ROS clock progress before giving up
-SPIN_S = 0.1                # how often the goal loop wakes to check the clock
+SPIN_S = 0.1                # longest wait between clock checks; any callback wakes the loop sooner
 
 
 class GoalTimer:
     """Time one goal on the ROS clock, with a wall-clock guard for a stopped clock.
 
     Call update() with both clocks in seconds. It returns None while the goal
-    may go on, "timeout" once `limit_s` of ROS time has passed, and
-    "clock_stalled" once the ROS clock hasn't moved for `stall_s` of wall time.
+    may go on, "timeout" once `limit_s` of ROS time has passed,
+    "clock_stalled" once the ROS clock hasn't moved for `stall_s` of wall time,
+    and "clock_reset" if the ROS clock goes backward (the sim was reset).
+    Start it only once the clock runs: under sim time, ROS time is 0 until the
+    first /clock message (see wait_for_clock).
     """
 
     def __init__(self, limit_s, ros_now_s, wall_now_s, stall_s=CLOCK_STALL_S):
+        if ros_now_s <= 0:
+            raise ValueError("the ROS clock hasn't started; call wait_for_clock first")
         self.limit_s, self.stall_s = limit_s, stall_s
         self.began = self.last_ros = ros_now_s
         self.last_move = wall_now_s
@@ -62,6 +67,8 @@ class GoalTimer:
         return ros_now_s - self.began
 
     def update(self, ros_now_s, wall_now_s):
+        if ros_now_s < self.last_ros:
+            return "clock_reset"
         if ros_now_s > self.last_ros:
             self.last_ros, self.last_move = ros_now_s, wall_now_s
         if self.elapsed(ros_now_s) >= self.limit_s:
@@ -69,6 +76,21 @@ class GoalTimer:
         if wall_now_s - self.last_move >= self.stall_s:
             return "clock_stalled"
         return None
+
+
+def wait_for_clock(spin, ros_now_s, wall_now_s, limit_s=CLOCK_STALL_S):
+    """Spin until the ROS clock reads more than 0, for at most `limit_s` of wall time.
+
+    Under sim time a fresh node reads 0 until its first /clock message, and
+    each course runs in a new process. Returns True once the clock runs.
+    The arguments are callables, so this runs without ROS in the tests.
+    """
+    give_up = wall_now_s() + limit_s
+    while ros_now_s() <= 0:
+        if wall_now_s() >= give_up:
+            return False
+        spin()
+    return True
 
 
 def _yaw_quaternion(yaw):
@@ -155,6 +177,13 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
         if not client.wait_for_server(timeout_sec=server_timeout_s):
             node.get_logger().error(f"no navigate_to_pose server under /{namespace} after {server_timeout_s:.0f} s")
             return unreachable_log(course)
+
+        def ros_now():
+            return node.get_clock().now().nanoseconds / 1e9
+
+        if not wait_for_clock(lambda: rclpy.spin_once(node, timeout_sec=SPIN_S), ros_now, time.monotonic):
+            node.get_logger().error(f"the ROS clock didn't start in {CLOCK_STALL_S:.0f} s; is /clock published?")
+            return unreachable_log(course, "clock_stalled")
         log = new_log(course)
         for index, goal in enumerate(course["goals"]):
             x, y, q = goal_in_map(goal, course["start"])
@@ -164,9 +193,6 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
             request.pose.pose.position.x, request.pose.pose.position.y = x, y
             o = request.pose.pose.orientation
             o.x, o.y, o.z, o.w = q
-
-            def ros_now():
-                return node.get_clock().now().nanoseconds / 1e9
 
             timer = GoalTimer(float(limits["goal_timeout_s"]), ros_now(), time.monotonic())
             sent = client.send_goal_async(request)

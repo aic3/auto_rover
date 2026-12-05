@@ -166,6 +166,43 @@ def test_goal_timer_gives_up_when_the_clock_stops():
     assert timer.update(ros_now_s=60.0, wall_now_s=40.0) == "clock_stalled"
 
 
+def test_goal_timer_ends_the_goal_when_the_clock_goes_back():
+    from twinrover_eval.gate_runner import GoalTimer
+    timer = GoalTimer(limit_s=120.0, ros_now_s=500.0, wall_now_s=0.0)
+    assert timer.update(ros_now_s=504.0, wall_now_s=4.0) is None
+    # A sim reset sends the clock back to 10 s.
+    assert timer.update(ros_now_s=10.0, wall_now_s=5.0) == "clock_reset"
+
+
+def test_goal_timer_refuses_a_clock_that_has_not_started():
+    from twinrover_eval.gate_runner import GoalTimer
+    with pytest.raises(ValueError, match="wait_for_clock"):
+        GoalTimer(limit_s=120.0, ros_now_s=0.0, wall_now_s=0.0)
+
+
+def test_wait_for_clock_spins_until_the_first_clock_message():
+    from twinrover_eval.gate_runner import wait_for_clock
+    clock = {"ros": 0.0, "wall": 0.0, "spins": 0}
+
+    def spin():
+        clock["spins"] += 1
+        clock["wall"] += 0.1
+        if clock["spins"] == 3:
+            clock["ros"] = 500.0      # /clock arrives with the sim's age
+    assert wait_for_clock(spin, lambda: clock["ros"], lambda: clock["wall"], limit_s=30.0)
+    assert clock["spins"] == 3
+
+
+def test_wait_for_clock_gives_up_without_a_clock():
+    from twinrover_eval.gate_runner import wait_for_clock
+    wall = [0.0]
+
+    def spin():
+        wall[0] += 1.0
+    assert not wait_for_clock(spin, lambda: 0.0, lambda: wall[0], limit_s=30.0)
+    assert wall[0] == pytest.approx(30.0)
+
+
 def test_a_stalled_goal_fails_the_gate():
     from twinrover_eval.gate_runner import goal_entry
     log = {"format": gt.RUN_FORMAT, "course": "c", "collisions": 0,
