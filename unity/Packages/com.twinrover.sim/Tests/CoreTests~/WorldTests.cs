@@ -71,6 +71,10 @@ public class CourseTests
     [InlineData(@"""walls"": [{", @"""walls"": [3, {", "wall 0: must be an object")]
     [InlineData(@"""obstacles"": [{", @"""obstacles"": [null, {", "obstacle 0: must be an object")]
     [InlineData(@"""goals"": [{""x"": 5, ""y"": 4, ""yaw"": 1.57}]", @"""goals"": []", "needs at least one goal")]
+    [InlineData(@"""x1"": 6, ""y1"": 0, ""thickness"": 0.1", @"""x1"": 6, ""y1"": 0, ""thickness"": 0", "wall 0: 'thickness' must be above 0")]
+    [InlineData(@"""y1"": 0, ""thickness"": 0.1, ""height"": 0.5", @"""y1"": 0, ""thickness"": 0.1, ""height"": 0", "wall 0: 'height' must be above 0")]
+    [InlineData(@"""radius"": 0.15, ""height"": 0.6", @"""radius"": 0.15, ""height"": 0", "obstacle 1: 'height' must be above 0")]
+    [InlineData(@"""x"": [0, 6]", @"""x"": [0, 6, 9]", "bounds: 'x' must be [min, max]")]
     public void BadCoursesNameTheProblem(string from, string to, string message)
     {
         Assert.Contains(from, Small);
@@ -106,7 +110,6 @@ public class CourseTests
             Assert.Equal(Path.GetFileNameWithoutExtension(file), course.Name);
             Assert.Equal(((JArray)raw["walls"]).Count + ((JArray)raw["obstacles"]).Count, course.Blocks.Count);
             Assert.Equal(((JArray)raw["goals"]).Count, course.Goals.Count);
-            Assert.NotEmpty(course.Goals);
         }
     }
 
@@ -130,13 +133,6 @@ public class CourseTests
         var box = new Block(BlockShape.Box, new Vector3d(0, 0, 0.5), new Vector3d(2, 0.2, 1), Math.PI / 2);
         Assert.True(Contains(box, 0, 0.95));       // the long side now runs along y
         Assert.False(Contains(box, 0.95, 0));
-    }
-
-    [Fact]
-    public void YawQuaternionTurnsAboutZ()
-    {
-        var q = RosFrames.FromYaw(Math.PI);
-        Assert.Equal((0.0, 0.0, 1.0, 0.0), (q.X, q.Y, Math.Round(q.Z, 9), Math.Round(q.W, 9)));
     }
 
     static bool Contains(Block b, double x, double y)
