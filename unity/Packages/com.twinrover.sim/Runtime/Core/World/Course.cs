@@ -60,7 +60,9 @@ namespace TwinRover.Sim.Core.World
             JObject raw;
             try { raw = JObject.Parse(json); }
             catch (JsonReaderException e) { throw new CourseException("not a JSON course: " + e.Message); }
-            var course = new Course { Name = raw["name"]?.Type == JTokenType.String ? (string)raw["name"] : "course" };
+            if (raw["name"]?.Type != JTokenType.String || ((string)raw["name"]).Length == 0)
+                throw new CourseException("course: 'name' must be a non-empty string");
+            var course = new Course { Name = (string)raw["name"] };
             var reader = new Reader(course.Name);
 
             var format = raw["format"];
@@ -72,9 +74,10 @@ namespace TwinRover.Sim.Core.World
             (course.MinY, course.MaxY) = reader.Range(bounds, "y");
 
             var i = 0;
-            foreach (var w in reader.Array(raw, "walls"))
+            foreach (var entry in reader.Array(raw, "walls"))
             {
                 var label = $"wall {i++}";
+                var w = reader.Entry(entry, label);
                 double x0 = reader.Number(w, "x0", label), y0 = reader.Number(w, "y0", label);
                 double x1 = reader.Number(w, "x1", label), y1 = reader.Number(w, "y1", label);
                 var thickness = reader.Positive(w, "thickness", label);
@@ -88,9 +91,10 @@ namespace TwinRover.Sim.Core.World
             }
 
             i = 0;
-            foreach (var o in reader.Array(raw, "obstacles"))
+            foreach (var entry in reader.Array(raw, "obstacles"))
             {
                 var label = $"obstacle {i++}";
+                var o = reader.Entry(entry, label);
                 var shape = o["shape"]?.Type == JTokenType.String ? (string)o["shape"] : null;
                 double x = reader.Number(o, "x", label), y = reader.Number(o, "y", label);
                 if (shape == "box")
@@ -116,11 +120,9 @@ namespace TwinRover.Sim.Core.World
             i = 0;
             foreach (var g in reader.Array(raw, "goals"))
                 course.goals.Add(reader.Pose(g, $"goal {i++}"));
+            if (course.goals.Count == 0) throw new CourseException($"{course.Name}: needs at least one goal");
             return course;
         }
-
-        /// <summary>The quaternion for a yaw about z, in ROS conventions.</summary>
-        public static Quaterniond YawQuaternion(double yaw) => new Quaterniond(0, 0, Math.Sin(yaw / 2), Math.Cos(yaw / 2));
 
         sealed class Reader
         {
@@ -131,6 +133,9 @@ namespace TwinRover.Sim.Core.World
 
             public JObject Object(JToken parent, string key, string where) =>
                 parent[key] as JObject ?? throw Error(where, $"'{key}' must be an object");
+
+            public JObject Entry(JToken token, string where) =>
+                token as JObject ?? throw Error(where, "must be an object");
 
             public JArray Array(JToken parent, string key, string where = "course") =>
                 parent[key] as JArray ?? throw Error(where, $"'{key}' must be a list");

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Core.World;
 using Xunit;
@@ -63,11 +64,29 @@ public class CourseTests
     [InlineData(@"""radius"": 0.15", @"""radius"": 0", "obstacle 1: 'radius' must be above 0")]
     [InlineData(@"""x"": [0, 6]", @"""x"": [6, 0]", "bounds: 'x' must have min < max")]
     [InlineData(@"""y1"": 5, ""thickness"": 0.1, ""height"": 0.5", @"""y1"": 5, ""thickness"": 0.1, ""height"": ""tall""", "wall 1: 'height' must be a number")]
+    [InlineData(@"""x"": [0, 6]", @"""x"": [6, 6]", "bounds: 'x' must have min < max")]
+    [InlineData(@"""size"": [0.4, 0.3, 0.6]", @"""size"": [0.4, 0.3, 0.6, 1]", "obstacle 0: size must be [length, width, height]")]
+    [InlineData(@"""size"": [0.4, 0.3, 0.6]", @"""size"": [0.4, 0, 0.6]", "obstacle 0 size: must be above 0")]
+    [InlineData(@"""yaw"": 0.3", @"""yaw"": NaN", "obstacle 0: 'yaw' must be finite")]
+    [InlineData(@"""walls"": [{", @"""walls"": [3, {", "wall 0: must be an object")]
+    [InlineData(@"""obstacles"": [{", @"""obstacles"": [null, {", "obstacle 0: must be an object")]
+    [InlineData(@"""goals"": [{""x"": 5, ""y"": 4, ""yaw"": 1.57}]", @"""goals"": []", "needs at least one goal")]
     public void BadCoursesNameTheProblem(string from, string to, string message)
     {
         Assert.Contains(from, Small);
         var e = Assert.Throws<CourseException>(() => Course.FromJson(Small.Replace(from, to)));
         Assert.Contains("tiny: " + message, e.Message);
+    }
+
+    [Theory]
+    [InlineData(@"""name"": ""tiny""", @"""label"": ""tiny""")]
+    [InlineData(@"""name"": ""tiny""", @"""name"": 7")]
+    [InlineData(@"""name"": ""tiny""", @"""name"": """"")]
+    public void ACourseNeedsAName(string from, string to)
+    {
+        Assert.Contains(from, Small);
+        var e = Assert.Throws<CourseException>(() => Course.FromJson(Small.Replace(from, to)));
+        Assert.Contains("'name' must be a non-empty string", e.Message);
     }
 
     [Fact]
@@ -81,9 +100,12 @@ public class CourseTests
         Assert.Equal(6, files.Length);
         foreach (var file in files)
         {
-            var course = Course.FromJson(File.ReadAllText(file));
+            var text = File.ReadAllText(file);
+            var course = Course.FromJson(text);
+            var raw = JObject.Parse(text);
             Assert.Equal(Path.GetFileNameWithoutExtension(file), course.Name);
-            Assert.NotEmpty(course.Blocks);
+            Assert.Equal(((JArray)raw["walls"]).Count + ((JArray)raw["obstacles"]).Count, course.Blocks.Count);
+            Assert.Equal(((JArray)raw["goals"]).Count, course.Goals.Count);
             Assert.NotEmpty(course.Goals);
         }
     }
@@ -113,7 +135,7 @@ public class CourseTests
     [Fact]
     public void YawQuaternionTurnsAboutZ()
     {
-        var q = Course.YawQuaternion(Math.PI);
+        var q = RosFrames.FromYaw(Math.PI);
         Assert.Equal((0.0, 0.0, 1.0, 0.0), (q.X, q.Y, Math.Round(q.Z, 9), Math.Round(q.W, 9)));
     }
 
