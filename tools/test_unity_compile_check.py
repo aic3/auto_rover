@@ -19,14 +19,23 @@ SUPPORT = {"UnityEngine", "Connector"}    # folders of stand-ins, not package as
 
 
 def asmdefs(package):
-    """Map assembly name to (folder name, references) for each asmdef that uses the engine."""
-    found = {}
-    for path in sorted((package / "Runtime").glob("*/*.asmdef")):
+    """Map assembly name to (folder name, references) for each asmdef that uses the engine.
+
+    Also returns the engine asmdefs that sit deeper than Runtime/<folder>/.
+    Their code would compile inside the parent folder's project, with the
+    parent's references, so the check can't vouch for them.
+    """
+    runtime = package / "Runtime"
+    found, nested = {}, []
+    for path in sorted(runtime.rglob("*.asmdef")):
         data = json.loads(path.read_text(encoding="utf-8"))
         if data.get("noEngineReferences"):
             continue      # engine-free code is built and tested by Tests/Core~
+        if path.parent.parent != runtime:
+            nested.append(path.relative_to(package))
+            continue
         found[data["name"]] = (path.parent.name, set(data.get("references", [])))
-    return found
+    return found, nested
 
 
 def project(path):
@@ -39,8 +48,8 @@ def project(path):
 
 def problems(package):
     check = package / "Tests" / "CompileCheck~"
-    found = []
-    expected = asmdefs(package)
+    expected, nested = asmdefs(package)
+    found = [f"{path}: the compile check takes one asmdef per Runtime/<folder>, not nested ones" for path in nested]
     for name, (folder, refs) in expected.items():
         csproj = check / folder / f"{name}.csproj"
         if not csproj.exists():
@@ -88,6 +97,17 @@ def test_a_missing_or_stale_project_is_found(tmp_path):
     assert problems(tmp_path) == [
         "A.World: no Tests/CompileCheck~/World/A.World.csproj",
         "Tests/CompileCheck~/Old/A.Old.csproj has no asmdef in Runtime",
+    ]
+
+
+def test_a_nested_asmdef_is_found(tmp_path):
+    write(tmp_path / "Runtime/Robot/A.Robot.asmdef", '{"name": "A.Robot"}')
+    write(tmp_path / "Runtime/Robot/Inner/A.Robot.Inner.asmdef", '{"name": "A.Robot.Inner"}')
+    write(tmp_path / "Runtime/Core/Deep/A.Core.Deep.asmdef", '{"name": "A.Core.Deep", "noEngineReferences": true}')
+    write(tmp_path / "Tests/CompileCheck~/Robot/A.Robot.csproj",
+          csproj("Robot", ["../UnityEngine/UnityEngine.csproj"]))
+    assert problems(tmp_path) == [
+        "Runtime/Robot/Inner/A.Robot.Inner.asmdef: the compile check takes one asmdef per Runtime/<folder>, not nested ones",
     ]
 
 

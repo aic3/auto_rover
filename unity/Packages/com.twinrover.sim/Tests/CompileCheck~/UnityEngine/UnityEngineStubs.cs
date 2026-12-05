@@ -44,6 +44,7 @@ namespace UnityEngine
 
     public class Transform : Component, IEnumerable
     {
+        protected Transform() { }   // as in Unity, so `new Transform()` fails here too
         public Vector3 position { get; set; }
         public Quaternion rotation { get; set; }
         public Vector3 localScale { get; set; }

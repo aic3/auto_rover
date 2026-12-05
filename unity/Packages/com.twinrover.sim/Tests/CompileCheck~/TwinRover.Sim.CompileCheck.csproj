@@ -12,8 +12,8 @@
 -->
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <!-- The connector builds even before any Unity assembly uses it, so a bad clone fails early. -->
-    <ProjectReference Include="Connector/*.csproj" />
-    <ProjectReference Include="*/TwinRover.Sim.*.csproj" />
+    <!-- Every project, so one can't be skipped by its name. The connector
+         builds even before any Unity assembly uses it, so a bad clone fails early. -->
+    <ProjectReference Include="*/*.csproj" />
   </ItemGroup>
 </Project>

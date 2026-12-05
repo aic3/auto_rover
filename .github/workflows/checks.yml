@@ -79,7 +79,7 @@ jobs:
         run: dotnet test unity/Packages/com.twinrover.sim/Tests/CoreTests~ -nologo
       - name: Compile the Unity assemblies against stubs
         run: |
-          git clone -q -b v0.7.0 --depth 1 https://github.com/Unity-Technologies/ROS-TCP-Connector.git /tmp/ros-tcp-connector
+          tools/fetch_ros_tcp_connector.sh /tmp/ros-tcp-connector
           dotnet build "unity/Packages/com.twinrover.sim/Tests/CompileCheck~/TwinRover.Sim.CompileCheck.csproj" -nologo -p:RosTcpConnector=/tmp/ros-tcp-connector
 
   ros2-build:
