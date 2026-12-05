@@ -1,8 +1,10 @@
 // Converts between TwinRover.Sim.Core messages and ROS-TCP-Connector's
 // generated types. Add a case here when Core gains a message. Values are
 // already in ROS conventions on both sides, so nothing here flips axes. Core
-// and the connector share type names (ClockMsg, LaserScanMsg, TwistStampedMsg, PoseStampedMsg, ImuMsg),
-// so the connector's types are always written out in full here. BoolMsg is
+// and the connector share type names (ClockMsg, LaserScanMsg, TwistStampedMsg,
+// PoseStampedMsg, ImuMsg, TofGridMsg), so the connector's types are always
+// written out in full here. TofGrid is our own message, so its connector class
+// is written by hand in Messages/TofGridMsg.cs. BoolMsg is
 // the exception: RosMessageTypes.Std is imported, so Core's is written out.
 using System;
 using RosMessageTypes.BuiltinInterfaces;
@@ -23,6 +25,7 @@ namespace TwinRover.Sim.Bridge
             else if (typeof(T) == typeof(TwinRover.Sim.Core.BoolMsg)) c.RegisterPublisher<RosMessageTypes.Std.BoolMsg>(topic, depth, latch);
             else if (typeof(T) == typeof(PoseStampedMsg)) c.RegisterPublisher<RosMessageTypes.Geometry.PoseStampedMsg>(topic, depth, latch);
             else if (typeof(T) == typeof(ImuMsg)) c.RegisterPublisher<RosMessageTypes.Sensor.ImuMsg>(topic, depth, latch);
+            else if (typeof(T) == typeof(TofGridMsg)) c.RegisterPublisher<RosMessageTypes.TwinroverInterfaces.TofGridMsg>(topic, depth, latch);
             else throw Unsupported(typeof(T));
         }
 
@@ -46,6 +49,9 @@ namespace TwinRover.Sim.Bridge
                     return new RosMessageTypes.Sensor.ImuMsg(ToRosHeader(m.Header), ToRosQuaternion(m.Orientation), m.OrientationCovariance,
                         ToRosVector(m.AngularVelocity), m.AngularVelocityCovariance,
                         ToRosVector(m.LinearAcceleration), m.LinearAccelerationCovariance);
+                case TofGridMsg m:
+                    return new RosMessageTypes.TwinroverInterfaces.TofGridMsg(ToRosHeader(m.Header), m.Rows, m.Cols, m.FovDeg, m.RangeMax,
+                        m.Ranges, m.Status);
                 case TwinRover.Sim.Core.BoolMsg m:
                     return new RosMessageTypes.Std.BoolMsg(m.Data);
                 default:
