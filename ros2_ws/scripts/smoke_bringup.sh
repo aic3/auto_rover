@@ -91,7 +91,8 @@ trap stop_launch EXIT
 # Each check is "<name>|<what>". For a topic, <what> is publisher, subscriber
 # or TwistStamped (the exact message type). For a lifecycle node, it is active: a
 # configured but inactive collision monitor has its topics yet drops every
-# command. configured accepts inactive too, for the Nav2 nodes that wait on TF.
+# command. configured accepts inactive too, for bt_navigator, which waits on
+# the planner and so on TF.
 # action checks that an action server exists.
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
@@ -149,8 +150,10 @@ if [ "$navigation" = true ]; then
   # costmaps wait on TF, so we check their follow_path and compute_path_to_pose
   # actions instead. Each server creates its action at configure.
   # behavior_server's publishers alone would satisfy a cmd_vel/nav check, so we
-  # don't use one. behavior_server, bt_navigator and slam_toolbox need no TF, so
-  # they reach active, and slam_toolbox only then publishes the per-rover map.
+  # don't use one. behavior_server and slam_toolbox need no TF, so they reach
+  # active, and slam_toolbox only then publishes the per-rover map. bt_navigator
+  # can't: loading its tree needs the planner's is_path_valid service, which the
+  # planner only offers once active, so with no TF it stays inactive.
   slam_checks=(
     "/$namespace/slam_toolbox|active"
     "/$namespace/map|publisher"
@@ -158,7 +161,7 @@ if [ "$navigation" = true ]; then
   checks+=(
     "${slam_checks[@]}"
     "/$namespace/behavior_server|active"
-    "/$namespace/bt_navigator|active"
+    "/$namespace/bt_navigator|configured"
     "/$namespace/follow_path|action"
     "/$namespace/compute_path_to_pose|action"
     "/$namespace/navigate_to_pose|action"
