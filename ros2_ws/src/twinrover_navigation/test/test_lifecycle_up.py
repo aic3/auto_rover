@@ -55,3 +55,29 @@ def test_reports_active(tmp_path, with_pid):
     result, _ = run(fake_ros2(tmp_path, "active"), *args)
     assert result.returncode == 0
     assert "is active" in result.stdout
+
+
+def test_recovers_from_a_lost_reply(tmp_path):
+    # As in CI run 47547347257: the node configures, but the reply never comes.
+    # The script's 5 s timeout ends the call, it reads the node as inactive,
+    # and it activates it.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    state = tmp_path / "state"
+    state.write_text("unconfigured")
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f"""#!/bin/bash
+state_file={state}
+case "$2 $4" in
+  "get ") echo "$(cat "$state_file") [1]" ;;
+  "set configure") echo inactive > "$state_file"; exec sleep 30 ;;
+  "set activate") echo active > "$state_file" ;;
+esac
+exit 0
+""")
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+    result, elapsed = run(env)
+    assert result.returncode == 0
+    assert "is active" in result.stdout
+    assert 5 <= elapsed < 15
