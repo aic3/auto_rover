@@ -38,6 +38,11 @@ namespace TwinRover.Sim.Sensors
                         if (imu == null) imu = link.gameObject.AddComponent<ImuTwin>();
                         imu.Init(rig.Bridge, rig.Profile, name);
                         break;
+                    case "tof_imager":
+                        var tof = link.GetComponent<TofTwin>();
+                        if (tof == null) tof = link.gameObject.AddComponent<TofTwin>();
+                        tof.Init(rig.Bridge, rig.Profile, name);
+                        break;
                     case "contact":
                         // Contacts come from every rover body, so this lives on the root, not the link.
                         gameObject.AddComponent<BumperTwin>().Init(rig.Bridge, rig.Profile, name);
