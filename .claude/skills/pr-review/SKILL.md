@@ -54,7 +54,7 @@ Go through every section that the diff touches. Skip the ones it doesn't.
 - New behavior has tests, and a bug fix has a test that would have caught it.
 - No test is skipped, disabled or loosened just to get green.
 - Generated files are current. For example, the committed courses must match `twinrover_eval.generate`.
-- All five CI jobs pass on the head commit: `prose`, `profiles-and-urdf`, `python-tests`, `unity-core` and `ros2-build`.
+- All six CI jobs pass on the head commit: `prose`, `profiles-and-urdf`, `python-tests`, `cad`, `unity-core` and `ros2-build`.
 
 **Docs and writing**
 - CHANGELOG has an entry under "Unreleased". The package table in `ros2_ws/README.md` lists any new package.
