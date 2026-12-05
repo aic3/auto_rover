@@ -77,7 +77,7 @@ To see the rover's model, add `rviz:=true` to the description launch. It opens R
 ros2 launch twinrover_description description.launch.py rviz:=true
 ```
 
-Under WSL 2, RViz can crash at start with `RenderingAPIException: Invalid parentWindowHandle`. Run it through X11 instead of Wayland by setting `export QT_QPA_PLATFORM=xcb` before you launch.
+Bringup takes `rviz:=true` too. Under WSL 2, RViz crashes at start on Wayland with `RenderingAPIException: Invalid parentWindowHandle`, so the launch runs it on X11 (`QT_QPA_PLATFORM=xcb`) unless you've set `QT_QPA_PLATFORM` yourself. Set the same variable when you start `rviz2` by hand.
 
 ### Driving one rover by hand
 

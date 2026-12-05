@@ -52,8 +52,11 @@ def _launch(context):
         # In the rover's namespace with the TF remaps, so the config's relative
         # robot_description topic and TF are this rover's (ADR 0006).
         config = os.path.join(get_package_share_directory(PACKAGE), "rviz", "description.rviz")
+        # RViz's Wayland backend crashes under WSL 2, so default to X11. A
+        # QT_QPA_PLATFORM you set yourself still wins.
+        env = {"QT_QPA_PLATFORM": os.environ.get("QT_QPA_PLATFORM", "xcb")}
         nodes.append(Node(package="rviz2", executable="rviz2", namespace=namespace, arguments=["-d", config],
-                          remappings=launch_args.remaps()))
+                          additional_env=env, remappings=launch_args.remaps()))
     return nodes
 
 

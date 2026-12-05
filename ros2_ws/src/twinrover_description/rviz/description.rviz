@@ -1,6 +1,8 @@
 # RViz view for description.launch.py rviz:=true. RViz runs in the rover's
 # namespace with the TF remaps, so the relative robot_description topic and
 # TF resolve to /<namespace>/robot_description and /<namespace>/tf.
+# With colcon build --symlink-install, RViz's "Save Config" writes this file.
+# test/test_rviz_config.py checks the settings the launch relies on.
 Panels:
   - Class: rviz_common/Displays
     Name: Displays
