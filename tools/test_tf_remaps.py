@@ -12,7 +12,9 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "ros2_ws" / "src"
-FILES = sorted(SRC.rglob("*.py"))
+# Only our packages. The owner runbook clones ROS-TCP-Endpoint into src/,
+# and its launch file isn't ours to remap.
+FILES = sorted(SRC.glob("twinrover_*/**/*.py"))
 NODE_TYPES = {"Node", "LifecycleNode", "ComposableNodeContainer"}
 
 
