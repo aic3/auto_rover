@@ -57,7 +57,6 @@ def test_reports_active(tmp_path, with_pid):
     assert "is active" in result.stdout
 
 
-
 # The first configure call hangs for 30 s. "reply": the node configures, but
 # the reply never comes, as in CI run 47547347257. "request": the call never
 # reaches the node, as after a respawn when it can go to the dead process's
@@ -92,3 +91,40 @@ exit 0
     assert "is active" in result.stdout
     assert len(calls.read_text().splitlines()) == (1 if lost == "reply" else 2)
     assert 5 <= elapsed < 15
+
+
+def test_waits_for_the_node_it_comes_after(tmp_path):
+    # bt_navigator is inactive, and the planner turns active only after 4 s,
+    # twice the 2 s limit. The script must not send activate before then, and
+    # the wait mustn't count toward the limit.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    state = tmp_path / "state"
+    state.write_text("inactive")
+    early = tmp_path / "early_activates"
+    early.write_text("")
+    ready_at = time.time() + 4
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f"""#!/bin/bash
+planner() {{ [ "$(date +%s)" -ge {int(ready_at) + 1} ] && echo active || echo inactive; }}
+case "$2 $3 $4" in
+  "get /rover_1/planner_server ") echo "$(planner) [3]" ;;
+  "get /rover_1/bt_navigator ") echo "$(cat {state}) [2]" ;;
+  "set /rover_1/bt_navigator activate")
+    [ "$(planner)" = active ] || echo x >> {early}
+    echo active > {state} ;;
+esac
+exit 0
+""")
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "2"}
+    began = time.monotonic()
+    result = subprocess.run(["bash", str(SCRIPT), "/rover_1/bt_navigator", str(os.getpid()), "/rover_1/planner_server"],
+                            env=env, capture_output=True, text=True, timeout=30)
+    elapsed = time.monotonic() - began
+    assert result.returncode == 0, result.stderr
+    assert "waiting for /rover_1/planner_server" in result.stdout
+    assert "is active" in result.stdout
+    assert early.read_text() == ""
+    assert elapsed > 3
+

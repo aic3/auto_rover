@@ -9,6 +9,7 @@
 # then through twist_mux and the collision monitor.
 /**/bt_navigator:
   ros__parameters:
+    bond_heartbeat_period: 0.0     # no lifecycle manager to bond to: lifecycle_up.sh brings it up
     global_frame: map
     robot_base_frame: base_footprint
     odom_topic: odometry/filtered
@@ -17,6 +18,7 @@
 
 /**/planner_server:
   ros__parameters:
+    bond_heartbeat_period: 0.0     # no lifecycle manager to bond to: lifecycle_up.sh brings it up
     expected_planner_frequency: 5.0
     planner_plugins: [GridBased]
     GridBased:
@@ -27,6 +29,7 @@
 
 /**/controller_server:
   ros__parameters:
+    bond_heartbeat_period: 0.0     # no lifecycle manager to bond to: lifecycle_up.sh brings it up
     enable_stamped_cmd_vel: true    # contract 2.0 (ADR 0007), written out so an upstream default can't flip it
     odom_topic: odometry/filtered
     controller_frequency: 20.0
@@ -75,6 +78,7 @@
 
 /**/behavior_server:
   ros__parameters:
+    bond_heartbeat_period: 0.0     # no lifecycle manager to bond to: lifecycle_up.sh brings it up
     enable_stamped_cmd_vel: true
     local_frame: odom
     global_frame: map

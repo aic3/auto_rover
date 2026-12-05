@@ -91,7 +91,8 @@ trap stop_launch EXIT
 # Each check is "<name>|<what>". For a topic, <what> is publisher, subscriber
 # or TwistStamped (the exact message type). For a lifecycle node, it is active: a
 # configured but inactive collision monitor has its topics yet drops every
-# command. configured accepts inactive too, for the Nav2 nodes that wait on TF.
+# command. configured accepts inactive too, for bt_navigator, which waits on
+# the planner and so on TF.
 # action checks that an action server exists.
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
@@ -145,19 +146,22 @@ checks=(
   "/$namespace/collision_monitor|active"
 )
 if [ "$navigation" = true ]; then
-  # controller_server's lifecycle service blocks while its costmap waits on
-  # TF, so we check its follow_path action instead. Each server creates its
-  # action at configure. behavior_server's publishers alone would satisfy a
-  # cmd_vel/nav check, so we don't use one. slam_toolbox needs no TF, so it
-  # reaches active, and only then publishes the per-rover map.
+  # The controller and planner servers' lifecycle services block while their
+  # costmaps wait on TF, so we check their follow_path and compute_path_to_pose
+  # actions instead. Each server creates its action at configure.
+  # behavior_server's publishers alone would satisfy a cmd_vel/nav check, so we
+  # don't use one. behavior_server and slam_toolbox need no TF, so they reach
+  # active, and slam_toolbox only then publishes the per-rover map. bt_navigator
+  # can't: loading its tree needs the planner's is_path_valid service, which the
+  # planner only offers once active, so lifecycle_up.sh holds its activate until
+  # the planner is active, and with no TF it stays inactive.
   slam_checks=(
     "/$namespace/slam_toolbox|active"
     "/$namespace/map|publisher"
   )
   checks+=(
     "${slam_checks[@]}"
-    "/$namespace/planner_server|configured"
-    "/$namespace/behavior_server|configured"
+    "/$namespace/behavior_server|active"
     "/$namespace/bt_navigator|configured"
     "/$namespace/follow_path|action"
     "/$namespace/compute_path_to_pose|action"
@@ -226,6 +230,21 @@ report() {
 wait_for "${checks[@]}" || report
 echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
 
+# bt_navigator passes as configured whether it's waiting for the planner or
+# failing to load its tree, so the launch log says which. lifecycle_up.sh
+# should hold its activate until the planner is active, which with no TF is
+# never, and so it should never try to load the tree.
+if [ "$navigation" = true ]; then
+  waiting_line="/$namespace/bt_navigator: waiting for /$namespace/planner_server to be active"
+  for _ in $(seq 10); do grep -Fq "$waiting_line" "$log" && break; sleep 1; done
+  if ! grep -Fq "$waiting_line" "$log" || grep -q "Error loading BT" "$log"; then
+    echo "FAIL  $profile: bt_navigator should wait for the planner, with no 'Error loading BT'" >&2
+    echo "--- launch log ---" >&2; cat "$log" >&2
+    exit 1
+  fi
+  echo "ok  $profile: bt_navigator waits for the planner"
+fi
+
 # Each rover's TF stays on /<namespace>/tf and /<namespace>/tf_static (ADR
 # 0006). A node without the remaps would use /tf, and a node in a nested
 # namespace, such as a costmap, would use /<namespace>/<node>/tf. This runs
@@ -293,4 +312,16 @@ if [ "$navigation" = true ]; then
   sleep 3
   wait_for "${slam_checks[@]}" || report
   echo "ok  $profile: slam_toolbox came back $((SECONDS - killed)) s after a crash"
+  # No lifecycle manager runs the Nav2 servers either. Kill behavior_server,
+  # which needs no TF to activate, and check that lifecycle_up.sh brings it
+  # back to active.
+  killed=$SECONDS
+  if ! pkill -KILL -f "__node:=behavior_server"; then
+    missing=("/$namespace/behavior_server|active")
+    echo "no behavior_server process to kill" >&2
+    report
+  fi
+  sleep 3
+  wait_for "/$namespace/behavior_server|active" || report
+  echo "ok  $profile: behavior_server came back $((SECONDS - killed)) s after a crash"
 fi

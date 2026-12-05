@@ -3,8 +3,8 @@
 # (twinrover_navigation/params.py), so they're not set here.
 /**/slam_toolbox:
   ros__parameters:
-    # false until a slam_toolbox release has the bond fix (slam_toolbox#921).
-    # navigation.launch.py configures and activates it instead.
+    # No lifecycle manager runs, so there's nothing to bond to.
+    # lifecycle_up.sh brings it up, like every lifecycle node we start.
     use_lifecycle_manager: false
     solver_plugin: solver_plugins::CeresSolver
     ceres_linear_solver: SPARSE_NORMAL_CHOLESKY

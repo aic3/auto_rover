@@ -168,10 +168,23 @@ def test_write_round_trips(v1, tmp_path):
 
 
 def test_slam_toolbox_skips_the_lifecycle_bond(v1):
-    # The Lyrical release crashes creating the bond (slam_toolbox#921), so
-    # navigation.launch.py drives its transitions instead. Revisit on the next release.
+    # No lifecycle manager runs, so lifecycle_up.sh drives its transitions.
+    # The Lyrical release also crashes creating the bond (slam_toolbox#921).
     nav = params.merged(nav_files("indoor"), v1)
     assert value(nav, "/**/slam_toolbox", "use_lifecycle_manager") is False
+
+
+@pytest.mark.parametrize("node", ["controller_server", "planner_server", "behavior_server", "bt_navigator"])
+def test_nav2_servers_skip_the_lifecycle_bond(v1, node):
+    # No lifecycle manager reads a bond, so none is made (bond_heartbeat_period 0).
+    nav = params.merged(nav_files("indoor"), v1)
+    assert value(nav, f"/**/{node}", "bond_heartbeat_period") == 0.0
+
+
+def test_the_collision_monitor_skips_the_lifecycle_bond():
+    path = SHARE / "config" / "base" / "collision_monitor.yaml"
+    config = yaml.safe_load(path.read_text())
+    assert config["/**/collision_monitor"]["ros__parameters"]["bond_heartbeat_period"] == 0.0
 
 
 def test_a_taller_lidar_raises_the_obstacle_height(v1):
