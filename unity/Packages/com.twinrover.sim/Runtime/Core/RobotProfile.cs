@@ -95,6 +95,8 @@ namespace TwinRover.Sim.Core
     {
         public string Type;
         public double MaxSpeed, MaxYawRate;
+        /// <summary>Encoder counts per wheel turn, or null until iteration 1 picks the gearmotor.</summary>
+        public double? EncoderCountsPerWheelRev;
     }
 
     public sealed class SensorSpec
