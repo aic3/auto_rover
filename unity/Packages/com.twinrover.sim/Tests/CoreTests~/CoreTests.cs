@@ -168,6 +168,7 @@ public class RobotProfileTests
     [InlineData("\"abc\"")]
     [InlineData("[1]")]
     [InlineData("true")]
+    [InlineData("99999999999999999999")]
     public void RejectsAnythingButSchemaOne(string version)
     {
         var e = Assert.Throws<ProfileException>(() => RobotProfile.FromJson($"{{\"schema_version\": {version}, \"name\": \"x\"}}"));
@@ -193,6 +194,24 @@ public class RobotProfileTests
     {
         var e = Assert.Throws<ProfileException>(() => RobotProfile.FromJson(V1WithChange("sensors.lidar.enabled", false)));
         Assert.Contains("doesn't match the sensors with enabled: true", e.Message);
+    }
+
+    [Fact]
+    public void ASensorWithoutEnabledIsEnabled()
+    {
+        var raw = JObject.Parse(V1WithChange("name", "twinrover_v1"));
+        ((JObject)raw["sensors"]["lidar"]).Remove("enabled");
+        Assert.True(RobotProfile.FromJson(raw.ToString()).Sensor("lidar").Enabled);
+    }
+
+    [Fact]
+    public void ANullSensorOrARepeatedNameIsAnError()
+    {
+        var e = Assert.Throws<ProfileException>(() => RobotProfile.FromJson(V1WithChange("sensors.lidar", JValue.CreateNull())));
+        Assert.Contains("sensor lidar is null", e.Message);
+        var raw = JObject.Parse(V1WithChange("name", "twinrover_v1"));
+        ((JArray)raw["enabled_sensors"]).Add("bumper");
+        Assert.Throws<ProfileException>(() => RobotProfile.FromJson(raw.ToString()));
     }
 
     [Fact]

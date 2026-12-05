@@ -53,7 +53,8 @@ namespace TwinRover.Sim.Core
             var label = raw["name"]?.Type == JTokenType.String ? (string)raw["name"] : "profile";
             // Only a whole number counts: 1.0, "1" and 0.6 are not schema 1.
             var version = raw["schema_version"];
-            if (version == null || version.Type != JTokenType.Integer || (long)version != SupportedSchema)
+            // An integer too big for a long is a BigInteger here, so compare without casting.
+            if (version == null || version.Type != JTokenType.Integer || !(((JValue)version).Value is long v) || v != SupportedSchema)
                 throw new ProfileException($"{label}: schema_version {version?.ToString(Formatting.None) ?? "missing"}, expected {SupportedSchema}");
 
             RobotProfile profile;
@@ -64,11 +65,16 @@ namespace TwinRover.Sim.Core
             }
             profile.Sensors ??= new Dictionary<string, SensorSpec>();
             profile.EnabledSensorNames ??= new List<string>();
-            foreach (var entry in profile.Sensors) entry.Value.Name = entry.Key;
+            foreach (var entry in profile.Sensors)
+            {
+                if (entry.Value == null) throw new ProfileException($"{label}: sensor {entry.Key} is null");
+                entry.Value.Name = entry.Key;
+            }
 
             // The loader's list gives the order. It must name exactly the enabled sensors.
             var enabled = profile.Sensors.Where(s => s.Value.Enabled).Select(s => s.Key);
-            if (!new HashSet<string>(enabled).SetEquals(profile.EnabledSensorNames))
+            var listed = new HashSet<string>(profile.EnabledSensorNames);
+            if (listed.Count != profile.EnabledSensorNames.Count || !listed.SetEquals(enabled))
                 throw new ProfileException($"{label}: enabled_sensors [{string.Join(", ", profile.EnabledSensorNames)}] " +
                                            $"doesn't match the sensors with enabled: true [{string.Join(", ", enabled.OrderBy(n => n, System.StringComparer.Ordinal))}]");
             return profile;
@@ -97,7 +103,8 @@ namespace TwinRover.Sim.Core
         [JsonIgnore] public string Name;
         public string Type;
         public string Model;
-        public bool Enabled;
+        /// <summary>Like the Python loader, a sensor without an enabled key is enabled.</summary>
+        public bool Enabled = true;
         public string Parent;
         public double[] Xyz = { 0, 0, 0 };
         public double[] Rpy = { 0, 0, 0 };
