@@ -53,6 +53,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [ ] Unity project with the `com.twinrover.sim` package skeleton and `IRosBridge`
 - [ ] Import the URDF generated from `twinrover_v1.yaml`
 - [ ] Sensor twins: lidar, ToF, IMU, encoders, reading parameters from the profile
+- [ ] Skid-steer drive twin: reads `cmd_vel` as `TwistStamped` and drops stale commands ([ADR 0007](adr/0007-stamped-velocity-commands.md))
 - [x] Seeded course generator and the iteration-0 course set (`twinrover_eval`)
 - [ ] Unity builds the seeded worlds from the course files
 - [x] Gate scoring and a gate runner node, unit-tested without ROS (`twinrover_eval`)
@@ -70,6 +71,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [ ] CAD and print P01 tub, P02 lid, P04 pods, P05 hubs, P18–P19; P06 tires in TPU
 - [ ] Firmware: motor PID, encoders, IMU, RC receiver, e-stop, watchdog, micro-ROS
 - [ ] `twinrover_base` package: micro-ROS agent, joint_states, battery
+- [ ] Measure command latency over Wi-Fi and set the stale-command limit `drive.cmd_max_age_s` in the profile (proposed 0.3 s, [ADR 0007](adr/0007-stamped-velocity-commands.md))
 - [ ] Drive with the `variants/chassis.yaml` profile, which has the lidar off, so the collision monitor passes commands through ([ADR 0005](adr/0005-collision-monitor-without-a-lidar.md))
 - [ ] System identification: wheel step response, IMU bias, encoder counts; update profile and twins
 - [ ] Log motor-pod temperature on a 20-minute run

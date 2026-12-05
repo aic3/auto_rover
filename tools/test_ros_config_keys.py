@@ -26,3 +26,17 @@ def test_node_keys_match_any_namespace(path):
     # A typo such as `ros_parameters` would also be ignored without a warning.
     for key, value in data.items():
         assert isinstance(value, dict) and "ros__parameters" in value, f"{key} has no ros__parameters"
+
+
+STAMPED_FLAGS = ("use_stamped", "enable_stamped_cmd_vel")
+
+
+@pytest.mark.parametrize("path", CONFIGS, ids=lambda p: str(p.relative_to(ROOT)))
+def test_velocity_commands_are_stamped(path):
+    # Contract 2.0 (ADR 0007): every cmd_vel topic is TwistStamped. A node set to
+    # Twist never connects to the others, and the rover doesn't move.
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    for node, value in data.items():
+        params = value.get("ros__parameters", {}) if isinstance(value, dict) else {}
+        for flag in STAMPED_FLAGS:
+            assert params.get(flag, True) is True, f"{node}: {flag} must be true"

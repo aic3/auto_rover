@@ -73,10 +73,10 @@ A node you start by hand without the remaps listens on the empty `/tf`, and it r
 
 ### Driving one rover by hand
 
-Velocity commands are `geometry_msgs/TwistStamped` ([ADR 0007](../docs/adr/0007-stamped-velocity-commands.md)), so tell the keyboard teleop to stamp them, and publish to the teleop input:
+Velocity commands are `geometry_msgs/TwistStamped` ([ADR 0007](../docs/adr/0007-stamped-velocity-commands.md)), so tell the keyboard teleop to stamp them in `base_footprint`, and publish to the teleop input. This is for the sim, so it runs on sim time. On a real rover, leave out `use_sim_time` and sync your clock with the Pi first:
 
 ```bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r __ns:=/rover_1 -r cmd_vel:=cmd_vel/teleop -p stamped:=true -p frame_id:=base_link
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r __ns:=/rover_1 -r cmd_vel:=cmd_vel/teleop -p stamped:=true -p frame_id:=base_footprint -p use_sim_time:=true
 ```
 
 twist_mux gives teleop the highest priority, and the collision monitor still stops the rover short of obstacles.
