@@ -1,0 +1,7 @@
+{
+  "name": "TwinRover.Sim.Sensors",
+  "rootNamespace": "TwinRover.Sim.Sensors",
+  "references": ["TwinRover.Sim.Core", "TwinRover.Sim.Robot"],
+  "autoReferenced": true,
+  "noEngineReferences": false
+}

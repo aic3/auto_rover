@@ -1,6 +1,6 @@
 // Put this on the root of a rover imported with the URDF Importer. It loads the
 // robot profile, connects the ROS bridge, and sets up the clock and the drive
-// twin. Sensor twins attach here as they're written.
+// twin. SensorRig, in the Sensors assembly, adds the sensor twins.
 using TwinRover.Sim.Bridge;
 using TwinRover.Sim.Core;
 using UnityEngine;
@@ -15,6 +15,7 @@ namespace TwinRover.Sim.Robot
         public float wheelSign = 1f;
 
         public RobotProfile Profile { get; private set; }
+        public IRosBridge Bridge => bridge;
         IRosBridge bridge;
 
         void Awake()
