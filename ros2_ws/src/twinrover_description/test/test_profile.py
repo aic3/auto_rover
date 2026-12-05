@@ -216,7 +216,16 @@ def test_writing_unity_profiles_removes_stale_ones(tmp_path):
     write(tmp_path / "profiles", "a.yaml", minimal(name="a"))
     out = tmp_path / "out"
     out.mkdir()
-    (out / "renamed_away.json").write_text("{}")
+    (out / "renamed_away.json").write_text('{"name": "renamed_away", "profile_path": "renamed_away.yaml"}')
+    (out / "renamed_away.json.meta").write_text("guid: 0")
+    (out / "package.json").write_text('{"name": "com.twinrover.sim"}')   # not ours: must survive
     (out / "notes.txt").write_text("not a profile")
     prof.write_unity_profiles(tmp_path / "profiles", out)
-    assert sorted(p.name for p in out.iterdir()) == ["a.json", "notes.txt"]
+    assert sorted(p.name for p in out.iterdir()) == ["a.json", "notes.txt", "package.json"]
+
+
+def test_unity_takes_one_profiles_directory(tmp_path, capsys):
+    write(tmp_path / "profiles", "a.yaml", minimal(name="a"))
+    with pytest.raises(SystemExit):
+        prof.main([str(tmp_path / "profiles"), str(tmp_path / "profiles"), "--unity", str(tmp_path / "out")])
+    assert "--unity takes one profiles directory" in capsys.readouterr().err

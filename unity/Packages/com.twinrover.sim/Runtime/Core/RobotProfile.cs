@@ -50,12 +50,27 @@ namespace TwinRover.Sim.Core
             JObject raw;
             try { raw = JObject.Parse(json); }
             catch (JsonReaderException e) { throw new ProfileException("not a JSON profile: " + e.Message); }
-            var version = (int?)raw["schema_version"];
-            if (version != SupportedSchema)
-                throw new ProfileException($"{(string)raw["name"]}: schema_version {version?.ToString() ?? "missing"}, expected {SupportedSchema}");
-            var profile = raw.ToObject<RobotProfile>(JsonSerializer.Create(Settings));
+            var label = raw["name"]?.Type == JTokenType.String ? (string)raw["name"] : "profile";
+            // Only a whole number counts: 1.0, "1" and 0.6 are not schema 1.
+            var version = raw["schema_version"];
+            if (version == null || version.Type != JTokenType.Integer || (long)version != SupportedSchema)
+                throw new ProfileException($"{label}: schema_version {version?.ToString(Formatting.None) ?? "missing"}, expected {SupportedSchema}");
+
+            RobotProfile profile;
+            try { profile = raw.ToObject<RobotProfile>(JsonSerializer.Create(Settings)); }
+            catch (System.Exception e) when (e is JsonException || e is System.ArgumentException || e is System.FormatException)
+            {
+                throw new ProfileException($"{label}: {e.Message}");
+            }
+            profile.Sensors ??= new Dictionary<string, SensorSpec>();
+            profile.EnabledSensorNames ??= new List<string>();
             foreach (var entry in profile.Sensors) entry.Value.Name = entry.Key;
-            foreach (var name in profile.EnabledSensorNames) profile.Sensor(name);
+
+            // The loader's list gives the order. It must name exactly the enabled sensors.
+            var enabled = profile.Sensors.Where(s => s.Value.Enabled).Select(s => s.Key);
+            if (!new HashSet<string>(enabled).SetEquals(profile.EnabledSensorNames))
+                throw new ProfileException($"{label}: enabled_sensors [{string.Join(", ", profile.EnabledSensorNames)}] " +
+                                           $"doesn't match the sensors with enabled: true [{string.Join(", ", enabled.OrderBy(n => n, System.StringComparer.Ordinal))}]");
             return profile;
         }
     }
@@ -90,23 +105,34 @@ namespace TwinRover.Sim.Core
         /// <summary>The sensor's params as the profile gives them. Each twin reads its own keys.</summary>
         public JObject Params = new JObject();
 
-        /// <summary>params.key as T, or fallback when the profile leaves it out or sets it to null.</summary>
+        /// <summary>
+        /// params.key as T, or fallback when the profile leaves it out or sets it to null.
+        /// A scalar T is checked: a fraction for an integer type, a number outside an
+        /// enum, or a value that doesn't fit is a ProfileException naming the key.
+        /// Elements of an array or list T aren't checked for fractions.
+        /// </summary>
         public T Param<T>(string key, T fallback)
         {
             var token = Params[key];
             if (token == null || token.Type == JTokenType.Null) return fallback;
+            var type = System.Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
             // ToObject would round 12.7 to 13 for an int without a word.
-            if (token.Type == JTokenType.Float && IsInteger(typeof(T)) && (double)token % 1 != 0)
+            if (token.Type == JTokenType.Float && IsInteger(type) && (double)token % 1 != 0)
                 throw new ProfileException($"sensors.{Name}.params.{key}: {token} isn't a whole number");
-            try { return token.ToObject<T>(); }
-            catch (System.Exception e) when (e is JsonException || e is System.ArgumentException || e is System.FormatException || e is System.InvalidCastException)
+            T value;
+            try { value = token.ToObject<T>(); }
+            catch (System.Exception e) when (!(e is ProfileException))
             {
-                throw new ProfileException($"sensors.{Name}.params.{key}: can't read {token} as {typeof(T).Name}");
+                throw new ProfileException($"sensors.{Name}.params.{key}: can't read {token} as {type.Name}");
             }
+            if (type.IsEnum && value != null && !System.Enum.IsDefined(type, value))
+                throw new ProfileException($"sensors.{Name}.params.{key}: {token} isn't a {type.Name}");
+            return value;
         }
 
         static bool IsInteger(System.Type t) =>
-            t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(byte) || t == typeof(uint);
+            t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(sbyte) ||
+            t == typeof(uint) || t == typeof(ulong) || t == typeof(ushort) || t == typeof(byte);
     }
 
     public sealed class ProfileException : System.Exception

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using TwinRover.Sim.Core;
 using Xunit;
 
@@ -159,9 +160,45 @@ public class RobotProfileTests
     public void MissingParamFallsBack() =>
         Assert.Equal(7, Load("twinrover_v1").Sensors["imu"].Param("no_such_key", 7));
 
+    [Theory]
+    [InlineData("2")]
+    [InlineData("1.0")]
+    [InlineData("0.6")]
+    [InlineData("\"1\"")]
+    [InlineData("\"abc\"")]
+    [InlineData("[1]")]
+    [InlineData("true")]
+    public void RejectsAnythingButSchemaOne(string version)
+    {
+        var e = Assert.Throws<ProfileException>(() => RobotProfile.FromJson($"{{\"schema_version\": {version}, \"name\": \"x\"}}"));
+        Assert.Contains($"x: schema_version {version}, expected 1", e.Message);
+    }
+
+    static string V1WithChange(string path, JToken value)
+    {
+        var raw = JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Profiles", "twinrover_v1.json")));
+        raw.SelectToken(path).Replace(value);
+        return raw.ToString();
+    }
+
     [Fact]
-    public void RejectsAnotherSchema() =>
-        Assert.Throws<ProfileException>(() => RobotProfile.FromJson("{\"schema_version\": 2, \"name\": \"x\"}"));
+    public void ABadLayoutIsAProfileError()
+    {
+        var e = Assert.Throws<ProfileException>(() => RobotProfile.FromJson(V1WithChange("geometry", new JArray(1, 2))));
+        Assert.StartsWith("twinrover_v1: ", e.Message);
+    }
+
+    [Fact]
+    public void EnabledSensorsMustMatchTheList()
+    {
+        var e = Assert.Throws<ProfileException>(() => RobotProfile.FromJson(V1WithChange("sensors.lidar.enabled", false)));
+        Assert.Contains("doesn't match the sensors with enabled: true", e.Message);
+    }
+
+    [Fact]
+    public void NullSensorsAreAnError() =>
+        // enabled_sensors still names sensors, so an empty sensors map doesn't match it.
+        Assert.Throws<ProfileException>(() => RobotProfile.FromJson(V1WithChange("sensors", JValue.CreateNull())));
 
     [Fact]
     public void ANewerLayoutGetsTheSchemaErrorNotAParseError()
@@ -201,5 +238,16 @@ public class RobotProfileTests
         lidar.Params["range_max"] = "far";
         e = Assert.Throws<ProfileException>(() => lidar.Param("range_max", 0.0));
         Assert.Contains("sensors.lidar.params.range_max", e.Message);
+
+        lidar.Params["n"] = 12.7;
+        Assert.Throws<ProfileException>(() => lidar.Param<int?>("n", null));
+        Assert.Throws<ProfileException>(() => lidar.Param<ulong>("n", 0));
+        lidar.Params["n"] = 30_000_000_000;
+        e = Assert.Throws<ProfileException>(() => lidar.Param("n", 0));
+        Assert.Contains("sensors.lidar.params.n", e.Message);
+        lidar.Params["n"] = 7;
+        Assert.Throws<ProfileException>(() => lidar.Param("n", Reliability.Reliable));
+        lidar.Params["n"] = "BestEffort";
+        Assert.Equal(Reliability.BestEffort, lidar.Param("n", Reliability.Reliable));
     }
 }

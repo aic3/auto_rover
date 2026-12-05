@@ -178,15 +178,28 @@ def unity_profiles(directory):
 
 
 def write_unity_profiles(directory, out_dir):
-    """Write every profile as JSON into out_dir, and delete JSON there for profiles that no longer exist."""
+    """Write every profile as JSON into out_dir, and delete the JSON we wrote there for profiles that no longer exist.
+
+    Only files that look generated (a JSON object with profile_path) are deleted, so
+    a wrong out_dir can't take package.json with it. Unity's .meta beside each goes too.
+    """
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     profiles = unity_profiles(directory)
     for stale in out.glob("*.json"):
-        if stale.name not in profiles:
+        if stale.name not in profiles and _is_generated(stale):
             stale.unlink()
+            stale.with_name(stale.name + ".meta").unlink(missing_ok=True)
     for name, text in profiles.items():
         (out / name).write_text(text, encoding="utf-8")
+
+
+def _is_generated(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and "profile_path" in data
 
 
 def write_resolved(path, out_path):
@@ -225,8 +238,10 @@ def main(argv=None):
         return 0
 
     if args.unity:
-        for directory in args.profiles:
-            write_unity_profiles(directory, args.unity)
+        # One folder: it covers its subfolders, and a second call would delete the first one's JSON.
+        if len(args.profiles) != 1 or not os.path.isdir(args.profiles[0]):
+            parser.error("--unity takes one profiles directory, e.g. profiles")
+        write_unity_profiles(args.profiles[0], args.unity)
         return 0
 
     if args.check:
