@@ -182,7 +182,7 @@ def test_nav2_servers_skip_the_lifecycle_bond(v1, node):
 
 
 def test_the_collision_monitor_skips_the_lifecycle_bond():
-    path = pathlib.Path(params.__file__).resolve().parent.parent / "config" / "base" / "collision_monitor.yaml"
+    path = SHARE / "config" / "base" / "collision_monitor.yaml"
     config = yaml.safe_load(path.read_text())
     assert config["/**/collision_monitor"]["ros__parameters"]["bond_heartbeat_period"] == 0.0
 
