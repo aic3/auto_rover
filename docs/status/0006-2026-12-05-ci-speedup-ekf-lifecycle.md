@@ -6,7 +6,7 @@
 
 ## Accomplished
 
-- **The `ros2-build` job is about a minute and a half faster.** Over the five jobs before this stage it took 261–292 s. The three that passed on this branch took 175–205 s.
+- **The `ros2-build` job is about a minute and a half faster.** Over the five jobs before this stage it took 261–292 s. The four that passed on this branch took 175–225 s, and the slowest ran at the same time as another job.
 - **One `apt-get` call for the dependencies.** `rosdep install` made 15 calls, one per key, at about 1.5 s each. CI now takes the missing packages from `rosdep install --simulate` and installs them in one call, without Recommends, docs or man pages, and with no fsync. `rosdep check` confirms nothing is missing. slam_toolbox depends on rviz, and skipping Recommends cut its batch from 520 packages (639 MB) to 466 (546 MB). The install step went from 103–132 s to 54–83 s, and about 14–34 s of that is the download, which varies from run to run.
 - **The smoke test stops launch cleanly.** Bash starts a background job with SIGINT ignored, and launch inherited that. So our SIGINT did nothing, every stop waited 10 s for TERM, and launch never ran its clean shutdown. The script now runs launch from a subshell that restores SIGINT. A launch without Nav2 stops in 1 s instead of 11 s, and one with Nav2 in 6 to 8 s. In `ros:lyrical-ros-base`, a group SIGINT stops launch in under 0.6 s with exit 0 and no processes left.
 - **Bringup works with robot_localization 3.11.** It reached Lyrical on 2026-12-05, and its EKF is now a lifecycle node that starts unconfigured (upstream cra-ros-pkg/robot_localization#959). On this branch's first commit, `odometry/filtered` had no publisher and the smoke test failed. Bringup now starts the EKF as a `LifecycleNode` with `autostart=True`, as upstream's own `ekf.launch.py` does. `twinrover_bringup` asks for 3.11 or newer, and the smoke test checks that the EKF is `active`.
@@ -17,11 +17,12 @@
 - `smoke_bringup.sh` runs launch from a subshell with `trap - INT`, and checks `ekf_filter_node|active` on every profile, so each run has one more check (12 without Nav2, 20 with it, 26 with Nav2 and sim time).
 - `bringup.launch.py` starts the EKF as a `LifecycleNode`. It has no bond, so it can't join a lifecycle manager, and launch steps it to active once.
 - Tests on 293dd3d: `colcon test` ran 148 tests with 0 failures and 2 skipped. The smoke test passed on all four profiles, and slam_toolbox came back 9 s and 12 s after the kill. Python tests: 142 passed and 3 skipped, plus 29 tool tests.
-- Review: one review and one re-review, 4 findings.
+- Review: one review and two re-reviews, 5 findings.
   - F1: the first batched install passed every rosdep key to apt, so apt upgraded 13 ROS packages the image already had, such as `launch_ros` 0.29.9 to 0.29.10, past their own dependencies. CI doesn't source `/opt/ros` before that step, so `--ignore-src` didn't skip them. Fixed in d33c31f with `--simulate`. The install now upgrades 2 packages, neither from ROS.
   - F2: the CHANGELOG said every launch stops in 1 s. Fixed: 1 s without Nav2, 6 to 8 s with it.
   - F3: the PR's "before" numbers named the wrong job. The description now gives ranges over five jobs.
   - F4: a bash subshell replaces the Python wrapper that restored SIGINT.
+  - F5: the head run (225 s) fell outside the time range we first gave. The ranges now cover all four runs.
 - The PR is about 30 added lines, well inside our 400-line guide.
 
 ## Roadmap
