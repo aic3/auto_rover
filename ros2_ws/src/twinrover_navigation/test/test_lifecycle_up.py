@@ -57,7 +57,6 @@ def test_reports_active(tmp_path, with_pid):
     assert "is active" in result.stdout
 
 
-
 # The first configure call hangs for 30 s. "reply": the node configures, but
 # the reply never comes, as in CI run 47547347257. "request": the call never
 # reaches the node, as after a respawn when it can go to the dead process's

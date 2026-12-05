@@ -3,11 +3,11 @@
 #
 #   lifecycle_up.sh /rover_1/slam_toolbox [PID]
 #
-# The launch files run this each time the process of slam_toolbox or the
-# collision monitor starts. slam_toolbox can't bond to a lifecycle manager yet
-# (slam_toolbox#921). The collision monitor could, but a Nav2 lifecycle
-# manager sends each transition once and waits for the reply, so one lost
-# reply leaves the node short of active. Every call here has a 5 s timeout.
+# The launch files run this each time the process of a lifecycle node starts:
+# slam_toolbox, the collision monitor and the Nav2 servers. slam_toolbox can't
+# bond to a lifecycle manager yet (slam_toolbox#921). The others could, but a
+# Nav2 lifecycle manager sends each transition once and waits for the reply,
+# so one lost reply leaves that node and every node after it short of active. Every call here has a 5 s timeout.
 # Right after a respawn, the dead process's change_state service can stay in
 # the ROS graph until its lease runs out, and a reply can also be lost while
 # DDS discovery catches up, so we retry instead of waiting.
