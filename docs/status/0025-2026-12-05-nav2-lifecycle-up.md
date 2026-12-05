@@ -1,7 +1,7 @@
 # Status review 0025: The Nav2 servers come up with lifecycle_up.sh
 
 - **Date:** 2026-12-05
-- **Stage:** [aic3/auto_rover#74](https://github.com/aic3/auto_rover/pull/74), 5 commits (4 of code, tests and docs, and this review), 13 files, +79 and -59 lines before this review
+- **Stage:** [aic3/auto_rover#74](https://github.com/aic3/auto_rover/pull/74), 6 commits (5 of code, tests and docs, and this review), 13 files, before this review
 - **Previous review:** [0024](0024-2026-12-05-unity-tof-twin.md)
 
 ## Accomplished
@@ -19,19 +19,22 @@
 - `docs/iterations.md` ticks the iteration 2 item to bring the Nav2 servers up with `lifecycle_up.sh`, and drops the item to move slam_toolbox back under a manager, since none is left.
 - Carry-over from the PR 62 review, F6: the extra blank line in `test_lifecycle_up.py` is gone.
 - Tests on df47a0a in CI (run 47580251194): all 6 jobs passed. 163 Python tests passed and 3 skipped (5 new), 51 tool tests passed and 5 skipped, 6 coupon tests passed in the `cad` job, 196 dotnet tests passed, the compile check built with 0 warnings and 0 errors, and the ROS 2 build job ran 170 tests with 2 skipped and 0 failures, then passed bringup for all 4 profiles.
-- Review: one review and two re-reviews, 6 findings.
+- `lifecycle_up.sh` takes a third argument, a node that must be active first, and waits for it with no deadline before it sends activate. `bt_navigator` waits for the planner. A new test in `test_lifecycle_up.py` checks that no activate goes out early and that the wait doesn't count toward the limit, and each of 2 one-line breaks of the script fails it.
+- Review: one review and three re-reviews, 8 findings.
   - F1: the smoke test accepted inactive for `behavior_server` and `bt_navigator`. `behavior_server` is checked as active now. Checking `bt_navigator` as active failed on 37e9680 and showed why it can't be in CI (see Risks), so it stays at configured, with the reason in the script.
   - F2: the slam_toolbox item asked to turn on a bond nothing would read. It's gone, and the comments say no manager runs.
   - F3: the servers published bond heartbeats nothing read. They're off.
   - F4: three edited comments ran past 100 characters. They're rewrapped.
   - F5: the new collision monitor test found its YAML through `params.__file__`, which points into the install tree under `colcon test`, so `ros2-build` failed on cd6e534. It uses `SHARE` now.
   - F6: the `configured` check kind looked unused after F1. `bt_navigator` uses it again, and its comment says so.
+  - F7: `bt_navigator` couldn't reach active in CI, which F1's check made fail. It's checked as configured again.
+  - F8: `lifecycle_up.sh` gave up on `bt_navigator` after 120 s, so if TF came later than that, it would stay inactive and reject every goal. It now waits for the planner with no deadline.
 
 ## Risks
 
-- **`bt_navigator` never reaches active in CI.** Loading its tree waits for the planner's `is_path_valid` service, which the planner offers only once it's active, and that needs TF. The old manager never activated it in CI either. In the sim, the planner gets TF and `lifecycle_up.sh` retries `bt_navigator` until it's active, but we haven't seen that happen. The first gate run in Unity will show it.
+- **`bt_navigator` never reaches active in CI.** Loading its tree needs the planner's `is_path_valid` service, which the planner offers only once it's active, and that needs TF. The old manager never activated it in CI either. In the sim, `lifecycle_up.sh` activates it once the planner is active, but we haven't seen that happen. The first gate run in Unity will show it.
 - A lost reply is intermittent. One green run shows the servers come up and that `lifecycle_up.sh` brings one back, not that a lost reply can never stall bringup.
-- `lifecycle_up.sh` gives up after 120 s. In the sim, if TF takes longer than that, the controller or planner would stay inactive until its process restarts.
+- `lifecycle_up.sh` stops asking after 120 s. A controller or planner activate already sent keeps waiting on TF inside the node, so we expect it to finish when TF comes, but we haven't seen that with TF arriving after 120 s.
 
 ## Blocked on the owner
 
