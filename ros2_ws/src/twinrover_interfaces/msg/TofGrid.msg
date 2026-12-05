@@ -7,4 +7,4 @@ uint8 cols
 float32 fov_deg             # square field of view
 float32 range_max           # meters
 float32[] ranges            # meters, length rows*cols; NaN = no valid target
-uint8[] status              # per-zone status from the driver; 0 = valid
+uint8[] status              # per-zone status from the driver; 0 = valid, 255 = no target within range_max (contract 2.2)

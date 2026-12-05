@@ -111,6 +111,17 @@ namespace TwinRover.Sim.Core
         public double[] LinearAccelerationCovariance = new double[9];
     }
 
+    /// <summary>twinrover_interfaces/TofGrid, from the ToF twins on tof/left and tof/right.</summary>
+    public sealed class TofGridMsg : IRosMessage
+    {
+        public string RosType => "twinrover_interfaces/TofGrid";
+        public Header Header;
+        public byte Rows, Cols;
+        public float FovDeg, RangeMax;
+        public float[] Ranges = Array.Empty<float>();
+        public byte[] Status = Array.Empty<byte>();
+    }
+
     /// <summary>std_msgs/Bool, as the bumper twin publishes on bumper.</summary>
     public sealed class BoolMsg : IRosMessage
     {
