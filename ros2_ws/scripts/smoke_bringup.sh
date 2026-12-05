@@ -92,8 +92,7 @@ trap stop_launch EXIT
 # or Twist (the exact message type). For a lifecycle node, it is active: a
 # configured but inactive collision monitor has its topics yet drops every
 # command. configured accepts inactive too, for the Nav2 nodes that wait on TF.
-# action checks that an action server exists. unused checks that a topic has
-# no publishers and no subscribers, or doesn't exist.
+# action checks that an action server exists.
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
 check_ok() {
@@ -116,13 +115,6 @@ check_ok() {
   if [ "$2" = action ]; then
     info="$(timeout 10 ros2 action list 2>/dev/null || true)"
     grep -Fxq "$1" <<<"$info"
-    return
-  fi
-  if [ "$2" = unused ]; then
-    info="$(timeout 10 ros2 topic info "$1" 2>&1 || true)"
-    grep -q "Unknown topic" <<<"$info" && return
-    grep -Eq '^[[:space:]]*Publisher count:[[:space:]]*0$' <<<"$info" &&
-      grep -Eq '^[[:space:]]*Subscription count:[[:space:]]*0$' <<<"$info"
     return
   fi
   case "$2" in
@@ -211,7 +203,6 @@ report() {
       active|configured) echo "  $name is not $what" >&2 ;;
       action) echo "  $name is not an action server" >&2 ;;
       sim_time) echo "  $name doesn't have use_sim_time set" >&2 ;;
-      unused) echo "  $name has a publisher or a subscriber, so a node is missing the TF remaps (ADR 0006)" >&2 ;;
       *) echo "  $name needs a $what" >&2 ;;
     esac
   done
@@ -234,16 +225,28 @@ report() {
 wait_for "${checks[@]}" || report
 echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
 
-# Each rover's TF stays under its namespace (ADR 0006), so nothing may publish
-# or listen on the global topics. A node without the remaps would. These run
-# once, after every node above is up, because an empty topic passes at once
-# and wait_for would never look again.
-missing=()
-for check in "/tf|unused" "/tf_static|unused"; do
-  check_ok "${check%%|*}" "${check#*|}" || missing+=("$check")
-done
-[ "${#missing[@]}" -eq 0 ] || report
-echo "ok  $profile: nothing on /tf or /tf_static"
+# Each rover's TF stays on /<namespace>/tf and /<namespace>/tf_static (ADR
+# 0006). A node without the remaps would use /tf, and a node in a nested
+# namespace, such as a costmap, would use /<namespace>/<node>/tf. This runs
+# once, after every node above is up, because a missing topic would pass at
+# once and wait_for would never look again. The list must hold our own tf, so
+# a list call that times out can't pass.
+topics="$(timeout 10 ros2 topic list 2>/dev/null || true)"
+stray="$(grep -E '/tf(_static)?$' <<<"$topics" | grep -vFx -e "/$namespace/tf" -e "/$namespace/tf_static" || true)"
+if ! grep -Fxq "/$namespace/tf" <<<"$topics"; then
+  echo "FAIL  $profile: /$namespace/tf isn't in the topic list" >&2
+  echo "--- topics ---" >&2; echo "$topics" >&2
+  exit 1
+fi
+if [ -n "$stray" ]; then
+  echo "FAIL  $profile: TF topics outside /$namespace, so a node is missing the TF remaps (ADR 0006):" >&2
+  for topic in $stray; do
+    echo "--- ros2 topic info -v $topic ---" >&2; timeout 10 ros2 topic info -v "$topic" >&2 || true
+  done
+  echo "--- topics ---" >&2; echo "$topics" >&2
+  exit 1
+fi
+echo "ok  $profile: TF only on /$namespace/tf and /$namespace/tf_static"
 if [ "$navigation" = true ]; then
   # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
   # brings it back after a crash. Kill it once and check that it does.

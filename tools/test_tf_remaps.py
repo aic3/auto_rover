@@ -12,14 +12,19 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "ros2_ws" / "src"
-FILES = sorted([*SRC.glob("*/launch/*.py"), *SRC.glob("*/*/*.py")])
+FILES = sorted(SRC.rglob("*.py"))
 NODE_TYPES = {"Node", "LifecycleNode", "ComposableNodeContainer"}
 
 
 def node_calls(path):
     tree = ast.parse(path.read_text(encoding="utf-8"))
     return [call for call in ast.walk(tree)
-            if isinstance(call, ast.Call) and getattr(call.func, "id", None) in NODE_TYPES]
+            if isinstance(call, ast.Call) and _name(call.func) in NODE_TYPES]
+
+
+def _name(func):
+    """`Node` for both `Node(...)` and `launch_ros.actions.Node(...)`."""
+    return getattr(func, "id", None) or getattr(func, "attr", None)
 
 
 def uses_tf_remaps(call):
@@ -32,7 +37,9 @@ def uses_tf_remaps(call):
 
 
 def test_there_are_nodes_to_check():
-    assert sum(len(node_calls(path)) for path in FILES) >= 8
+    # The node calls in our launch code today. Update this when you add or
+    # remove one. A lower count means the file list stopped matching.
+    assert sum(len(node_calls(path)) for path in FILES) == 8
 
 
 @pytest.mark.parametrize("path", [p for p in FILES if node_calls(p)], ids=lambda p: str(p.relative_to(ROOT)))
