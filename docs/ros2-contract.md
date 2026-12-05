@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.1.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.2.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -27,7 +27,7 @@
 | Topic | Type | Real source | Sim source | Since |
 | --- | --- | --- | --- | --- |
 | `scan` | sensor_msgs/LaserScan | LD19 driver | Unity lidar twin | 1.0 |
-| `tof/left`, `tof/right` | twinrover_interfaces/TofGrid | ESP32 | Unity ToF twin | 1.0 |
+| `tof/left`, `tof/right` | twinrover_interfaces/TofGrid | ESP32 | Unity ToF twin | 1.0, status 255 (no target) defined in 2.2 |
 | `imu/data` | sensor_msgs/Imu | ESP32 | Unity IMU twin | 1.0 |
 | `wheel/odom` | nav_msgs/Odometry | ESP32 encoders | Unity wheel joints | 1.0 |
 | `joint_states` | sensor_msgs/JointState | ESP32 | Unity | 1.0 |

@@ -48,7 +48,7 @@ namespace TwinRover.Sim.Core.Sensors
 
     public sealed class TofGrid
     {
-        /// <summary>The status for a zone with no target within range_max. 0 is valid.</summary>
+        /// <summary>The status for a zone with no target within range_max (contract 2.2). 0 is valid.</summary>
         public const byte NoTarget = 255;
 
         public readonly TofSettings Settings;
