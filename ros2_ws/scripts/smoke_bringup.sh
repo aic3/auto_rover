@@ -136,6 +136,7 @@ checks=(
   "/$namespace/cmd_vel_mux|subscriber"
   "/$namespace/cmd_vel|publisher"
   "/$namespace/cmd_vel|Twist"
+  "/$namespace/ekf_filter_node|active"
   "/$namespace/collision_monitor|active"
 )
 if [ "$navigation" = true ]; then
