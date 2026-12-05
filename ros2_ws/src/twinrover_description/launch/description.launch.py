@@ -40,11 +40,13 @@ def _launch(context):
             executable="robot_state_publisher",
             namespace=namespace,
             parameters=[{"robot_description": urdf}],
+            remappings=launch_args.remaps(),
         )
     ]
     if use_jsp:
         # Sim-free viewing only; on the rover the firmware publishes joint_states.
-        nodes.append(Node(package="joint_state_publisher", executable="joint_state_publisher", namespace=namespace))
+        nodes.append(Node(package="joint_state_publisher", executable="joint_state_publisher", namespace=namespace,
+                          remappings=launch_args.remaps()))
     return nodes
 
 

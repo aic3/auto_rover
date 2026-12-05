@@ -1,6 +1,6 @@
 # 0006. Each rover has its own TF topics, with the same frame names on every rover
 
-- **Status:** Proposed
+- **Status:** Accepted (by the repo owner on 2026-12-05)
 - **Date:** 2026-12-05
 
 ## Context

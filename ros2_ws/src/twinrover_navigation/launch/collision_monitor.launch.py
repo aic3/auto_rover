@@ -35,6 +35,7 @@ def _launch(context):
             namespace=namespace,
             # Later entries win, so the profile's values go last.
             parameters=[*files, params.collision_monitor(profile)],
+            remappings=launch_args.remaps(),
             # After a crash the lifecycle manager waits up to 10 s for the
             # node to come back, then configures and activates it again.
             respawn=True,

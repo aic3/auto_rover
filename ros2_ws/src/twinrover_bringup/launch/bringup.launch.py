@@ -52,6 +52,7 @@ def _launch(context):
         name="ekf_filter_node",
         namespace=namespace,
         parameters=layered("ekf.yaml", environment),
+        remappings=launch_args.remaps(),
         autostart=True,
     )
 
@@ -60,7 +61,7 @@ def _launch(context):
         executable="twist_mux",
         namespace=namespace,
         parameters=layered("twist_mux.yaml", environment),
-        remappings=[("cmd_vel_out", "cmd_vel_mux")],
+        remappings=launch_args.remaps(("cmd_vel_out", "cmd_vel_mux")),
     )
 
     # Turns cmd_vel_mux into cmd_vel, so it runs whatever is in control.

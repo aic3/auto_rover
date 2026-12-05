@@ -92,7 +92,8 @@ trap stop_launch EXIT
 # or Twist (the exact message type). For a lifecycle node, it is active: a
 # configured but inactive collision monitor has its topics yet drops every
 # command. configured accepts inactive too, for the Nav2 nodes that wait on TF.
-# action checks that an action server exists.
+# action checks that an action server exists. unused checks that a topic has
+# no publishers and no subscribers, or doesn't exist.
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
 check_ok() {
@@ -117,6 +118,13 @@ check_ok() {
     grep -Fxq "$1" <<<"$info"
     return
   fi
+  if [ "$2" = unused ]; then
+    info="$(timeout 10 ros2 topic info "$1" 2>&1 || true)"
+    grep -q "Unknown topic" <<<"$info" && return
+    grep -Eq '^[[:space:]]*Publisher count:[[:space:]]*0$' <<<"$info" &&
+      grep -Eq '^[[:space:]]*Subscription count:[[:space:]]*0$' <<<"$info"
+    return
+  fi
   case "$2" in
     publisher) pattern='Publisher count:[[:space:]]*[1-9]' ;;
     subscriber) pattern='Subscription count:[[:space:]]*[1-9]' ;;
@@ -131,6 +139,8 @@ checks=(
   "/$namespace/robot_description|publisher"
   "/$namespace/joint_states|publisher"
   "/$namespace/odometry/filtered|publisher"
+  "/$namespace/tf|publisher"
+  "/$namespace/tf_static|publisher"
   "/$namespace/wheel/odom|subscriber"
   "/$namespace/cmd_vel/nav|subscriber"
   "/$namespace/e_stop|subscriber"
@@ -201,6 +211,7 @@ report() {
       active|configured) echo "  $name is not $what" >&2 ;;
       action) echo "  $name is not an action server" >&2 ;;
       sim_time) echo "  $name doesn't have use_sim_time set" >&2 ;;
+      unused) echo "  $name has a publisher or a subscriber, so a node is missing the TF remaps (ADR 0006)" >&2 ;;
       *) echo "  $name needs a $what" >&2 ;;
     esac
   done
@@ -222,6 +233,17 @@ report() {
 
 wait_for "${checks[@]}" || report
 echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
+
+# Each rover's TF stays under its namespace (ADR 0006), so nothing may publish
+# or listen on the global topics. A node without the remaps would. These run
+# once, after every node above is up, because an empty topic passes at once
+# and wait_for would never look again.
+missing=()
+for check in "/tf|unused" "/tf_static|unused"; do
+  check_ok "${check%%|*}" "${check#*|}" || missing+=("$check")
+done
+[ "${#missing[@]}" -eq 0 ] || report
+echo "ok  $profile: nothing on /tf or /tf_static"
 if [ "$navigation" = true ]; then
   # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
   # brings it back after a crash. Kill it once and check that it does.

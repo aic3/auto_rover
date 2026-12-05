@@ -10,6 +10,8 @@ from launch.actions import ExecuteProcess, RegisterEventHandler
 from launch.event_handlers import OnProcessStart
 from launch_ros.actions import Node
 
+from twinrover_description import launch_args
+
 
 def lifecycle_manager(name, namespace, node_names):
     """A Nav2 lifecycle manager that configures, then activates, `node_names` in order."""
@@ -19,6 +21,7 @@ def lifecycle_manager(name, namespace, node_names):
         name=name,
         namespace=namespace,
         parameters=[{"autostart": True, "node_names": list(node_names)}],
+        remappings=launch_args.remaps(),
     )
 
 

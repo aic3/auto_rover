@@ -13,4 +13,4 @@ Short records of decisions that shape the project, so later changes know what th
 | [0003](0003-profiles-as-single-source-of-truth.md) | Robot profiles are the single source of truth | Accepted |
 | [0004](0004-gnss-as-optional-add-on.md) | No GNSS in v1; RTK GNSS is an optional add-on | Accepted |
 | [0005](0005-collision-monitor-without-a-lidar.md) | The collision monitor passes commands through on a rover with no lidar | Accepted |
-| [0006](0006-per-rover-tf-topics.md) | Each rover has its own TF topics, with the same frame names on every rover | Proposed |
+| [0006](0006-per-rover-tf-topics.md) | Each rover has its own TF topics, with the same frame names on every rover | Accepted |
