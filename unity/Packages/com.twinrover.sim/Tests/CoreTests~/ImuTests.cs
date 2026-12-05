@@ -37,16 +37,10 @@ public class ImuTests
                 p = new Vector3d(p.X + v.X * dt, p.Y + v.Y * dt, p.Z + v.Z * dt);
             }
             var t = 3 + k * dt;   // not starting at 0, as a scene that has run a while
-            model.Step(t, p, Compose(Yaw(yawRate * k * dt), q0), output);
+            model.Step(t, p, QuaternionMath.Multiply(Yaw(yawRate * k * dt), q0), output);
         }
         return output;
     }
-
-    static Quaterniond Compose(Quaterniond a, Quaterniond b) => new Quaterniond(
-        a.W * b.X + a.X * b.W + a.Y * b.Z - a.Z * b.Y,
-        a.W * b.Y - a.X * b.Z + a.Y * b.W + a.Z * b.X,
-        a.W * b.Z + a.X * b.Y - a.Y * b.X + a.Z * b.W,
-        a.W * b.W - a.X * b.X - a.Y * b.Y - a.Z * b.Z);
 
     static void Near(double expected, double actual, double tol = 1e-6) =>
         Assert.True(Math.Abs(expected - actual) <= tol, $"expected {expected}, got {actual}");
@@ -58,16 +52,42 @@ public class ImuTests
         Near(expected.Z, actual.Z, tol);
     }
 
+    static void SameRotation(Quaterniond expected, Quaterniond actual, double tol = 1e-9)
+    {
+        // q and -q are the same rotation.
+        var dot = expected.X * actual.X + expected.Y * actual.Y + expected.Z * actual.Z + expected.W * actual.W;
+        Near(1, Math.Abs(dot), tol);
+    }
+
     [Fact]
     public void SettingsComeFromTheProfile()
     {
         var profile = RobotProfile.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Profiles", "twinrover_v1.json")));
-        Assert.Equal(100, ImuSettings.FromSpec(profile.Sensors["imu"]).RateHz);
+        var s = ImuSettings.FromSpec(profile.Sensors["imu"]);
+        Assert.Equal(100, s.RateHz);
+        Assert.Equal(0.005, s.GyroNoiseStd);
+        Assert.Equal(0.05, s.AccelNoiseStd);
+        Assert.Equal(0.02, s.OrientationStd);
     }
+
+    [Fact]
+    public void EveryParamIsRead()
+    {
+        var s = ImuSettings.FromSpec(new SensorSpec { Type = "imu", Params = JObject.Parse(
+            "{\"rate_hz\": 200, \"gyro_noise_std\": 0.01, \"accel_noise_std\": 0.2, \"orientation_std\": 0.1}") });
+        Assert.Equal((200.0, 0.01, 0.2, 0.1), (s.RateHz, s.GyroNoiseStd, s.AccelNoiseStd, s.OrientationStd));
+    }
+
+    [Fact]
+    public void CovariancesAreTheSquaresOnTheDiagonal() =>
+        Assert.Equal(new[] { 0.04, 0, 0, 0, 0.04, 0, 0, 0, 0.04 }, ImuSettings.Diagonal(0.2).Select(v => Math.Round(v, 12)));
 
     [Theory]
     [InlineData("{\"rate_hz\": 0}")]
     [InlineData("{\"rate_hz\": -50}")]
+    [InlineData("{\"gyro_noise_std\": 0}")]      // the EKF would clamp 0 to 1e-9 and trust it completely
+    [InlineData("{\"accel_noise_std\": -0.1}")]
+    [InlineData("{\"orientation_std\": 0}")]
     public void ABadRateIsRejected(string json) =>
         Assert.Throws<ProfileException>(() => ImuSettings.FromSpec(new SensorSpec { Type = "imu", Params = JObject.Parse(json) }));
 
@@ -155,6 +175,76 @@ public class ImuTests
         const double pitch = 0.3, rate = 0.8;
         foreach (var s in Run(Model(), 10, yawRate: rate, start: Pitch(pitch)))
             Near(new Vector3d(-rate * Math.Sin(pitch), 0, rate * Math.Cos(pitch)), s.AngularVelocity);
+    }
+
+    [Fact]
+    public void AccelerationWhileTurningUsesTheOrientationAtEachSample()
+    {
+        // A world-frame push while yawing: the body sees it turn. A sample halfway
+        // between steps must use the halfway yaw, 0.01 rad from either step's.
+        const double rate = 1.0;
+        var samples = Run(Model(100), 12, accel: new Vector3d(2, 0, 0), yawRate: rate);
+        foreach (var s in samples)
+        {
+            var yaw = rate * (s.Time - 3);
+            Near(new Vector3d(2 * Math.Cos(yaw), -2 * Math.Sin(yaw), G), s.LinearAcceleration, 1e-9);
+        }
+        Assert.Contains(samples, s => Math.Abs((s.Time - 3) / 0.02 % 1 - 0.5) < 1e-6);
+    }
+
+    [Fact]
+    public void OrientationBetweenStepsTurnsInTheWorldFrame()
+    {
+        // Yawing about world z while pitched: the body-frame turn must be applied on the body's side.
+        const double pitch = 0.4, rate = 0.8;
+        foreach (var s in Run(Model(100), 12, yawRate: rate, start: Pitch(pitch)))
+            SameRotation(QuaternionMath.Multiply(Yaw(rate * (s.Time - 3)), Pitch(pitch)), s.Orientation);
+    }
+
+    [Fact]
+    public void AQuaternionWithItsSignFlippedIsTheSameRotation()
+    {
+        // Converting a Unity rotation can return -q for the same rotation. It mustn't read as a 2*pi turn.
+        var model = Model(50);
+        var output = new List<ImuSample>();
+        for (var k = 0; k < 8; k++)
+        {
+            var q = Yaw(0.5 * k * 0.02);
+            if (k % 2 == 1) q = new Quaterniond(-q.X, -q.Y, -q.Z, -q.W);
+            model.Step(k * 0.02, default, q, output);
+        }
+        Assert.Equal(6, output.Count);
+        foreach (var s in output) Near(new Vector3d(0, 0, 0.5), s.AngularVelocity);
+    }
+
+    [Fact]
+    public void ARepeatedStepTimeStartsOverInsteadOfDividingByZero()
+    {
+        var model = Model();
+        var output = new List<ImuSample>();
+        Run(model, 5);
+        Assert.Equal(0, model.Step(3.08, default, Quaterniond.Identity, output));   // Run's last step was at 3.08
+        // It starts over, so the jump to the origin doesn't poison the next readings.
+        Assert.Equal(0, model.Step(3.10, default, Quaterniond.Identity, output));
+        Assert.Equal(1, model.Step(3.12, default, Quaterniond.Identity, output));
+        Near(new Vector3d(0, 0, G), output.Single().LinearAcceleration);
+    }
+
+    [Fact]
+    public void AnOrientationThatIsNotUnitLengthIsNormalized()
+    {
+        var model = Model(50);
+        var output = new List<ImuSample>();
+        for (var k = 0; k < 4; k++)
+        {
+            var q = Yaw(0.5 * k * 0.02);
+            model.Step(k * 0.02, default, new Quaterniond(2 * q.X, 2 * q.Y, 2 * q.Z, 2 * q.W), output);
+        }
+        foreach (var s in output)
+        {
+            Near(new Vector3d(0, 0, 0.5), s.AngularVelocity);
+            Near(new Vector3d(0, 0, G), s.LinearAcceleration);
+        }
     }
 
     [Fact]

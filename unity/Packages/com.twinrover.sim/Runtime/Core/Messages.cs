@@ -98,7 +98,7 @@ namespace TwinRover.Sim.Core
         public Quaterniond Orientation = Quaterniond.Identity;
     }
 
-    /// <summary>sensor_msgs/Imu, from the IMU twin on imu/data. A covariance of all zeros means unknown (REP-145).</summary>
+    /// <summary>sensor_msgs/Imu, from the IMU twin on imu/data. Covariances are row-major 3x3.</summary>
     public sealed class ImuMsg : IRosMessage
     {
         public string RosType => "sensor_msgs/Imu";

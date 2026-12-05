@@ -27,5 +27,23 @@ namespace TwinRover.Sim.Core
             nextAt = now >= nextAt + Period ? now + Period : nextAt + Period;
             return true;
         }
+
+        /// <summary>
+        /// Adds every grid time since the last call, up to and including now, to
+        /// times, for a job that runs more often than it's called (the IMU above
+        /// the physics rate). The first call adds now. Unlike Due, it catches up
+        /// after a gap, so call Reset when a gap means the old grid no longer
+        /// applies. Use either Due or this on one schedule, not both.
+        /// </summary>
+        public int DueTimes(double now, System.Collections.Generic.List<double> times)
+        {
+            if (double.IsNegativeInfinity(nextAt)) nextAt = now;
+            var added = 0;
+            for (; now + Tolerance >= nextAt; nextAt += Period, added++) times.Add(nextAt);
+            return added;
+        }
+
+        /// <summary>Start a new grid on the next call.</summary>
+        public void Reset() => nextAt = double.NegativeInfinity;
     }
 }

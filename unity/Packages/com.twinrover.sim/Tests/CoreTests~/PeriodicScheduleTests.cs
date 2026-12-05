@@ -61,4 +61,27 @@ public class PeriodicScheduleTests
     [InlineData(double.NaN)]
     public void RejectsABadRate(double rate) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new PeriodicSchedule(rate));
+    [Fact]
+    public void DueTimesFillsTheGridAboveTheCallRate()
+    {
+        var s = new PeriodicSchedule(100);
+        var times = new System.Collections.Generic.List<double>();
+        Assert.Equal(1, s.DueTimes(3.00, times));   // the first call adds now
+        Assert.Equal(2, s.DueTimes(3.02, times));
+        Assert.Equal(2, s.DueTimes(3.04, times));
+        Assert.Equal(new[] { 3.00, 3.01, 3.02, 3.03, 3.04 }, times.ConvertAll(t => System.Math.Round(t, 9)));
+    }
+
+    [Fact]
+    public void DueTimesSkipsCallsBelowTheRateAndResetStartsANewGrid()
+    {
+        var s = new PeriodicSchedule(10);
+        var times = new System.Collections.Generic.List<double>();
+        for (var k = 0; k <= 50; k++) s.DueTimes(k * 0.02, times);
+        Assert.Equal(11, times.Count);   // 0.0, 0.1, ... 1.0
+        s.Reset();
+        times.Clear();
+        Assert.Equal(1, s.DueTimes(7.013, times));
+        Assert.Equal(7.013, times[0]);
+    }
 }
