@@ -2,10 +2,11 @@
 // knows about ROS-TCP-Connector, so swapping the transport means replacing it.
 // Messages cross as TwinRover.Sim.Core types and MessageMap converts them.
 //
-// ROS-TCP-Endpoint creates its ROS publishers with the default QoS, so this
-// bridge can't offer best effort or transient local. Latched topics (tf_static,
-// robot_description) use the connector's latch flag, and the caller should
-// republish them about once a second as well. Each unmet QoS is logged once.
+// ROS-TCP-Endpoint creates its ROS publishers and subscribers reliable and
+// volatile, so this bridge can't offer best effort or transient local. Latched
+// topics (tf_static, robot_description) still set the connector's latch flag,
+// but the endpoint ignores it on main-ros2 (54c1a64), so the caller must
+// republish them about once a second. Each unmet QoS is logged once.
 //
 // The connector unsubscribes a whole topic at once, so the bridge subscribes
 // each topic once and hands every message to the handlers still registered.
@@ -87,7 +88,7 @@ namespace TwinRover.Sim.Bridge
             else if (qos.Durability == Durability.TransientLocal)
                 unmet = subscribing
                     ? "ROS-TCP-Endpoint subscribes volatile only, so messages sent before it joined are lost"
-                    : "ROS-TCP-Endpoint may not keep this for late joiners, so republish it about once a second";
+                    : "ROS-TCP-Endpoint publishes volatile only, so republish it about once a second";
             if (unmet != null && warned.Add(topic)) Debug.LogWarning($"{topic}: {unmet}");
         }
     }

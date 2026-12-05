@@ -70,9 +70,9 @@ Until the lidar twin lands, use the `twinrover_v1_chassis` profile (`variants/ch
    ```
    Import it with the URDF Importer and pick "Articulation Body". Check that the wheel links are named `front_left_wheel` and so on. Remove the `Controller` component the importer adds to the root, because it sets its own drive values at Start.
 3. Add `RoverRig` to the imported root and set `profileName` to `twinrover_v1_chassis`. On Play it adds `SimClock` and `DriveTwin`, and sets each wheel to a velocity drive (stiffness 0, damping and force limit from `DriveTwin`).
-4. Start the ROS side. Clone the `main-ros2` branch of [ROS-TCP-Endpoint](https://github.com/Unity-Technologies/ROS-TCP-Endpoint) into `ros2_ws/src` and build it with the workspace. Run `ros2 run ros_tcp_endpoint default_server_endpoint --ros-args -p ROS_IP:=0.0.0.0`, and set the same IP and port (10000 by default) in Unity's ROS Settings. In a second terminal, run bringup on sim time:
+4. Start the ROS side. Clone the `main-ros2` branch of [ROS-TCP-Endpoint](https://github.com/Unity-Technologies/ROS-TCP-Endpoint) into `ros2_ws/src` and build it with the workspace. Run `ros2 run ros_tcp_endpoint default_server_endpoint --ros-args -p ROS_IP:=0.0.0.0`, which listens on every interface. In Unity's ROS Settings, set the IP of the machine running ROS (`127.0.0.1` if it's the same machine) and port 10000. Unity can't connect to `0.0.0.0`. In a second terminal, run bringup on sim time:
    ```bash
-   ros2 launch twinrover_bringup bringup.launch.py profile:=$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles/variants/chassis.yaml use_sim_time:=true
+   ros2 launch twinrover_bringup bringup.launch.py profile:=variants/chassis.yaml use_sim_time:=true
    ```
    Press Play, then check `ros2 topic hz /clock`.
 5. Drive it with the keyboard command in `ros2_ws/README.md`. If `i` drives the rover backward, set `RoverRig.wheelSign` to -1 and report it as a bug, so the default can change. If it turns the wrong way, report that too: the left and right wheel lists are swapped.
