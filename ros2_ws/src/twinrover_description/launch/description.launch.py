@@ -3,6 +3,7 @@
     ros2 launch twinrover_description description.launch.py
     ros2 launch twinrover_description description.launch.py profile:=variants/scout.yaml
     ros2 launch twinrover_description description.launch.py use_sim_time:=true
+    ros2 launch twinrover_description description.launch.py rviz:=true
 """
 
 import os
@@ -47,6 +48,15 @@ def _launch(context):
         # Sim-free viewing only; on the rover the firmware publishes joint_states.
         nodes.append(Node(package="joint_state_publisher", executable="joint_state_publisher", namespace=namespace,
                           remappings=launch_args.remaps()))
+    if launch_args.flag(context, "rviz"):
+        # In the rover's namespace with the TF remaps, so the config's relative
+        # robot_description topic and TF are this rover's (ADR 0006).
+        config = os.path.join(get_package_share_directory(PACKAGE), "rviz", "description.rviz")
+        # RViz's Wayland backend crashes under WSL 2, so default to X11. A
+        # QT_QPA_PLATFORM you set yourself still wins.
+        env = {"QT_QPA_PLATFORM": os.environ.get("QT_QPA_PLATFORM", "xcb")}
+        nodes.append(Node(package="rviz2", executable="rviz2", namespace=namespace, arguments=["-d", config],
+                          additional_env=env, remappings=launch_args.remaps()))
     return nodes
 
 
@@ -54,5 +64,6 @@ def generate_launch_description():
     return LaunchDescription([
         *launch_args.declare(),
         launch_args.declare_flag("joint_state_publisher", "true", "Publish zero wheel joints for viewing"),
+        launch_args.declare_flag("rviz", "false", "Open RViz showing the rover's model and TF"),
         OpaqueFunction(function=_launch),
     ])

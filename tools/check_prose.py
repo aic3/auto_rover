@@ -13,6 +13,7 @@ Exits 1 if anything is found.
 
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -95,11 +96,25 @@ def compile_rules():
     return rules
 
 
+def candidates():
+    """Every file in the repository, or under ROOT if git can't list them.
+
+    git leaves out what .gitignore lists, such as the ROS-TCP-Endpoint clone
+    that the owner runbook puts in ros2_ws/src. That isn't our text to check.
+    """
+    try:
+        listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                                cwd=ROOT, capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return ROOT.rglob("*")
+    return (ROOT / name for name in listed.decode("utf-8").split("\0") if name)
+
+
 def files(args):
     if args:
         return [pathlib.Path(a).resolve() for a in args]
     found = []
-    for path in ROOT.rglob("*"):
+    for path in candidates():
         rel = path.relative_to(ROOT)
         if path.is_file() and path.suffix in SUFFIXES and not (set(rel.parts) & SKIP_DIRS) \
                 and rel.as_posix() not in SKIP_FILES:

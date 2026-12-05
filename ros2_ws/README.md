@@ -71,6 +71,14 @@ rviz2 --ros-args -r __ns:=/rover_1 -r /tf:=tf -r /tf_static:=tf_static
 
 A node you start by hand without the remaps listens on the empty `/tf`, and it reports that the frame doesn't exist.
 
+To see the rover's model, add `rviz:=true` to the description launch. It opens RViz in the rover's namespace with the remaps and `rviz/description.rviz`, which shows the model and TF with `base_link` as the fixed frame:
+
+```bash
+ros2 launch twinrover_description description.launch.py rviz:=true
+```
+
+Bringup takes `rviz:=true` too. Under WSL 2, RViz crashes at start on Wayland with `RenderingAPIException: Invalid parentWindowHandle`, so the launch runs it on X11 (`QT_QPA_PLATFORM=xcb`) unless you've set `QT_QPA_PLATFORM` yourself. Set the same variable when you start `rviz2` by hand.
+
 ### Driving one rover by hand
 
 Velocity commands are `geometry_msgs/TwistStamped` ([ADR 0007](../docs/adr/0007-stamped-velocity-commands.md)), so tell the keyboard teleop to stamp them in `base_footprint`, and publish to the teleop input. This is for the sim, so it runs on sim time. On a real rover, leave out `use_sim_time` and sync your clock with the Pi first:
