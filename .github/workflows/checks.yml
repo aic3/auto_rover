@@ -63,6 +63,24 @@ jobs:
       - name: Repo tool tests
         run: PYTHONPATH=tools pytest -q tools
 
+  cad:
+    # The coupon tests need OpenSCAD. python-tests skips them, so they run here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openscad fonts-liberation
+          pip install pyyaml pytest
+          openscad --version   # fails the job here, not as skipped tests, if OpenSCAD is missing
+      - name: Render the tolerance coupons
+        run: PYTHONPATH=tools pytest -q -rs tools/test_coupons.py
+
   unity-core:
     # The Unity package's engine-free code (TwinRover.Sim.Core), built as Unity
     # would (netstandard2.1, C# 9) and unit-tested with dotnet. Then the rest of
