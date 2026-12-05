@@ -1,0 +1,128 @@
+using System;
+using System.IO;
+using System.Linq;
+using TwinRover.Sim.Core;
+using TwinRover.Sim.Core.World;
+using Xunit;
+
+public class CourseTests
+{
+    const string Small = @"{
+      ""format"": 1, ""name"": ""tiny"", ""kind"": ""clutter"", ""seed"": 1,
+      ""bounds"": {""x"": [0, 6], ""y"": [0, 5]},
+      ""walls"": [{""x0"": 0, ""y0"": 0, ""x1"": 6, ""y1"": 0, ""thickness"": 0.1, ""height"": 0.5},
+                  {""x0"": 6, ""y0"": 0, ""x1"": 6, ""y1"": 5, ""thickness"": 0.1, ""height"": 0.5}],
+      ""obstacles"": [{""shape"": ""box"", ""x"": 2, ""y"": 1, ""yaw"": 0.3, ""size"": [0.4, 0.3, 0.6]},
+                      {""shape"": ""cylinder"", ""x"": 4, ""y"": 3, ""radius"": 0.15, ""height"": 0.6}],
+      ""start"": {""x"": 0.6, ""y"": 2.5, ""yaw"": 0},
+      ""goals"": [{""x"": 5, ""y"": 4, ""yaw"": 1.57}]
+    }";
+
+    static string CoursesDir => Path.Combine(AppContext.BaseDirectory, "Courses");
+
+    [Fact]
+    public void WallsBecomeBoxesThatCloseTheCorners()
+    {
+        var course = Course.FromJson(Small);
+        var along = course.Blocks[0];
+        Assert.Equal(BlockShape.Box, along.Shape);
+        Assert.Equal((3.0, 0.0, 0.25), (along.Center.X, along.Center.Y, along.Center.Z));
+        Assert.Equal(6.1, along.Size.X, 9);       // 6 m plus half the thickness at each end
+        Assert.Equal((0.1, 0.5), (along.Size.Y, along.Size.Z));
+        Assert.Equal(0.0, along.Yaw);
+        Assert.Equal(Math.PI / 2, course.Blocks[1].Yaw, 9);
+    }
+
+    [Fact]
+    public void ObstaclesStandOnTheFloor()
+    {
+        var course = Course.FromJson(Small);
+        var box = course.Blocks[2];
+        Assert.Equal((2.0, 1.0, 0.3), (box.Center.X, box.Center.Y, box.Center.Z));
+        Assert.Equal((0.4, 0.3, 0.6), (box.Size.X, box.Size.Y, box.Size.Z));
+        Assert.Equal(0.3, box.Yaw);
+        var cylinder = course.Blocks[3];
+        Assert.Equal(BlockShape.Cylinder, cylinder.Shape);
+        Assert.Equal((0.3, 0.3, 0.6), (cylinder.Size.X, cylinder.Size.Y, cylinder.Size.Z));
+        Assert.Equal(0.3, cylinder.Center.Z);
+    }
+
+    [Fact]
+    public void ReadsTheStartAndGoals()
+    {
+        var course = Course.FromJson(Small);
+        Assert.Equal("tiny", course.Name);
+        Assert.Equal((0.0, 6.0, 0.0, 5.0), (course.MinX, course.MaxX, course.MinY, course.MaxY));
+        Assert.Equal((0.6, 2.5, 0.0), (course.Start.X, course.Start.Y, course.Start.Yaw));
+        Assert.Equal(1.57, Assert.Single(course.Goals).Yaw);
+    }
+
+    [Theory]
+    [InlineData(@"""format"": 1", @"""format"": 2", "format 2, expected 1")]
+    [InlineData(@"""shape"": ""cylinder""", @"""shape"": ""cone""", "obstacle 1: shape must be 'box' or 'cylinder'")]
+    [InlineData(@"""radius"": 0.15", @"""radius"": 0", "obstacle 1: 'radius' must be above 0")]
+    [InlineData(@"""x"": [0, 6]", @"""x"": [6, 0]", "bounds: 'x' must have min < max")]
+    [InlineData(@"""y1"": 5, ""thickness"": 0.1, ""height"": 0.5", @"""y1"": 5, ""thickness"": 0.1, ""height"": ""tall""", "wall 1: 'height' must be a number")]
+    public void BadCoursesNameTheProblem(string from, string to, string message)
+    {
+        Assert.Contains(from, Small);
+        var e = Assert.Throws<CourseException>(() => Course.FromJson(Small.Replace(from, to)));
+        Assert.Contains("tiny: " + message, e.Message);
+    }
+
+    [Fact]
+    public void RejectsTextThatIsNotJson() =>
+        Assert.Throws<CourseException>(() => Course.FromJson("walls: []"));
+
+    [Fact]
+    public void EveryCommittedCourseLoads()
+    {
+        var files = Directory.GetFiles(CoursesDir, "*.json");
+        Assert.Equal(6, files.Length);
+        foreach (var file in files)
+        {
+            var course = Course.FromJson(File.ReadAllText(file));
+            Assert.Equal(Path.GetFileNameWithoutExtension(file), course.Name);
+            Assert.NotEmpty(course.Blocks);
+            Assert.NotEmpty(course.Goals);
+        }
+    }
+
+    [Fact]
+    public void NoStartOrGoalIsInsideASolid()
+    {
+        // The generator keeps every pose clear of walls and obstacles, so if the
+        // blocks are built right, none of them contains a start or goal.
+        foreach (var file in Directory.GetFiles(CoursesDir, "*.json"))
+        {
+            var course = Course.FromJson(File.ReadAllText(file));
+            foreach (var pose in course.Goals.Append(course.Start))
+                foreach (var block in course.Blocks)
+                    Assert.False(Contains(block, pose.X, pose.Y), $"{course.Name}: ({pose.X}, {pose.Y}) is inside a {block.Shape}");
+        }
+    }
+
+    [Fact]
+    public void ABoxContainsItsOwnRotatedCorner()
+    {
+        var box = new Block(BlockShape.Box, new Vector3d(0, 0, 0.5), new Vector3d(2, 0.2, 1), Math.PI / 2);
+        Assert.True(Contains(box, 0, 0.95));       // the long side now runs along y
+        Assert.False(Contains(box, 0.95, 0));
+    }
+
+    [Fact]
+    public void YawQuaternionTurnsAboutZ()
+    {
+        var q = Course.YawQuaternion(Math.PI);
+        Assert.Equal((0.0, 0.0, 1.0, 0.0), (q.X, q.Y, Math.Round(q.Z, 9), Math.Round(q.W, 9)));
+    }
+
+    static bool Contains(Block b, double x, double y)
+    {
+        double dx = x - b.Center.X, dy = y - b.Center.Y;
+        if (b.Shape == BlockShape.Cylinder) return dx * dx + dy * dy <= b.Size.X * b.Size.X / 4;
+        double c = Math.Cos(b.Yaw), s = Math.Sin(b.Yaw);
+        double lx = c * dx + s * dy, ly = -s * dx + c * dy;
+        return Math.Abs(lx) <= b.Size.X / 2 && Math.Abs(ly) <= b.Size.Y / 2;
+    }
+}
