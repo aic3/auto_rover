@@ -9,6 +9,7 @@
 # passes commands through instead (ADR 0005).
 /**/collision_monitor:
   ros__parameters:
+    bond_heartbeat_period: 0.0     # no lifecycle manager to bond to: lifecycle_up.sh brings it up
     enable_stamped_cmd_vel: true    # contract 2.0 (ADR 0007)
     base_frame_id: base_footprint
     odom_frame_id: odom

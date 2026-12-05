@@ -147,17 +147,18 @@ checks=(
 if [ "$navigation" = true ]; then
   # The controller and planner servers' lifecycle services block while their
   # costmaps wait on TF, so we check their follow_path and compute_path_to_pose
-  # actions instead. Each server creates its action at configure. behavior_server's publishers alone would satisfy a
-  # cmd_vel/nav check, so we don't use one. slam_toolbox needs no TF, so it
-  # reaches active, and only then publishes the per-rover map.
+  # actions instead. Each server creates its action at configure.
+  # behavior_server's publishers alone would satisfy a cmd_vel/nav check, so we
+  # don't use one. behavior_server, bt_navigator and slam_toolbox need no TF, so
+  # they reach active, and slam_toolbox only then publishes the per-rover map.
   slam_checks=(
     "/$namespace/slam_toolbox|active"
     "/$namespace/map|publisher"
   )
   checks+=(
     "${slam_checks[@]}"
-    "/$namespace/behavior_server|configured"
-    "/$namespace/bt_navigator|configured"
+    "/$namespace/behavior_server|active"
+    "/$namespace/bt_navigator|active"
     "/$namespace/follow_path|action"
     "/$namespace/compute_path_to_pose|action"
     "/$namespace/navigate_to_pose|action"
@@ -293,15 +294,15 @@ if [ "$navigation" = true ]; then
   wait_for "${slam_checks[@]}" || report
   echo "ok  $profile: slam_toolbox came back $((SECONDS - killed)) s after a crash"
   # No lifecycle manager runs the Nav2 servers either. Kill behavior_server,
-  # whose lifecycle service answers without TF, and check that lifecycle_up.sh
-  # configures it again.
+  # which needs no TF to activate, and check that lifecycle_up.sh brings it
+  # back to active.
   killed=$SECONDS
   if ! pkill -KILL -f "__node:=behavior_server"; then
-    missing=("/$namespace/behavior_server|configured")
+    missing=("/$namespace/behavior_server|active")
     echo "no behavior_server process to kill" >&2
     report
   fi
   sleep 3
-  wait_for "/$namespace/behavior_server|configured" || report
+  wait_for "/$namespace/behavior_server|active" || report
   echo "ok  $profile: behavior_server came back $((SECONDS - killed)) s after a crash"
 fi

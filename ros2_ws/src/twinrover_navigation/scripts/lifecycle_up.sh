@@ -7,11 +7,12 @@
 # slam_toolbox, the collision monitor and the Nav2 servers. slam_toolbox can't
 # bond to a lifecycle manager yet (slam_toolbox#921). The others could, but a
 # Nav2 lifecycle manager sends each transition once and waits for the reply,
-# so one lost reply leaves that node and every node after it short of active. Every call here has a 5 s timeout.
-# Right after a respawn, the dead process's change_state service can stay in
-# the ROS graph until its lease runs out, and a reply can also be lost while
-# DDS discovery catches up, so we retry instead of waiting.
-# Stops when process PID exits (its replacement gets its own run), or after 120 s.
+# so one lost reply leaves that node and every node after it short of active.
+# Every call here has a 5 s timeout. Right after a respawn, the dead process's
+# change_state service can stay in the ROS graph until its lease runs out, and
+# a reply can also be lost while DDS discovery catches up, so we retry instead
+# of waiting. Stops when process PID exits (its replacement gets its own run),
+# or after 120 s.
 set -uo pipefail
 
 node="$1"

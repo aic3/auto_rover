@@ -16,9 +16,9 @@ def self_managed(node, namespace, name):
     We use it for every lifecycle node we start, in place of a Nav2 lifecycle
     manager, so each reaches active even if a lifecycle reply is lost.
     scripts/lifecycle_up.sh retries each transition with a timeout, which a
-    one-shot launch event or a Nav2 lifecycle manager doesn't do. It gets the process id and stops once that
-    process exits, so a crash loop leaves one script running, not one per
-    crash.
+    one-shot launch event or a Nav2 lifecycle manager doesn't do. It gets
+    the process id and stops once that process exits, so a crash loop leaves
+    one script running, not one per crash.
     """
     script = os.path.join(get_package_prefix("twinrover_navigation"), "lib", "twinrover_navigation", "lifecycle_up.sh")
     full_name = "/" + "/".join(part for part in (namespace.strip("/"), name) if part)
