@@ -40,6 +40,7 @@ def _launch(context):
         launch_arguments={
             **forward,
             "joint_state_publisher": LaunchConfiguration("joint_state_publisher").perform(context),
+            "rviz": LaunchConfiguration("rviz").perform(context),
         }.items(),
     )
 
@@ -88,5 +89,6 @@ def generate_launch_description():
         launch_args.declare_flag("joint_state_publisher", "false",
                                  "true only when no firmware or sim publishes joint_states"),
         launch_args.declare_flag("navigation", "false", "true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
+        launch_args.declare_flag("rviz", "false", "Open RViz showing the rover's model and TF"),
         OpaqueFunction(function=_launch),
     ])
