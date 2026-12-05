@@ -33,6 +33,11 @@ namespace TwinRover.Sim.Sensors
                         if (lidar == null) lidar = link.gameObject.AddComponent<LidarTwin>();
                         lidar.Init(rig.Bridge, rig.Profile, name, seed + index);
                         break;
+                    case "imu":
+                        var imu = link.GetComponent<ImuTwin>();
+                        if (imu == null) imu = link.gameObject.AddComponent<ImuTwin>();
+                        imu.Init(rig.Bridge, rig.Profile, name);
+                        break;
                     case "contact":
                         // Contacts come from every rover body, so this lives on the root, not the link.
                         gameObject.AddComponent<BumperTwin>().Init(rig.Bridge, rig.Profile, name);
