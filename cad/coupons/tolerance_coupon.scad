@@ -1,10 +1,10 @@
 // Tolerance coupon. Print one per printer and material, then record what fits
 // in the robot profile under materials.tolerances (procedure: README.md here).
 //
-//   openscad -D 'material="PLA"' -o coupon_PLA.stl tolerance_coupon.scad
+//   openscad --hardwarnings -D 'material="PLA"' -o coupon_PLA.stl tolerance_coupon.scad
 //
 // PLA and ASA print the rigid coupon: a plate with holes, insert bores and
-// slots, plus a loose tab that tests the slots and a loose key that tests
+// slots, plus a loose tab that tests the slots and a loose hub lug that tests
 // the TPU strip. TPU prints the key strip.
 // Every feature is labeled with its drawn size offset in hundredths of a mm,
 // so "+10" is 0.10 mm over nominal.

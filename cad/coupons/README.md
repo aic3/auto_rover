@@ -10,9 +10,11 @@ Print them in iteration 0, before any real part. Reprint them when you change th
 
 ```bash
 cd cad/coupons
-openscad -D 'material="PLA"' -o coupon_PLA.stl tolerance_coupon.scad
-openscad -D 'material="TPU"' -o coupon_TPU.stl tolerance_coupon.scad
+openscad --hardwarnings -D 'material="PLA"' -o coupon_PLA.stl tolerance_coupon.scad
+openscad --hardwarnings -D 'material="TPU"' -o coupon_TPU.stl tolerance_coupon.scad
 ```
+
+`--hardwarnings` stops the render on a warning. Without it, a mistyped variable only prints a warning and you get an STL with default sizes.
 
 | Coupon | Size | Filament | Slicer |
 | --- | --- | --- | --- |
