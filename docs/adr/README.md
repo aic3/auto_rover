@@ -14,3 +14,4 @@ Short records of decisions that shape the project, so later changes know what th
 | [0004](0004-gnss-as-optional-add-on.md) | No GNSS in v1; RTK GNSS is an optional add-on | Accepted |
 | [0005](0005-collision-monitor-without-a-lidar.md) | The collision monitor passes commands through on a rover with no lidar | Accepted |
 | [0006](0006-per-rover-tf-topics.md) | Each rover has its own TF topics, with the same frame names on every rover | Accepted |
+| [0007](0007-stamped-velocity-commands.md) | Velocity commands are `TwistStamped` (contract 2.0) | Accepted |

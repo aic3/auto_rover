@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 1.3.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.0.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -10,6 +10,7 @@
 - **TF is per rover** ([ADR 0006](adr/0006-per-rover-tf-topics.md)). Each rover publishes and reads TF on `/<namespace>/tf` and `/<namespace>/tf_static`, never on the global `/tf` or `/tf_static`, and every rover uses the same frame names. A rover never looks up another rover's frames. Fleet poses go on `/fleet/poses`.
 - **Prefer standard messages.** Add a custom message to `twinrover_interfaces` only when nothing standard fits.
 - **Sensor topics and frames come from the profile:** a sensor's `topic` and `<name>_link` frame are defined there.
+- **Velocity commands are `TwistStamped`** ([ADR 0007](adr/0007-stamped-velocity-commands.md)). `header.frame_id` is `base_link`, and `header.stamp` is when the source made the command, on the ROS clock. The base and the Unity drive drop commands older than a limit the profile will set in iteration 1 (proposed 0.3 s).
 - **Clock:** the sim, and a replay, publish `/clock`, and every node then runs with `use_sim_time:=true`. On the rover there's no `/clock`, and nodes use the wall clock.
 - **Nav2 and slam_toolbox internals aren't part of the contract.** Their costmaps, plans and lifecycle services can change with a Nav2 release. Depend on `map`, `navigate_to_pose` and `cmd_vel/nav` only.
 
@@ -32,9 +33,9 @@
 | `bumper` | std_msgs/Bool | ESP32 | Unity colliders | 1.0 |
 | `battery` | sensor_msgs/BatteryState | ESP32 (INA219) | Unity battery model | 1.0 |
 | `e_stop` | std_msgs/Bool | ESP32 (hardware + RC) | Unity console | 1.0 |
-| `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/Twist | Command sources | Same | 1.0 |
-| `cmd_vel_mux` | geometry_msgs/Twist | twist_mux output | Same | 1.0 |
-| `cmd_vel` | geometry_msgs/Twist | Collision monitor → ESP32 | Collision monitor → Unity drive | 1.0 |
+| `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/TwistStamped | Command sources | Same | 2.0 |
+| `cmd_vel_mux` | geometry_msgs/TwistStamped | twist_mux output | Same | 2.0 |
+| `cmd_vel` | geometry_msgs/TwistStamped | Collision monitor → ESP32 | Collision monitor → Unity drive | 2.0 |
 | `odometry/filtered` | nav_msgs/Odometry | robot_localization | Same | 1.0 |
 | `map` | nav_msgs/OccupancyGrid | slam_toolbox | Same | 1.1 |
 | `robot_description`, `tf_static` | URDF, TF | robot_state_publisher | Same | 1.0 |

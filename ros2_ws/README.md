@@ -70,3 +70,13 @@ rviz2 --ros-args -r __ns:=/rover_1 -r /tf:=tf -r /tf_static:=tf_static
 ```
 
 A node you start by hand without the remaps listens on the empty `/tf`, and it reports that the frame doesn't exist.
+
+### Driving one rover by hand
+
+Velocity commands are `geometry_msgs/TwistStamped` ([ADR 0007](../docs/adr/0007-stamped-velocity-commands.md)), so tell the keyboard teleop to stamp them, and publish to the teleop input:
+
+```bash
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r __ns:=/rover_1 -r cmd_vel:=cmd_vel/teleop -p stamped:=true -p frame_id:=base_link
+```
+
+twist_mux gives teleop the highest priority, and the collision monitor still stops the rover short of obstacles.

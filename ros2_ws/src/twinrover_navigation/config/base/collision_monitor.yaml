@@ -9,7 +9,7 @@
 # passes commands through instead (ADR 0005).
 /**/collision_monitor:
   ros__parameters:
-    enable_stamped_cmd_vel: false   # contract v1.0: geometry_msgs/Twist
+    enable_stamped_cmd_vel: true    # contract 2.0 (ADR 0007)
     base_frame_id: base_footprint
     odom_frame_id: odom
     cmd_vel_in_topic: cmd_vel_mux

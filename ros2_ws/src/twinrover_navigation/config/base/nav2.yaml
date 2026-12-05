@@ -5,7 +5,7 @@
 # below at drive.max_speed and drive.max_yaw_rate (twinrover_navigation/params.py).
 # An environment overlay can lower speeds but never raise them past the profile.
 #
-# Velocity commands go to cmd_vel/nav as geometry_msgs/Twist (contract v1.0),
+# Velocity commands go to cmd_vel/nav as geometry_msgs/TwistStamped (contract 2.0, ADR 0007),
 # then through twist_mux and the collision monitor.
 /**/bt_navigator:
   ros__parameters:
@@ -27,7 +27,7 @@
 
 /**/controller_server:
   ros__parameters:
-    enable_stamped_cmd_vel: false   # contract v1.0: geometry_msgs/Twist
+    enable_stamped_cmd_vel: true    # contract 2.0 (ADR 0007), written out so an upstream default can't flip it
     odom_topic: odometry/filtered
     controller_frequency: 20.0
     progress_checker_plugins: [progress_checker]
@@ -75,7 +75,7 @@
 
 /**/behavior_server:
   ros__parameters:
-    enable_stamped_cmd_vel: false
+    enable_stamped_cmd_vel: true
     local_frame: odom
     global_frame: map
     robot_base_frame: base_footprint

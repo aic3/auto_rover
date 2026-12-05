@@ -5,7 +5,7 @@
 # The /**/ key matches the node in any namespace (see ekf.yaml).
 /**/twist_mux:
   ros__parameters:
-    use_stamped: false             # the contract says geometry_msgs/Twist; twist_mux defaults to TwistStamped
+    use_stamped: true              # contract 2.0: geometry_msgs/TwistStamped (ADR 0007)
     topics:
       teleop:
         topic: cmd_vel/teleop      # gamepad, web panel, Unity console

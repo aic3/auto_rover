@@ -87,9 +87,9 @@ trap stop_launch EXIT
 # cmd_vel/nav or e_stop shows that the EKF or twist_mux loaded its config
 # file, and the cmd_vel_mux type shows that twist_mux follows the contract.
 # The collision monitor reads cmd_vel_mux and publishes cmd_vel once it's
-# configured, also as Twist.
+# configured, also as TwistStamped.
 # Each check is "<name>|<what>". For a topic, <what> is publisher, subscriber
-# or Twist (the exact message type). For a lifecycle node, it is active: a
+# or TwistStamped (the exact message type). For a lifecycle node, it is active: a
 # configured but inactive collision monitor has its topics yet drops every
 # command. configured accepts inactive too, for the Nav2 nodes that wait on TF.
 # action checks that an action server exists.
@@ -120,7 +120,7 @@ check_ok() {
   case "$2" in
     publisher) pattern='Publisher count:[[:space:]]*[1-9]' ;;
     subscriber) pattern='Subscription count:[[:space:]]*[1-9]' ;;
-    Twist) pattern='Type: geometry_msgs/msg/Twist$' ;;
+    TwistStamped) pattern='Type: geometry_msgs/msg/TwistStamped$' ;;
     *) echo "unknown check: $2" >&2; return 1 ;;
   esac
   info="$(timeout 10 ros2 topic info "$1" 2>/dev/null || true)"
@@ -135,11 +135,12 @@ checks=(
   "/$namespace/tf_static|publisher"
   "/$namespace/wheel/odom|subscriber"
   "/$namespace/cmd_vel/nav|subscriber"
+  "/$namespace/cmd_vel/nav|TwistStamped"
   "/$namespace/e_stop|subscriber"
-  "/$namespace/cmd_vel_mux|Twist"
+  "/$namespace/cmd_vel_mux|TwistStamped"
   "/$namespace/cmd_vel_mux|subscriber"
   "/$namespace/cmd_vel|publisher"
-  "/$namespace/cmd_vel|Twist"
+  "/$namespace/cmd_vel|TwistStamped"
   "/$namespace/ekf_filter_node|active"
   "/$namespace/collision_monitor|active"
 )
