@@ -4,7 +4,7 @@ Unity 6 LTS. One project serves four modes: **Sim** (twins feed ROS 2, Unity phy
 
 ## Layout
 
-`Runtime/Core` and the generated profiles exist. The rest of the tree is planned.
+`Runtime/Core`, `Runtime/Bridge`, `Runtime/Robot` and the generated profiles exist. The rest of the tree is planned.
 
 ```
 unity/
@@ -15,7 +15,7 @@ unity/
         Core/                       Engine-free code: contract messages, IRosBridge, RosNames, RosFrames, RobotProfile
         Resources/TwinRover/Profiles/  Resolved robot profiles as JSON, generated from ros2_ws (don't edit)
         Bridge/                     IRosBridge interface + ROS-TCP-Connector implementation
-        Robot/                      Profile loader, URDF import glue, skid-steer drive model
+        Robot/                      RoverRig (profile + bridge setup), SimClock (/clock), DriveTwin (cmd_vel to wheels)
         Sensors/                    One twin per sensor type: Lidar2D, TofImager, Imu, Encoder, plus Gnss for the add-on
         Modes/                      Sim, Shadow, Hybrid, Replay
         World/                      Seeded procedural world generator
@@ -55,3 +55,16 @@ unity/
   ```
 - **Seeded worlds**, so any failure can be replayed exactly.
 - **Headless smoke test** in CI once the project exists: load a world, drive a short Nav2 route, check for no collisions.
+
+## Driving the twin in Unity
+
+Nobody has run `Runtime/Bridge` and `Runtime/Robot` in Unity yet. CI compiles them against stubs ("Compile check" above), but only Unity shows whether they work. On the first try, work through this list and fix what it finds:
+
+1. Open `TwinRoverSim` in Unity 6 LTS and add ROS-TCP-Connector (with `#v0.7.0` on its git URL, see Dependencies) and URDF Importer from their git URLs, then this package from disk. Set Robotics > ROS Settings > Protocol to ROS2. That adds the `ROS2` scripting define, which gives the connector's `HeaderMsg` and `TimeMsg` their ROS 2 fields. The console should show no compile errors.
+2. Import `twinrover_v1.urdf` (render it with `xacro`) with the URDF Importer. Pick "Articulation Body", and check that the wheel links are named `front_left_wheel` and so on.
+3. Add `RoverRig` to the imported root and set `profileName`. On Play it adds `SimClock` and `DriveTwin`.
+4. Start the ROS side with `ros2 launch ros_tcp_endpoint endpoint.py`, then check `ros2 topic hz /clock`.
+5. Drive it with the keyboard command in `ros2_ws/README.md`. If `i` drives the rover backward, set `DriveTwin.wheelSign` to -1 and tell us, so the default can change. If it turns the wrong way, the left and right wheel lists are swapped.
+6. Stop publishing. The rover should stop within 0.5 s (`DriveTwin.ArrivalTimeout`).
+7. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
+8. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.
