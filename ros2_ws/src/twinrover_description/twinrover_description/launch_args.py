@@ -51,6 +51,20 @@ def clock(context):
     return [SetParameter(name="use_sim_time", value=flag(context, "use_sim_time"))]
 
 
+# Each rover's TF lives on /<namespace>/tf and /<namespace>/tf_static, with the
+# same frame names on every rover (ADR 0006). Pass these as remappings= on every
+# Node and LifecycleNode. launch_ros turns them into -r arguments for the whole
+# process, so they also reach the TF nodes that Nav2's costmaps create. In a
+# component container, pass them on the container's Node, not on each
+# ComposableNode, so every component in the process gets them.
+TF_REMAPS = [("/tf", "tf"), ("/tf_static", "tf_static")]
+
+
+def remaps(*extra):
+    """TF_REMAPS plus a node's own remappings."""
+    return [*TF_REMAPS, *extra]
+
+
 def forward(context, path, namespace):
     """launch_arguments for an included TwinRover launch file, as a dict."""
     return {"profile": path, "namespace": namespace,

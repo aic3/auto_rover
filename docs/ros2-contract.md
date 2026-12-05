@@ -1,12 +1,13 @@
 # ROS 2 contract
 
-**Version 1.2.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 1.3.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
 - **Same names everywhere.** Sim and rover publish identical topics, types, frames and units. Code must not know which it is talking to.
 - **Units:** SI (REP-103). **Frames:** `map` → `odom` → `base_footprint` → `base_link` (REP-105). `base_footprint` is on the ground directly below `base_link`, and it's the frame the EKF, slam_toolbox and Nav2 track.
 - **Namespaces:** every rover topic is relative and lives under the profile's `namespace` (e.g. `/rover_1/scan`). Fleet-wide topics start with `/fleet/`.
+- **TF is per rover** ([ADR 0006](adr/0006-per-rover-tf-topics.md)). Each rover publishes and reads TF on `/<namespace>/tf` and `/<namespace>/tf_static`, never on the global `/tf` or `/tf_static`, and every rover uses the same frame names. A rover never looks up another rover's frames. Fleet poses go on `/fleet/poses`.
 - **Prefer standard messages.** Add a custom message to `twinrover_interfaces` only when nothing standard fits.
 - **Sensor topics and frames come from the profile:** a sensor's `topic` and `<name>_link` frame are defined there.
 - **Clock:** the sim, and a replay, publish `/clock`, and every node then runs with `use_sim_time:=true`. On the rover there's no `/clock`, and nodes use the wall clock.
@@ -36,7 +37,8 @@
 | `cmd_vel` | geometry_msgs/Twist | Collision monitor → ESP32 | Collision monitor → Unity drive | 1.0 |
 | `odometry/filtered` | nav_msgs/Odometry | robot_localization | Same | 1.0 |
 | `map` | nav_msgs/OccupancyGrid | slam_toolbox | Same | 1.1 |
-| `robot_description`, `tf`, `tf_static` | URDF, TF | robot_state_publisher | Same | 1.0 |
+| `robot_description`, `tf_static` | URDF, TF | robot_state_publisher | Same | 1.0 |
+| `tf` | TF | robot_state_publisher (wheels), robot_localization (`odom` → `base_footprint`), slam_toolbox (`map` → `odom`) | Same | 1.0, sources listed in 1.3 |
 | `gnss/fix` | sensor_msgs/NavSatFix | GNSS driver | Unity GNSS twin | 1.0, reserved for the GNSS add-on |
 | `audio/in`, `audio/out` | TBD (iteration 4) | Mic / speaker nodes | Unity text injection, spatial audio | planned |
 | `ground_truth/pose` | geometry_msgs/PoseStamped | Mocap / AprilTags | Unity | 1.0 |

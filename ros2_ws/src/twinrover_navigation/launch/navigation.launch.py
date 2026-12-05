@@ -37,7 +37,7 @@ def _launch(context):
     param_file = params.write(params.merged(files, profile))
     nodes = [
         Node(package=package, executable=executable, name=name, namespace=namespace,
-             parameters=[param_file], remappings=remappings, respawn=True, respawn_delay=2.0)
+             parameters=[param_file], remappings=launch_args.remaps(*remappings), respawn=True, respawn_delay=2.0)
         for package, executable, name, remappings in NODES
     ]
     return launch_args.clock(context) + _slam_toolbox(namespace, param_file) + nodes + [
@@ -53,7 +53,8 @@ def _slam_toolbox(namespace, param_file):
     lifecycle_manager_navigation. The costmaps wait for map -> odom.
     """
     slam = Node(package="slam_toolbox", executable="async_slam_toolbox_node", name="slam_toolbox",
-                namespace=namespace, parameters=[param_file], respawn=True, respawn_delay=2.0)
+                namespace=namespace, parameters=[param_file], remappings=launch_args.remaps(),
+                respawn=True, respawn_delay=2.0)
     return [slam, self_managed(slam, namespace, "slam_toolbox")]
 
 

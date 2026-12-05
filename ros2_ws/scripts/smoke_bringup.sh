@@ -131,6 +131,8 @@ checks=(
   "/$namespace/robot_description|publisher"
   "/$namespace/joint_states|publisher"
   "/$namespace/odometry/filtered|publisher"
+  "/$namespace/tf|publisher"
+  "/$namespace/tf_static|publisher"
   "/$namespace/wheel/odom|subscriber"
   "/$namespace/cmd_vel/nav|subscriber"
   "/$namespace/e_stop|subscriber"
@@ -222,6 +224,31 @@ report() {
 
 wait_for "${checks[@]}" || report
 echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
+
+# Each rover's TF stays on /<namespace>/tf and /<namespace>/tf_static (ADR
+# 0006). A node without the remaps would use /tf, and a node in a nested
+# namespace, such as a costmap, would use /<namespace>/<node>/tf. This runs
+# once, after every node above is up, because a missing topic would pass at
+# once and wait_for would never look again. The list must hold our own tf, so
+# a list call that times out can't pass.
+topics="$(timeout 10 ros2 topic list 2>/dev/null || true)"
+# Another rover's /<its namespace>/tf is fine, so only the global topics and
+# topics nested under our own namespace count as stray.
+stray="$(grep -E "^/tf(_static)?\$|^/$namespace/.+/tf(_static)?\$" <<<"$topics" || true)"
+if ! grep -Fxq "/$namespace/tf" <<<"$topics"; then
+  echo "FAIL  $profile: /$namespace/tf isn't in the topic list" >&2
+  echo "--- topics ---" >&2; echo "$topics" >&2
+  exit 1
+fi
+if [ -n "$stray" ]; then
+  echo "FAIL  $profile: global or nested TF topics, so a node is missing the TF remaps (ADR 0006):" >&2
+  for topic in $stray; do
+    echo "--- ros2 topic info -v $topic ---" >&2; timeout 10 ros2 topic info -v "$topic" >&2 || true
+  done
+  echo "--- topics ---" >&2; echo "$topics" >&2
+  exit 1
+fi
+echo "ok  $profile: TF only on /$namespace/tf and /$namespace/tf_static"
 if [ "$navigation" = true ]; then
   # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
   # brings it back after a crash. Kill it once and check that it does.

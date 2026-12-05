@@ -55,4 +55,18 @@ Every launch file takes `profile:=<path>`, so a new variant needs no code change
 PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test
 ```
 
-To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure, and `--sim-time` to run on a stand-in `/clock` and check that the nodes follow it. CI runs `twinrover_v1.yaml` with `--navigation`, and `variants/scout.yaml` with `--navigation --sim-time`.
+To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure, and `--sim-time` to run on a stand-in `/clock` and check that the nodes follow it. CI runs `twinrover_v1.yaml` with `--navigation`, and `variants/scout.yaml` with `--navigation --sim-time`. The smoke test also checks that `/<namespace>/tf` has a publisher, and that nothing uses the global `/tf` or a TF topic nested under the rover, such as a costmap's `/<namespace>/global_costmap/tf`.
+
+### Looking at one rover's TF
+
+Each rover's TF is on `/<namespace>/tf` and `/<namespace>/tf_static` ([ADR 0006](../docs/adr/0006-per-rover-tf-topics.md)), and our launch files remap every node to it with `twinrover_description.launch_args.TF_REMAPS`. Tools read the global `/tf` by default, so give them the same remaps:
+
+```bash
+ros2 run tf2_ros tf2_echo odom base_link --ros-args -r __ns:=/rover_1 -r /tf:=tf -r /tf_static:=tf_static
+```
+
+```bash
+rviz2 --ros-args -r __ns:=/rover_1 -r /tf:=tf -r /tf_static:=tf_static
+```
+
+A node you start by hand without the remaps listens on the empty `/tf`, and it reports that the frame doesn't exist.
