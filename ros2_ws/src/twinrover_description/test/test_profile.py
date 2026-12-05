@@ -203,3 +203,20 @@ def test_committed_unity_profiles_are_current():
     assert found == set(expected), regenerate
     for name, text in expected.items():
         assert (committed / name).read_text(encoding="utf-8") == text, f"{name} is stale; {regenerate}"
+
+
+def test_unity_profiles_refuse_two_profiles_with_one_name(tmp_path):
+    write(tmp_path, "a.yaml", minimal(name="same"))
+    write(tmp_path, "variants/b.yaml", minimal(name="same"))
+    with pytest.raises(prof.ProfileError, match="both named 'same'"):
+        prof.unity_profiles(tmp_path)
+
+
+def test_writing_unity_profiles_removes_stale_ones(tmp_path):
+    write(tmp_path / "profiles", "a.yaml", minimal(name="a"))
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "renamed_away.json").write_text("{}")
+    (out / "notes.txt").write_text("not a profile")
+    prof.write_unity_profiles(tmp_path / "profiles", out)
+    assert sorted(p.name for p in out.iterdir()) == ["a.json", "notes.txt"]

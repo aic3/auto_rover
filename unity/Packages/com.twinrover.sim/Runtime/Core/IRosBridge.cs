@@ -38,7 +38,10 @@ namespace TwinRover.Sim.Core
 
         void Publish<T>(string topic, T message) where T : IRosMessage, new();
 
-        /// <summary>Call handler for every message on topic, on Unity's main thread.</summary>
-        void Subscribe<T>(string topic, Qos qos, Action<T> handler) where T : IRosMessage, new();
+        /// <summary>
+        /// Call handler for every message on topic, on Unity's main thread, until
+        /// the returned handle is disposed.
+        /// </summary>
+        IDisposable Subscribe<T>(string topic, Qos qos, Action<T> handler) where T : IRosMessage, new();
     }
 }

@@ -40,6 +40,7 @@ unity/
   ```
 - **One twin per sensor type**, matched to the `type` values in the profile. Adding a type means one new twin class.
 - **Coordinate conversion in one place:** Unity is y-up and left-handed, and ROS is z-up and right-handed. Convert with `Core/RosFrames.cs` and nowhere else. It treats angular velocity as an axial vector, so a Unity yaw rate flips sign, which ROS-TCP-Connector's `To<FLU>()` doesn't do.
+- **Commit `.meta` files.** Unity writes a `.meta` file with a GUID beside every asset, and asmdef references and scenes find assets by that GUID. A package used from a git URL ignores any asset without one. None are committed yet, because they need Unity to make them. The first commit from the Unity editor adds them, and from then on every new file gets its `.meta` in the same commit.
 - **Engine-free core.** Code that doesn't need UnityEngine goes in `Runtime/Core`, whose asmdef sets `noEngineReferences`. CI's `unity-core` job builds it as Unity would (netstandard2.1, C# 9) and runs its tests:
 
   ```bash

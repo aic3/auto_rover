@@ -15,8 +15,11 @@ namespace TwinRover.Sim.Core
 
         public RosTime(int sec, uint nanosec) { Sec = sec; Nanosec = nanosec; }
 
+        /// <summary>Seconds as a ROS time. Negative times keep 0 <= Nanosec < 1e9, so -0.5 s is (-1, 500000000).</summary>
         public static RosTime FromSeconds(double seconds)
         {
+            if (double.IsNaN(seconds) || seconds < int.MinValue || seconds >= int.MaxValue)
+                throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "not a time a ROS stamp can hold");
             var sec = (int)Math.Floor(seconds);
             var nanosec = (uint)Math.Round((seconds - sec) * 1e9);
             return nanosec >= 1_000_000_000u ? new RosTime(sec + 1, 0) : new RosTime(sec, nanosec);
@@ -26,7 +29,13 @@ namespace TwinRover.Sim.Core
         public bool Equals(RosTime other) => Sec == other.Sec && Nanosec == other.Nanosec;
         public override bool Equals(object obj) => obj is RosTime other && Equals(other);
         public override int GetHashCode() => HashCode.Combine(Sec, Nanosec);
-        public override string ToString() => $"{Sec}.{Nanosec:D9}";
+        public override string ToString()
+        {
+            var total = Sec * 1_000_000_000L + Nanosec;
+            var sign = total < 0 ? "-" : "";
+            total = Math.Abs(total);
+            return $"{sign}{total / 1_000_000_000L}.{total % 1_000_000_000L:D9}";
+        }
     }
 
     public struct Vector3d

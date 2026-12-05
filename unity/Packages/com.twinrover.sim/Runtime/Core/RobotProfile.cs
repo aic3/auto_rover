@@ -24,13 +24,19 @@ namespace TwinRover.Sim.Core
         public MassSpec Mass;
         public DriveSpec Drive;
         public Dictionary<string, SensorSpec> Sensors = new Dictionary<string, SensorSpec>();
+        /// <summary>The names the Python loader lists as enabled, in its order.</summary>
+        [JsonProperty("enabled_sensors")] public List<string> EnabledSensorNames = new List<string>();
 
-        /// <summary>The sensors with enabled: true, by name, in name order.</summary>
+        /// <summary>The sensors with enabled: true, as the Python loader lists them.</summary>
+        [JsonIgnore]
         public IEnumerable<KeyValuePair<string, SensorSpec>> EnabledSensors =>
-            Sensors.Where(s => s.Value.Enabled).OrderBy(s => s.Key, System.StringComparer.Ordinal);
+            EnabledSensorNames.Select(name => new KeyValuePair<string, SensorSpec>(name, Sensor(name)));
+
+        public SensorSpec Sensor(string name) =>
+            Sensors.TryGetValue(name, out var spec) ? spec : throw new ProfileException($"{Name}: no sensor {name}");
 
         /// <summary>The topic a sensor publishes on, resolved under this rover's namespace.</summary>
-        public string TopicFor(string sensor) => RosNames.Resolve(Namespace, Sensors[sensor].Topic);
+        public string TopicFor(string sensor) => RosNames.Resolve(Namespace, Sensor(sensor).Topic);
 
         static readonly JsonSerializerSettings Settings = new JsonSerializerSettings
         {
@@ -40,10 +46,16 @@ namespace TwinRover.Sim.Core
 
         public static RobotProfile FromJson(string json)
         {
-            var profile = JsonConvert.DeserializeObject<RobotProfile>(json, Settings);
-            if (profile == null) throw new ProfileException("empty profile");
-            if (profile.SchemaVersion != SupportedSchema)
-                throw new ProfileException($"{profile.Name}: schema_version {profile.SchemaVersion}, expected {SupportedSchema}");
+            // Check the version before the typed read, so a newer layout gets a clear error.
+            JObject raw;
+            try { raw = JObject.Parse(json); }
+            catch (JsonReaderException e) { throw new ProfileException("not a JSON profile: " + e.Message); }
+            var version = (int?)raw["schema_version"];
+            if (version != SupportedSchema)
+                throw new ProfileException($"{(string)raw["name"]}: schema_version {version?.ToString() ?? "missing"}, expected {SupportedSchema}");
+            var profile = raw.ToObject<RobotProfile>(JsonSerializer.Create(Settings));
+            foreach (var entry in profile.Sensors) entry.Value.Name = entry.Key;
+            foreach (var name in profile.EnabledSensorNames) profile.Sensor(name);
             return profile;
         }
     }
@@ -66,6 +78,8 @@ namespace TwinRover.Sim.Core
 
     public sealed class SensorSpec
     {
+        /// <summary>The sensor's key in the profile, such as lidar. Set by FromJson.</summary>
+        [JsonIgnore] public string Name;
         public string Type;
         public string Model;
         public bool Enabled;
@@ -80,8 +94,19 @@ namespace TwinRover.Sim.Core
         public T Param<T>(string key, T fallback)
         {
             var token = Params[key];
-            return token == null || token.Type == JTokenType.Null ? fallback : token.ToObject<T>();
+            if (token == null || token.Type == JTokenType.Null) return fallback;
+            // ToObject would round 12.7 to 13 for an int without a word.
+            if (token.Type == JTokenType.Float && IsInteger(typeof(T)) && (double)token % 1 != 0)
+                throw new ProfileException($"sensors.{Name}.params.{key}: {token} isn't a whole number");
+            try { return token.ToObject<T>(); }
+            catch (System.Exception e) when (e is JsonException || e is System.ArgumentException || e is System.FormatException || e is System.InvalidCastException)
+            {
+                throw new ProfileException($"sensors.{Name}.params.{key}: can't read {token} as {typeof(T).Name}");
+            }
         }
+
+        static bool IsInteger(System.Type t) =>
+            t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(byte) || t == typeof(uint);
     }
 
     public sealed class ProfileException : System.Exception

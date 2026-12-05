@@ -10,6 +10,7 @@ Usage:
     python -m twinrover_description.profile --check DIR_OR_FILE...  # validate only
     python -m twinrover_description.profile --list DIR              # buildable profiles, one per line
     python -m twinrover_description.profile PROFILE.yaml --get namespace   # one resolved value
+    python -m twinrover_description.profile DIR --unity OUT_DIR     # every buildable profile as JSON for Unity
 """
 
 import argparse
@@ -164,18 +165,27 @@ UNITY_PROFILES = "unity/Packages/com.twinrover.sim/Runtime/Resources/TwinRover/P
 
 def unity_profiles(directory):
     """{file name: JSON text} for every buildable profile, resolved, as the Unity package reads them."""
-    out = {}
+    out, sources = {}, {}
     for relative in buildable_profiles(directory):
         profile = load_profile(pathlib.Path(directory) / relative)
         profile["profile_path"] = relative   # not the absolute path, which differs per checkout
-        out[f"{profile['name']}.json"] = json.dumps(profile, indent=2) + "\n"
+        name = f"{profile['name']}.json"
+        if name in out:
+            # Unity loads a profile by name, so two with one name can't both reach it.
+            raise ProfileError(f"{relative} and {sources[name]} are both named {profile['name']!r}")
+        out[name], sources[name] = json.dumps(profile, indent=2) + "\n", relative
     return out
 
 
 def write_unity_profiles(directory, out_dir):
+    """Write every profile as JSON into out_dir, and delete JSON there for profiles that no longer exist."""
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    for name, text in unity_profiles(directory).items():
+    profiles = unity_profiles(directory)
+    for stale in out.glob("*.json"):
+        if stale.name not in profiles:
+            stale.unlink()
+    for name, text in profiles.items():
         (out / name).write_text(text, encoding="utf-8")
 
 

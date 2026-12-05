@@ -68,6 +68,27 @@ public class RosFramesTests
         Assert.True(Math.Abs(q.X) < Eps && Math.Abs(q.Y) < Eps);
         Assert.Equal((0.0, s, 0.0, s), RosFrames.ToUnity(q));
     }
+
+    [Fact]
+    public void RosCommandsReachUnityTheRightWayRound()
+    {
+        // The drive twin's direction: cmd_vel in ROS, applied in Unity.
+        Assert.Equal((0.0, 0.0, 1.0), RosFrames.ToUnity(new Vector3d(1, 0, 0)));         // ahead is Unity +z
+        Assert.Equal((-1.0, 0.0, 0.0), RosFrames.ToUnity(new Vector3d(0, 1, 0)));        // left is Unity -x
+        // A positive ROS yaw rate turns left, which is a negative rate about Unity +y.
+        Assert.Equal((0.0, -0.8, 0.0), RosFrames.AngularToUnity(new Vector3d(0, 0, 0.8)));
+        // 90 degrees of ROS yaw turns Unity forward (+z) to Unity left (-x).
+        var s = Math.Sqrt(0.5);
+        var (x, y, z, w) = RosFrames.ToUnity(new Quaterniond(0, 0, s, s));
+        // Rotate (0, 0, 1) by (x, y, z, w): v' = v + 2w(q x v) + 2 q x (q x v), with q = (x, y, z).
+        double cx = y, cy = -x, cz = 0;                       // q x (0, 0, 1)
+        var rotated = (2 * w * cx + 2 * (y * cz - z * cy),
+                       2 * w * cy + 2 * (z * cx - x * cz),
+                       1 + 2 * (x * cy - y * cx));
+        Assert.Equal(-1, rotated.Item1, 9);
+        Assert.Equal(0, rotated.Item2, 9);
+        Assert.Equal(0, rotated.Item3, 9);
+    }
 }
 
 public class RosTimeTests
@@ -76,8 +97,26 @@ public class RosTimeTests
     [InlineData(12.25, 12, 250_000_000u)]
     [InlineData(0.9999999999, 1, 0u)]
     [InlineData(0.0, 0, 0u)]
+    [InlineData(-0.5, -1, 500_000_000u)]
+    [InlineData(-2.0, -2, 0u)]
     public void FromSeconds(double seconds, int sec, uint nanosec) =>
         Assert.Equal(new RosTime(sec, nanosec), RosTime.FromSeconds(seconds));
+
+    [Theory]
+    [InlineData(12.25, "12.250000000")]
+    [InlineData(-0.5, "-0.500000000")]
+    [InlineData(-1.25, "-1.250000000")]
+    [InlineData(0.0, "0.000000000")]
+    public void PrintsAsSeconds(double seconds, string text) =>
+        Assert.Equal(text, RosTime.FromSeconds(seconds).ToString());
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(3e9)]
+    [InlineData(-3e9)]
+    public void RefusesTimesAStampCannotHold(double seconds) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => RosTime.FromSeconds(seconds));
 }
 
 public class RobotProfileTests
@@ -123,4 +162,44 @@ public class RobotProfileTests
     [Fact]
     public void RejectsAnotherSchema() =>
         Assert.Throws<ProfileException>(() => RobotProfile.FromJson("{\"schema_version\": 2, \"name\": \"x\"}"));
+
+    [Fact]
+    public void ANewerLayoutGetsTheSchemaErrorNotAParseError()
+    {
+        // Version 2 might make sensors a list. The version check must come first.
+        var e = Assert.Throws<ProfileException>(() =>
+            RobotProfile.FromJson("{\"schema_version\": 2, \"name\": \"x\", \"sensors\": [1, 2]}"));
+        Assert.Contains("schema_version 2", e.Message);
+        Assert.Throws<ProfileException>(() => RobotProfile.FromJson("not json"));
+    }
+
+    [Fact]
+    public void EnabledSensorsFollowTheLoadersList()
+    {
+        var p = Load("twinrover_v1");
+        Assert.Equal(p.EnabledSensorNames, p.EnabledSensors.Select(s => s.Key));
+        Assert.All(p.EnabledSensors, s => Assert.True(s.Value.Enabled));
+        Assert.Equal("lidar", p.Sensor("lidar").Name);
+    }
+
+    [Fact]
+    public void AnUnknownSensorNamesTheProfile()
+    {
+        var e = Assert.Throws<ProfileException>(() => Load("twinrover_v1").TopicFor("sonar"));
+        Assert.Contains("twinrover_v1: no sensor sonar", e.Message);
+    }
+
+    [Fact]
+    public void ParamsAreNotRoundedOrMisreadSilently()
+    {
+        var lidar = Load("twinrover_v1").Sensor("lidar");
+        lidar.Params["samples_per_scan"] = 450.5;
+        var e = Assert.Throws<ProfileException>(() => lidar.Param("samples_per_scan", 0));
+        Assert.Contains("sensors.lidar.params.samples_per_scan", e.Message);
+        lidar.Params["samples_per_scan"] = 450.0;
+        Assert.Equal(450, lidar.Param("samples_per_scan", 0));
+        lidar.Params["range_max"] = "far";
+        e = Assert.Throws<ProfileException>(() => lidar.Param("range_max", 0.0));
+        Assert.Contains("sensors.lidar.params.range_max", e.Message);
+    }
 }

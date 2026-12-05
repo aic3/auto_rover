@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Runtime/Core/**/*.cs" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- The version com.unity.nuget.newtonsoft-json 3.2.1 ships. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
   </ItemGroup>
 </Project>
