@@ -21,21 +21,24 @@ SUPPORT = {"UnityEngine", "Connector"}    # folders of stand-ins, not package as
 def asmdefs(package):
     """Map assembly name to (folder name, references) for each asmdef that uses the engine.
 
-    Also returns the engine asmdefs that sit deeper than Runtime/<folder>/.
-    Their code would compile inside the parent folder's project, with the
-    parent's references, so the check can't vouch for them.
+    Also returns the problems with asmdefs the check can't vouch for. An
+    asmdef anywhere but Runtime/<folder>/ would compile inside another
+    project, with that project's references, or not at all. Engine-free code
+    goes in the one asmdef in Runtime/Core, which Tests/Core~ builds.
     """
     runtime = package / "Runtime"
-    found, nested = {}, []
+    found, misplaced = {}, []
     for path in sorted(runtime.rglob("*.asmdef")):
         data = json.loads(path.read_text(encoding="utf-8"))
+        where = path.relative_to(package)
         if data.get("noEngineReferences"):
-            continue      # engine-free code is built and tested by Tests/Core~
-        if path.parent.parent != runtime:
-            nested.append(path.relative_to(package))
-            continue
-        found[data["name"]] = (path.parent.name, set(data.get("references", [])))
-    return found, nested
+            if path.parent != runtime / "Core":
+                misplaced.append(f"{where}: engine-free code goes in the asmdef in Runtime/Core, which Tests/Core~ builds")
+        elif path.parent.parent != runtime:
+            misplaced.append(f"{where}: the compile check takes one asmdef per Runtime/<folder>")
+        else:
+            found[data["name"]] = (path.parent.name, set(data.get("references", [])))
+    return found, misplaced
 
 
 def project(path):
@@ -48,8 +51,7 @@ def project(path):
 
 def problems(package):
     check = package / "Tests" / "CompileCheck~"
-    expected, nested = asmdefs(package)
-    found = [f"{path}: the compile check takes one asmdef per Runtime/<folder>, not nested ones" for path in nested]
+    expected, found = asmdefs(package)
     for name, (folder, refs) in expected.items():
         csproj = check / folder / f"{name}.csproj"
         if not csproj.exists():
@@ -100,14 +102,24 @@ def test_a_missing_or_stale_project_is_found(tmp_path):
     ]
 
 
-def test_a_nested_asmdef_is_found(tmp_path):
+def test_a_misplaced_asmdef_is_found(tmp_path):
+    engine_free = '{"name": "X", "noEngineReferences": true}'
+    write(tmp_path / "Runtime/Core/A.Core.asmdef", engine_free)            # the one place for engine-free code
+    write(tmp_path / "Runtime/Core/Deep/A.Core.Deep.asmdef", engine_free)  # Core~ would build it with Core's references
+    write(tmp_path / "Runtime/Math/A.Math.asmdef", engine_free)            # nothing would build it
+    write(tmp_path / "Runtime/Robot/Pure/A.Robot.Pure.asmdef", engine_free)  # built with the engine and Robot's references
     write(tmp_path / "Runtime/Robot/A.Robot.asmdef", '{"name": "A.Robot"}')
     write(tmp_path / "Runtime/Robot/Inner/A.Robot.Inner.asmdef", '{"name": "A.Robot.Inner"}')
-    write(tmp_path / "Runtime/Core/Deep/A.Core.Deep.asmdef", '{"name": "A.Core.Deep", "noEngineReferences": true}')
+    write(tmp_path / "Runtime/A.Top.asmdef", '{"name": "A.Top"}')
     write(tmp_path / "Tests/CompileCheck~/Robot/A.Robot.csproj",
           csproj("Robot", ["../UnityEngine/UnityEngine.csproj"]))
+    engine_free_problem = ": engine-free code goes in the asmdef in Runtime/Core, which Tests/Core~ builds"
     assert problems(tmp_path) == [
-        "Runtime/Robot/Inner/A.Robot.Inner.asmdef: the compile check takes one asmdef per Runtime/<folder>, not nested ones",
+        "Runtime/A.Top.asmdef: the compile check takes one asmdef per Runtime/<folder>",
+        "Runtime/Core/Deep/A.Core.Deep.asmdef" + engine_free_problem,
+        "Runtime/Math/A.Math.asmdef" + engine_free_problem,
+        "Runtime/Robot/Inner/A.Robot.Inner.asmdef: the compile check takes one asmdef per Runtime/<folder>",
+        "Runtime/Robot/Pure/A.Robot.Pure.asmdef" + engine_free_problem,
     ]
 
 

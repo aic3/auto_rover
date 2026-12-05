@@ -16,7 +16,11 @@ if [ ! -d "$dir/.git" ]; then
 fi
 actual="$(git -C "$dir" rev-parse HEAD)"
 if [ "$actual" != "$COMMIT" ]; then
-  echo "$dir is at $actual, but ROS-TCP-Connector $TAG should be $COMMIT" >&2
+  echo "$dir is at $actual, but ROS-TCP-Connector $TAG should be $COMMIT. Remove it and run this again." >&2
+  exit 1
+fi
+if [ -n "$(git -C "$dir" status --porcelain)" ]; then
+  echo "$dir has local changes, so it isn't ROS-TCP-Connector $TAG as released. Remove it and run this again." >&2
   exit 1
 fi
 echo "ROS-TCP-Connector $TAG ($COMMIT) is in $dir"
