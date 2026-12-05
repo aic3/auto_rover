@@ -142,7 +142,10 @@
       ],
       "topic": "imu/data",
       "params": {
-        "rate_hz": 100
+        "rate_hz": 100,
+        "gyro_noise_std": 0.005,
+        "accel_noise_std": 0.05,
+        "orientation_std": 0.02
       }
     },
     "bumper": {

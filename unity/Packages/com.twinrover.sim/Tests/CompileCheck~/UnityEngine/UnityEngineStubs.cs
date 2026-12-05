@@ -78,6 +78,7 @@ namespace UnityEngine
     {
         public static float time => 0;
         public static double timeAsDouble => 0;
+        public static float fixedDeltaTime { get; set; } = 0.02f;
     }
 
     public static class Debug
@@ -130,6 +131,7 @@ namespace UnityEngine
     public static class Physics
     {
         public const int DefaultRaycastLayers = -5;
+        public static Vector3 gravity { get; set; } = new Vector3(0, -9.81f, 0);
         public static bool Raycast(Vector3 origin, Vector3 direction, out RaycastHit hitInfo, float maxDistance, int layerMask)
         {
             hitInfo = default;

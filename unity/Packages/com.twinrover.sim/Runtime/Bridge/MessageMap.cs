@@ -1,7 +1,7 @@
 // Converts between TwinRover.Sim.Core messages and ROS-TCP-Connector's
 // generated types. Add a case here when Core gains a message. Values are
 // already in ROS conventions on both sides, so nothing here flips axes. Core
-// and the connector share type names (ClockMsg, LaserScanMsg, TwistStampedMsg, PoseStampedMsg),
+// and the connector share type names (ClockMsg, LaserScanMsg, TwistStampedMsg, PoseStampedMsg, ImuMsg),
 // so the connector's types are always written out in full here. BoolMsg is
 // the exception: RosMessageTypes.Std is imported, so Core's is written out.
 using System;
@@ -22,6 +22,7 @@ namespace TwinRover.Sim.Bridge
             else if (typeof(T) == typeof(TwistStampedMsg)) c.RegisterPublisher<RosMessageTypes.Geometry.TwistStampedMsg>(topic, depth, latch);
             else if (typeof(T) == typeof(TwinRover.Sim.Core.BoolMsg)) c.RegisterPublisher<RosMessageTypes.Std.BoolMsg>(topic, depth, latch);
             else if (typeof(T) == typeof(PoseStampedMsg)) c.RegisterPublisher<RosMessageTypes.Geometry.PoseStampedMsg>(topic, depth, latch);
+            else if (typeof(T) == typeof(ImuMsg)) c.RegisterPublisher<RosMessageTypes.Sensor.ImuMsg>(topic, depth, latch);
             else throw Unsupported(typeof(T));
         }
 
@@ -40,7 +41,11 @@ namespace TwinRover.Sim.Bridge
                 case PoseStampedMsg m:
                     return new RosMessageTypes.Geometry.PoseStampedMsg(ToRosHeader(m.Header), new RosMessageTypes.Geometry.PoseMsg(
                         new RosMessageTypes.Geometry.PointMsg(m.Position.X, m.Position.Y, m.Position.Z),
-                        new RosMessageTypes.Geometry.QuaternionMsg(m.Orientation.X, m.Orientation.Y, m.Orientation.Z, m.Orientation.W)));
+                        ToRosQuaternion(m.Orientation)));
+                case ImuMsg m:
+                    return new RosMessageTypes.Sensor.ImuMsg(ToRosHeader(m.Header), ToRosQuaternion(m.Orientation), m.OrientationCovariance,
+                        ToRosVector(m.AngularVelocity), m.AngularVelocityCovariance,
+                        ToRosVector(m.LinearAcceleration), m.LinearAccelerationCovariance);
                 case TwinRover.Sim.Core.BoolMsg m:
                     return new RosMessageTypes.Std.BoolMsg(m.Data);
                 default:
@@ -68,6 +73,7 @@ namespace TwinRover.Sim.Bridge
         static RosTime FromRosTime(TimeMsg t) => new RosTime(t.sec, t.nanosec);
         static HeaderMsg ToRosHeader(Header h) => new HeaderMsg(ToRosTime(h.Stamp), h.FrameId ?? "");
         static RosMessageTypes.Geometry.Vector3Msg ToRosVector(Vector3d v) => new RosMessageTypes.Geometry.Vector3Msg(v.X, v.Y, v.Z);
+        static RosMessageTypes.Geometry.QuaternionMsg ToRosQuaternion(Quaterniond q) => new RosMessageTypes.Geometry.QuaternionMsg(q.X, q.Y, q.Z, q.W);
 
         static NotSupportedException Unsupported(Type t) =>
             new NotSupportedException($"{t.Name} has no ROS-TCP-Connector mapping yet; add one in MessageMap.cs");

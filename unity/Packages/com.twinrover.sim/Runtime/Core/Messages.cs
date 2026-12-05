@@ -98,6 +98,19 @@ namespace TwinRover.Sim.Core
         public Quaterniond Orientation = Quaterniond.Identity;
     }
 
+    /// <summary>sensor_msgs/Imu, from the IMU twin on imu/data. Covariances are row-major 3x3.</summary>
+    public sealed class ImuMsg : IRosMessage
+    {
+        public string RosType => "sensor_msgs/Imu";
+        public Header Header;
+        public Quaterniond Orientation = Quaterniond.Identity;
+        public double[] OrientationCovariance = new double[9];
+        public Vector3d AngularVelocity;
+        public double[] AngularVelocityCovariance = new double[9];
+        public Vector3d LinearAcceleration;
+        public double[] LinearAccelerationCovariance = new double[9];
+    }
+
     /// <summary>std_msgs/Bool, as the bumper twin publishes on bumper.</summary>
     public sealed class BoolMsg : IRosMessage
     {

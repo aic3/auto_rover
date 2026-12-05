@@ -88,7 +88,9 @@ sensors:
     xyz: [0.0, 0.0, 0.010]
     rpy: [0.0, 0.0, 0.0]
     topic: imu/data
-    params: {rate_hz: 100}
+    # The *_std values only set the covariances the EKF reads. They're proposed
+    # (not from the datasheet) until iteration 1 measures the BNO085.
+    params: {rate_hz: 100, gyro_noise_std: 0.005, accel_noise_std: 0.05, orientation_std: 0.02}
   bumper:
     type: contact
     model: microswitch x2
