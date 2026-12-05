@@ -90,6 +90,13 @@ public class RosFramesTests
         Assert.Equal(0, rotated.Item2, 9);
         Assert.Equal(0, rotated.Item3, 9);
     }
+
+    [Fact]
+    public void FromYawTurnsAboutZ()
+    {
+        var q = RosFrames.FromYaw(Math.PI);
+        Assert.Equal((0.0, 0.0, 1.0, 0.0), (q.X, q.Y, Math.Round(q.Z, 9), Math.Round(q.W, 9)));
+    }
 }
 
 public class RosTimeTests
