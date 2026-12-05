@@ -25,9 +25,17 @@ namespace TwinRover.Sim.Core.Drive
 
         public SkidSteer(double track, double wheelRadius, double maxSpeed, double maxYawRate)
         {
-            if (!(track > 0 && wheelRadius > 0 && maxSpeed > 0 && maxYawRate > 0))
-                throw new ArgumentOutOfRangeException(nameof(track), "track, wheel radius and limits must be positive");
+            Positive(track, nameof(track));
+            Positive(wheelRadius, nameof(wheelRadius));
+            Positive(maxSpeed, nameof(maxSpeed));
+            Positive(maxYawRate, nameof(maxYawRate));
             Track = track; WheelRadius = wheelRadius; MaxSpeed = maxSpeed; MaxYawRate = maxYawRate;
+        }
+
+        static void Positive(double value, string name)
+        {
+            if (!(value > 0) || double.IsInfinity(value))
+                throw new ArgumentOutOfRangeException(name, value, "must be above 0 and finite");
         }
 
         public static SkidSteer FromProfile(RobotProfile profile)

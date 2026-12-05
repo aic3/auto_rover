@@ -108,6 +108,14 @@ public class SkidSteerTests
     }
 
     [Fact]
+    public void TheConstructorNamesABadParameter()
+    {
+        var e = Assert.Throws<ArgumentOutOfRangeException>(() => new SkidSteer(0.2, 0.05, double.PositiveInfinity, 2.0));
+        Assert.Equal("maxSpeed", e.ParamName);
+        Assert.Equal("wheelRadius", Assert.Throws<ArgumentOutOfRangeException>(() => new SkidSteer(0.2, 0, 0.6, 2.0)).ParamName);
+    }
+
+    [Fact]
     public void AMissingDriveKeyNamesTheKey()
     {
         var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Profiles", "twinrover_v1.json"));
