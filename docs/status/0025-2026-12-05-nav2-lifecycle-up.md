@@ -18,10 +18,10 @@
 - `smoke_bringup.sh` checks the planner by its `compute_path_to_pose` action, `behavior_server` as active, and `bt_navigator` as configured, and kills `behavior_server` once.
 - `docs/iterations.md` ticks the iteration 2 item to bring the Nav2 servers up with `lifecycle_up.sh`, and drops the item to move slam_toolbox back under a manager, since none is left.
 - Carry-over from the PR 62 review, F6: the extra blank line in `test_lifecycle_up.py` is gone.
-- Tests on df47a0a in CI (run 47580251194): all 6 jobs passed. 163 Python tests passed and 3 skipped (5 new), 51 tool tests passed and 5 skipped, 6 coupon tests passed in the `cad` job, 196 dotnet tests passed, the compile check built with 0 warnings and 0 errors, and the ROS 2 build job ran 170 tests with 2 skipped and 0 failures, then passed bringup for all 4 profiles.
+- Tests on 5610917 in CI (run 47582099301): all 6 jobs passed. 164 Python tests passed and 3 skipped (6 new), 51 tool tests passed and 5 skipped, 6 coupon tests passed in the `cad` job, 196 dotnet tests passed, the compile check built with 0 warnings and 0 errors, and the ROS 2 build job ran 171 tests with 2 skipped and 0 failures, then passed bringup for all 4 profiles. Both navigation profiles logged that `bt_navigator` waits for the planner.
 - `lifecycle_up.sh` takes a third argument, a node that must be active first, and waits for it with no deadline before it sends activate. `bt_navigator` waits for the planner. A new test in `test_lifecycle_up.py` checks that no activate goes out early and that the wait doesn't count toward the limit, and each of 2 one-line breaks of the script fails it.
-- `smoke_bringup.sh` checks in the launch log that `bt_navigator` waits for the planner and never logs `Error loading BT`, and `lifecycle_up.sh` polls every 5 s instead of every 1 s while it waits.
-- Review: one review and four re-reviews, 10 findings.
+- `smoke_bringup.sh` checks in the launch log that `bt_navigator` waits for the planner and never logs `Error loading BT`, and `lifecycle_up.sh` sleeps 4 s between passes while it waits.
+- Review: one review and five re-reviews, 11 findings.
   - F1: the smoke test accepted inactive for `behavior_server` and `bt_navigator`. `behavior_server` is checked as active now. Checking `bt_navigator` as active failed on 37e9680 and showed why it can't be in CI (see Risks), so it stays at configured, with the reason in the script.
   - F2: the slam_toolbox item asked to turn on a bond nothing would read. It's gone, and the comments say no manager runs.
   - F3: the servers published bond heartbeats nothing read. They're off.
@@ -31,7 +31,8 @@
   - F7: `bt_navigator` couldn't reach active in CI, which F1's check made fail. It's checked as configured again.
   - F8: `lifecycle_up.sh` gave up on `bt_navigator` after 120 s, so if TF came later than that, it would stay inactive and reject every goal. It now waits for the planner with no deadline.
   - F9: a green run couldn't show that `bt_navigator` waits for the planner, because the launch log is printed only on failure. The smoke test now looks for the wait in the log.
-  - F10: while it waits, each pass started two `ros2` CLI processes every second or so, with no limit. It now sleeps 4 s between passes while waiting.
+  - F10: while it waits, each pass starts two `ros2` CLI processes, with no limit. It now sleeps 4 s between passes while waiting. Each pass also waits up to 5 s for the planner's blocked lifecycle service, so a pass takes about 10 s.
+  - F11: the docs gave the wait's poll interval wrong. This review says what the code does. The CHANGELOG's "polling every 5 s" gets the same fix in the next PR.
 
 ## Risks
 
