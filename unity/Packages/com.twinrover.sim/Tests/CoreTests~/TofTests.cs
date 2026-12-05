@@ -40,6 +40,10 @@ public class TofTests
     [InlineData("{\"fov_deg\": 180}")]
     [InlineData("{\"range_max\": 0}")]
     [InlineData("{\"rate_hz\": -1}")]
+    [InlineData("{\"rate_hz\": 0}")]
+    [InlineData("{\"rate_hz\": NaN}")]
+    [InlineData("{\"rate_hz\": Infinity}")]
+    [InlineData("{\"range_max\": Infinity}")]
     public void BadParamsAreRejected(string json) =>
         Assert.Throws<ProfileException>(() => TofSettings.FromSpec(new SensorSpec { Type = "tof_imager", Params = JObject.Parse(json) }));
 
@@ -67,6 +71,25 @@ public class TofTests
         Assert.True(g.Directions[7 * k2].Y < 0 && g.Directions[7 * k2].Z > 0);
         Assert.True(g.Directions[8 * k2].Y > 0 && g.Directions[8 * k2].Z > 0);
         Assert.True(g.Directions[8 * k2].Z < g.Directions[0].Z);
+    }
+
+    [Theory]
+    [InlineData(8, 45.0)]
+    [InlineData(4, 45.0)]
+    [InlineData(8, 60.0)]
+    public void EveryZonePointsAtItsOwnCell(int zones, double fov)
+    {
+        // Each zone's mean ray is its cell's center on the image plane, row-major from the top left.
+        const int k = 3;
+        var g = Grid(zones, fov: fov, k: k);
+        var half = Math.Tan(fov * Math.PI / 360);
+        for (var row = 0; row < zones; row++)
+        for (var col = 0; col < zones; col++)
+        {
+            var rays = g.Directions.Skip((row * zones + col) * k * k).Take(k * k).ToArray();
+            Assert.Equal(half * (1 - (2.0 * col + 1) / zones), rays.Average(d => d.Y / d.X), 12);
+            Assert.Equal(half * (1 - (2.0 * row + 1) / zones), rays.Average(d => d.Z / d.X), 12);
+        }
     }
 
     [Theory]
@@ -122,12 +145,15 @@ public class TofTests
         for (var r = 0; r < 9; r++) ranges[r] = 4.5;                 // zone 0: beyond range_max
         for (var r = 9; r < 18; r++) ranges[r] = double.NaN;        // zone 1: NaN
         for (var r = 18; r < 27; r++) ranges[r] = 4.0;              // zone 2: exactly range_max still counts
+        for (var r = 27; r < 36; r++) ranges[r] = -1;               // zone 3: a negative "no hit" isn't a return
         var msg = g.Build(ranges, H);
         Assert.True(float.IsNaN(msg.Ranges[0]) && float.IsNaN(msg.Ranges[1]) && float.IsNaN(msg.Ranges[63]));
         Assert.Equal(TofGrid.NoTarget, msg.Status[0]);
         Assert.Equal(TofGrid.NoTarget, msg.Status[1]);
         Assert.Equal(4.0f, msg.Ranges[2]);
         Assert.Equal(0, msg.Status[2]);
+        Assert.True(float.IsNaN(msg.Ranges[3]));
+        Assert.Equal(TofGrid.NoTarget, msg.Status[3]);
     }
 
     [Fact]

@@ -99,6 +99,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 
 - [ ] Print P12 bezels and P11 bumper; fit ToF imagers and microswitches
 - [ ] `TofGrid` publishing from firmware; ToF as a second collision monitor source; twist_mux live
+- [ ] Check whether the VL53L5CX reports distance along each zone's ray or perpendicular to the sensor: point it square at a flat wall and compare the corner and middle zones. The ToF twin reports along the ray.
 - [ ] Curb detection from the lower ToF row
 - [ ] Unity Hybrid mode with virtual obstacles
 

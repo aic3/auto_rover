@@ -8,6 +8,11 @@
 // zone casts a k x k grid of rays spread evenly over its part of the image
 // plane, as a pinhole would, and reports the nearest hit within range_max. A
 // zone with no hit reads NaN with status NoTarget. Status 0 means valid.
+//
+// The range is the distance along the ray, so a flat wall 1.5 m ahead reads
+// about 1.65 m in the corner zones. We haven't confirmed whether the VL53L5CX
+// reports that or the perpendicular distance. Iteration 3 measures it against
+// a flat wall (docs/iterations.md).
 using System;
 using System.Collections.Generic;
 
