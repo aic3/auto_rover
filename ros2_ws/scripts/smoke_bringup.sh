@@ -56,7 +56,11 @@ PY
 fi
 
 # Launch in its own process group, so stopping it also stops every node it started.
-setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true \
+# Bash starts a background job with SIGINT ignored, and launch keeps it that way,
+# so it would ignore our INT and wait 10 s for TERM, which skips its clean
+# shutdown. Restore SIGINT first, as a terminal's Ctrl-C would find it.
+setsid python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' \
+  ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true \
   navigation:="$navigation" use_sim_time:="$sim_time" >"$log" 2>&1 &
 launch_pid=$!
 
