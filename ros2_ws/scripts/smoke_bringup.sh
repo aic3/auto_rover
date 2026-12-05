@@ -87,9 +87,9 @@ trap stop_launch EXIT
 # cmd_vel/nav or e_stop shows that the EKF or twist_mux loaded its config
 # file, and the cmd_vel_mux type shows that twist_mux follows the contract.
 # The collision monitor reads cmd_vel_mux and publishes cmd_vel once it's
-# configured, also as Twist.
+# configured, also as TwistStamped.
 # Each check is "<name>|<what>". For a topic, <what> is publisher, subscriber
-# or Twist (the exact message type). For a lifecycle node, it is active: a
+# or TwistStamped (the exact message type). For a lifecycle node, it is active: a
 # configured but inactive collision monitor has its topics yet drops every
 # command. configured accepts inactive too, for the Nav2 nodes that wait on TF.
 # action checks that an action server exists.
@@ -120,7 +120,7 @@ check_ok() {
   case "$2" in
     publisher) pattern='Publisher count:[[:space:]]*[1-9]' ;;
     subscriber) pattern='Subscription count:[[:space:]]*[1-9]' ;;
-    Twist) pattern='Type: geometry_msgs/msg/Twist$' ;;
+    TwistStamped) pattern='Type: geometry_msgs/msg/TwistStamped$' ;;
     *) echo "unknown check: $2" >&2; return 1 ;;
   esac
   info="$(timeout 10 ros2 topic info "$1" 2>/dev/null || true)"
@@ -135,11 +135,12 @@ checks=(
   "/$namespace/tf_static|publisher"
   "/$namespace/wheel/odom|subscriber"
   "/$namespace/cmd_vel/nav|subscriber"
+  "/$namespace/cmd_vel/nav|TwistStamped"
   "/$namespace/e_stop|subscriber"
-  "/$namespace/cmd_vel_mux|Twist"
+  "/$namespace/cmd_vel_mux|TwistStamped"
   "/$namespace/cmd_vel_mux|subscriber"
   "/$namespace/cmd_vel|publisher"
-  "/$namespace/cmd_vel|Twist"
+  "/$namespace/cmd_vel|TwistStamped"
   "/$namespace/ekf_filter_node|active"
   "/$namespace/collision_monitor|active"
 )
@@ -249,6 +250,25 @@ if [ -n "$stray" ]; then
   exit 1
 fi
 echo "ok  $profile: TF only on /$namespace/tf and /$namespace/tf_static"
+
+# A command's header must reach cmd_vel unchanged (ADR 0007): twist_mux and
+# the collision monitor pass it through, and the base checks the stamp's age.
+# With no scan, the collision monitor sends a stop, but it still copies the
+# header. The stamp is fixed so the check doesn't depend on either clock.
+echo_log="$(mktemp)"
+timeout 30 ros2 topic echo --once "/$namespace/cmd_vel" --field header >"$echo_log" 2>&1 &
+echo_pid=$!
+sleep 3
+timeout 20 ros2 topic pub --times 30 --rate 10 "/$namespace/cmd_vel/teleop" geometry_msgs/msg/TwistStamped \
+  "{header: {stamp: {sec: 4242, nanosec: 7}, frame_id: base_footprint}}" >/dev/null 2>&1 || true
+wait "$echo_pid" || true
+if ! grep -Eq '^[[:space:]]*sec: 4242$' "$echo_log" || ! grep -Eq '^frame_id: base_footprint$' "$echo_log"; then
+  echo "FAIL  $profile: a stamped command on cmd_vel/teleop didn't reach cmd_vel with its header" >&2
+  echo "--- ros2 topic echo cmd_vel --field header ---" >&2; cat "$echo_log" >&2
+  echo "--- launch log ---" >&2; cat "$log" >&2
+  exit 1
+fi
+echo "ok  $profile: a command's header reaches cmd_vel unchanged"
 if [ "$navigation" = true ]; then
   # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
   # brings it back after a crash. Kill it once and check that it does.

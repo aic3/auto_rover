@@ -63,7 +63,7 @@ def test_every_profile_gives_complete_collision_monitor_params(name):
         # A disabled source (a profile with no lidar, ADR 0005) needs no topic.
         assert cm[source].get("topic") or cm[source]["enabled"] is False, source
     assert (cm["cmd_vel_in_topic"], cm["cmd_vel_out_topic"]) == ("cmd_vel_mux", "cmd_vel")
-    assert cm["enable_stamped_cmd_vel"] is False
+    assert cm["enable_stamped_cmd_vel"] is True
 
 
 def nav_files(environment):
@@ -125,7 +125,7 @@ def test_every_profile_with_a_lidar_gives_capped_twist_params(name):
     for node, key, limit, sign in params.SPEED_LIMITS:
         assert abs(value(nav, node, key)) <= profile["drive"][limit], key
     for node in ("/**/controller_server", "/**/behavior_server"):
-        assert value(nav, node, "enable_stamped_cmd_vel") is False
+        assert value(nav, node, "enable_stamped_cmd_vel") is True
 
 
 def test_rpp_applies_its_speed_limits(v1):

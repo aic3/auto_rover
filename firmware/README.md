@@ -14,7 +14,7 @@ firmware/
     tof_vl53l5cx/
     bumper/
     rc_receiver/
-    safety/                Watchdog: stop motors when cmd_vel goes stale or e-stop trips
+    safety/                Watchdog: stop motors when cmd_vel goes stale or e-stop trips; drop late commands by their stamp (ADR 0007)
     microros_bridge/       Topic names and QoS from docs/ros2-contract.md
   boards/
     twinrover_v1_rA.h      Pin map and hardware options for one electronics revision

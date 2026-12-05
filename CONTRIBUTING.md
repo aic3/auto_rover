@@ -55,7 +55,7 @@ Add `ros2_ws/src/twinrover_bringup/config/env/<name>/`, add the name to `ENVIRON
 
 In every ROS parameter file, start each node key with `/**/`, for example `/**/twist_mux:`. Rovers run under a namespace, and rclcpp reads a bare `twist_mux:` as `/twist_mux`, so the node under `/rover_1` would silently ignore the file. `tools/test_ros_config_keys.py` checks this.
 
-Contract v1.0 sends velocity commands as `geometry_msgs/Twist`, but twist_mux and Nav2 both default to `TwistStamped`. Set `use_stamped: false` for twist_mux and `enable_stamped_cmd_vel: false` for every Nav2 node that sends or receives `cmd_vel`. The bringup smoke test checks the type on `cmd_vel_mux`.
+Contract 2.0 sends velocity commands as `geometry_msgs/TwistStamped` ([ADR 0007](docs/adr/0007-stamped-velocity-commands.md)), which is also the default for twist_mux and Nav2. We still write it out, `use_stamped: true` for twist_mux and `enable_stamped_cmd_vel: true` for every Nav2 node that sends or receives `cmd_vel`, so an upstream change can't flip it. A new command source stamps each command when it makes it. `tools/test_ros_config_keys.py` checks the flags, and the bringup smoke test checks the type on `cmd_vel/nav`, `cmd_vel_mux` and `cmd_vel` and that the header gets through. Stamp commands in `base_footprint`.
 
 ## Add a ROS 2 package
 
