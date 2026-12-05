@@ -3,11 +3,14 @@
 #
 #   lifecycle_up.sh /rover_1/slam_toolbox [PID]
 #
-# navigation.launch.py runs this each time slam_toolbox's process starts,
-# because slam_toolbox can't bond to a lifecycle manager yet (slam_toolbox#921).
-# Every call has a 5 s timeout. Right after a respawn, the dead process's
-# change_state service can stay in the ROS graph until its lease runs out,
-# and a request sent to it never comes back, so we retry instead of waiting.
+# The launch files run this each time the process of slam_toolbox or the
+# collision monitor starts. slam_toolbox can't bond to a lifecycle manager yet
+# (slam_toolbox#921). The collision monitor could, but a Nav2 lifecycle
+# manager sends each transition once and waits for the reply, so one lost
+# reply leaves the node short of active. Every call here has a 5 s timeout.
+# Right after a respawn, the dead process's change_state service can stay in
+# the ROS graph until its lease runs out, and a reply can also be lost while
+# DDS discovery catches up, so we retry instead of waiting.
 # Stops when process PID exits (its replacement gets its own run), or after 120 s.
 set -uo pipefail
 
