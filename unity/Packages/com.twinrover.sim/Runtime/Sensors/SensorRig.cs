@@ -1,0 +1,51 @@
+// Adds a twin for each enabled sensor in the rover's profile, on the sensor's
+// "<name>_link" GameObject. Put it next to RoverRig. A sensor type with no
+// twin yet is logged once and skipped.
+using TwinRover.Sim.Robot;
+using UnityEngine;
+
+namespace TwinRover.Sim.Sensors
+{
+    [RequireComponent(typeof(RoverRig))]
+    public sealed class SensorRig : MonoBehaviour
+    {
+        [Tooltip("Seeds every twin's noise, so a run can be repeated")]
+        public int seed = 1;
+
+        void Start()   // after RoverRig.Awake has loaded the profile
+        {
+            var rig = GetComponent<RoverRig>();
+            if (rig.Profile == null) return;
+            var index = 0;
+            foreach (var entry in rig.Profile.EnabledSensors)
+            {
+                var name = entry.Key;
+                var link = FindLink(name + "_link");
+                if (link == null)
+                {
+                    Debug.LogWarning($"{rig.Profile.Name}: no {name}_link under {this.name}, so no {name} twin");
+                    continue;
+                }
+                switch (entry.Value.Type)
+                {
+                    case "lidar_2d":
+                        var lidar = link.GetComponent<LidarTwin>();
+                        if (lidar == null) lidar = link.gameObject.AddComponent<LidarTwin>();
+                        lidar.Init(rig.Bridge, rig.Profile, name, seed + index);
+                        break;
+                    default:
+                        Debug.Log($"{name}: no twin for sensor type {entry.Value.Type} yet");
+                        break;
+                }
+                index++;
+            }
+        }
+
+        Transform FindLink(string linkName)
+        {
+            foreach (var t in GetComponentsInChildren<Transform>())
+                if (t.name == linkName) return t;
+            return null;
+        }
+    }
+}
