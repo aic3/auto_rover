@@ -1,0 +1,9 @@
+<!-- A stand-in for the connector's main assembly: see ROSConnectionStub.cs. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="ROSConnectionStub.cs" />
+    <ProjectReference Include="../UnityEngine/UnityEngine.csproj" />
+    <ProjectReference Include="Unity.Robotics.ROSTCPConnector.MessageGeneration.csproj" />
+    <ProjectReference Include="Unity.Robotics.ROSTCPConnector.Messages.csproj" />
+  </ItemGroup>
+</Project>

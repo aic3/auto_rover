@@ -26,7 +26,8 @@ unity/
 
 ## Dependencies
 
-- [ROS-TCP-Connector](https://github.com/unity-technologies/ros-tcp-connector) and URDF Importer from the [Unity Robotics Hub](https://github.com/Unity-Technologies/Unity-Robotics-Hub).
+- [ROS-TCP-Connector](https://github.com/unity-technologies/ros-tcp-connector) v0.7.0 and URDF Importer from the [Unity Robotics Hub](https://github.com/Unity-Technologies/Unity-Robotics-Hub). Add the connector with `#v0.7.0` on the end of its git URL. `tools/fetch_ros_tcp_connector.sh` has the version CI builds against, and the two must match.
+- **Set Robotics > ROS Settings > Protocol to ROS2** in the Unity project. The connector adds the `ROS2` scripting define only for the build target selected when you set it, so set it again after you add a build target. Without it, `TimeMsg.sec` is a `uint` and `HeaderMsg` has a `seq` field, the ROS 1 layout, and the bridge won't compile.
 - ML-Agents 4.x (Unity 6000.0 or later) for training in iteration 5.
 
 ## Rules that keep it changeable
@@ -45,6 +46,12 @@ unity/
 
   ```bash
   dotnet test unity/Packages/com.twinrover.sim/Tests/CoreTests~
+  ```
+- **Compile check.** CI also compiles the Unity code in `Runtime` (every asmdef that uses the engine) without Unity, one dotnet project per asmdef in `Tests/CompileCheck~`, with the same references. UnityEngine is stubbed, and the connector's message classes come from its v0.7.0 source with the `ROS2` define, so the check assumes the Unity project has that define too (see Dependencies). It catches C# errors, wrong connector signatures and missing asmdef references. It can't catch a wrong stub, so the first run in Unity still matters. A new asmdef needs a project there too, and `tools/test_unity_compile_check.py` fails until it has one. To run it:
+
+  ```bash
+  tools/fetch_ros_tcp_connector.sh /tmp/ros-tcp-connector
+  dotnet build "unity/Packages/com.twinrover.sim/Tests/CompileCheck~/TwinRover.Sim.CompileCheck.csproj" -p:RosTcpConnector=/tmp/ros-tcp-connector
   ```
 - **Seeded worlds**, so any failure can be replayed exactly.
 - **Headless smoke test** in CI once the project exists: load a world, drive a short Nav2 route, check for no collisions.
