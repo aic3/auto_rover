@@ -38,6 +38,10 @@ def asmdefs(package):
             misplaced.append(f"{where}: the compile check takes one asmdef per Runtime/<folder>")
         else:
             found[data["name"]] = (path.parent.name, set(data.get("references", [])))
+    # An .asmref puts its folder in another assembly in Unity, but here the
+    # folder would still compile with the project around it.
+    for path in sorted(runtime.rglob("*.asmref")):
+        misplaced.append(f"{path.relative_to(package)}: the compile check doesn't follow .asmref files")
     return found, misplaced
 
 
@@ -111,6 +115,7 @@ def test_a_misplaced_asmdef_is_found(tmp_path):
     write(tmp_path / "Runtime/Robot/A.Robot.asmdef", '{"name": "A.Robot"}')
     write(tmp_path / "Runtime/Robot/Inner/A.Robot.Inner.asmdef", '{"name": "A.Robot.Inner"}')
     write(tmp_path / "Runtime/A.Top.asmdef", '{"name": "A.Top"}')
+    write(tmp_path / "Runtime/Robot/Shared/Core.asmref", '{"reference": "A.Core"}')  # Core in Unity, Robot here
     write(tmp_path / "Tests/CompileCheck~/Robot/A.Robot.csproj",
           csproj("Robot", ["../UnityEngine/UnityEngine.csproj"]))
     engine_free_problem = ": engine-free code goes in the asmdef in Runtime/Core, which Tests/Core~ builds"
@@ -120,6 +125,7 @@ def test_a_misplaced_asmdef_is_found(tmp_path):
         "Runtime/Math/A.Math.asmdef" + engine_free_problem,
         "Runtime/Robot/Inner/A.Robot.Inner.asmdef: the compile check takes one asmdef per Runtime/<folder>",
         "Runtime/Robot/Pure/A.Robot.Pure.asmdef" + engine_free_problem,
+        "Runtime/Robot/Shared/Core.asmref: the compile check doesn't follow .asmref files",
     ]
 
 
