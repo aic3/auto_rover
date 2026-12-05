@@ -4,7 +4,7 @@ Unity 6 LTS. One project serves four modes: **Sim** (twins feed ROS 2, Unity phy
 
 ## Layout
 
-`Runtime/Core` and the generated profiles exist. The rest of the tree is planned.
+`Runtime/Core`, `Runtime/Bridge`, `Runtime/Robot` and the generated profiles exist. The rest of the tree is planned.
 
 ```
 unity/
@@ -15,7 +15,7 @@ unity/
         Core/                       Engine-free code: contract messages, IRosBridge, RosNames, RosFrames, RobotProfile
         Resources/TwinRover/Profiles/  Resolved robot profiles as JSON, generated from ros2_ws (don't edit)
         Bridge/                     IRosBridge interface + ROS-TCP-Connector implementation
-        Robot/                      Profile loader, URDF import glue, skid-steer drive model
+        Robot/                      RoverRig (profile + bridge setup), SimClock (/clock), DriveTwin (cmd_vel to wheels)
         Sensors/                    One twin per sensor type: Lidar2D, TofImager, Imu, Encoder, plus Gnss for the add-on
         Modes/                      Sim, Shadow, Hybrid, Replay
         World/                      Seeded procedural world generator
@@ -55,3 +55,27 @@ unity/
   ```
 - **Seeded worlds**, so any failure can be replayed exactly.
 - **Headless smoke test** in CI once the project exists: load a world, drive a short Nav2 route, check for no collisions.
+
+## Driving the twin in Unity
+
+Nobody has run `Runtime/Bridge` and `Runtime/Robot` in Unity yet. CI compiles them against stubs ("Compile check" above), but only Unity shows whether they work. On the first try, work through this list and fix what it finds:
+
+Until the lidar twin lands, use the `twinrover_v1_chassis` profile (`variants/chassis.yaml`), which has the lidar off. With `twinrover_v1` the collision monitor gets no scan and stops the rover ([ADR 0005](../docs/adr/0005-collision-monitor-without-a-lidar.md)).
+
+1. Create a Unity 6 LTS project named `TwinRoverSim` under `unity/` (the repo doesn't have one yet). Add ROS-TCP-Connector (with `#v0.7.0` on its git URL, see Dependencies) and URDF Importer from their git URLs, then this package from disk. Set Robotics > ROS Settings > Protocol to ROS2. That adds the `ROS2` scripting define, which gives the connector's `HeaderMsg` and `TimeMsg` their ROS 2 fields. The console should show no compile errors.
+2. Render the URDF from a resolved profile, from `ros2_ws/src/twinrover_description`:
+   ```bash
+   PYTHONPATH=. python3 -m twinrover_description.profile profiles/variants/chassis.yaml --out /tmp/chassis.yaml
+   xacro urdf/twinrover.urdf.xacro profile:=/tmp/chassis.yaml > /tmp/twinrover_v1_chassis.urdf
+   ```
+   Import it with the URDF Importer and pick "Articulation Body". Check that the wheel links are named `front_left_wheel` and so on. Remove the `Controller` component the importer adds to the root, because it sets its own drive values at Start.
+3. Add `RoverRig` to the imported root and set `profileName` to `twinrover_v1_chassis`. On Play it adds `SimClock` and `DriveTwin`, and sets each wheel to a velocity drive (stiffness 0, damping and force limit from `DriveTwin`).
+4. Start the ROS side. Clone the `main-ros2` branch of [ROS-TCP-Endpoint](https://github.com/Unity-Technologies/ROS-TCP-Endpoint) into `ros2_ws/src` and build it with the workspace. Run `ros2 run ros_tcp_endpoint default_server_endpoint --ros-args -p ROS_IP:=0.0.0.0`, which listens on every interface. In Unity's ROS Settings, set the IP of the machine running ROS (`127.0.0.1` if it's the same machine) and port 10000. Unity can't connect to `0.0.0.0`. In a second terminal, run bringup on sim time:
+   ```bash
+   ros2 launch twinrover_bringup bringup.launch.py profile:=variants/chassis.yaml use_sim_time:=true
+   ```
+   Press Play, then check `ros2 topic hz /clock`.
+5. Drive it with the keyboard command in `ros2_ws/README.md`. If `i` drives the rover backward, set `RoverRig.wheelSign` to -1 and report it as a bug, so the default can change. If it turns the wrong way, report that too: the left and right wheel lists are swapped.
+6. Stop publishing. The rover should stop within 0.5 s (`DriveCommand.DefaultArrivalTimeout`).
+7. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
+8. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.
