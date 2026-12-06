@@ -1,0 +1,4 @@
+{"format":1,"name":"open_room","kind":"demo","seed":0,"bounds":{"x":[0,5.0],"y":[0,2.4]},
+"walls":[{"x0":0,"y0":0,"x1":5.0,"y1":0,"thickness":0.1,"height":0.5},{"x0":5.0,"y0":0,"x1":5.0,"y1":2.4,"thickness":0.1,"height":0.5},{"x0":5.0,"y0":2.4,"x1":0,"y1":2.4,"thickness":0.1,"height":0.5},{"x0":0,"y0":2.4,"x1":0,"y1":0,"thickness":0.1,"height":0.5}],
+"obstacles":[{"shape":"cylinder","x":4.6,"y":0.4,"radius":0.12,"height":0.6},{"shape":"box","x":4.5,"y":2.0,"yaw":0.4,"size":[0.3,0.3,0.4]}],
+"start":{"x":0.4,"y":0.8,"yaw":0.0},"goals":[{"x":4.0,"y":1.2,"yaw":0.0}]}
