@@ -122,7 +122,7 @@ def _positive_finite(value):
     try:
         return math.isfinite(value) and value > 0
     except OverflowError:
-        # An int too big for a float, which is 310 digits or more. Unity
+        # An int too big for a float, which is above about 1.8e308. Unity
         # refuses it too: it reads up to 380 digits as infinity, which
         # EncoderSettings.Problem() rejects, and refuses a longer one as too
         # large to parse.

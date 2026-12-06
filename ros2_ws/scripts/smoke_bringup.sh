@@ -212,12 +212,18 @@ report() {
     esac
   done
   echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
+  case " ${missing[*]} " in
+    *"|action "*) echo "--- actions ---" >&2; timeout 10 ros2 action list >&2 || true ;;
+  esac
   for check in "${missing[@]}"; do
     name="${check%%|*}"
     if [ "${check#*|}" = active ] || [ "${check#*|}" = configured ]; then
       echo "--- ros2 lifecycle get $name ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true
     elif [ "${check#*|}" = sim_time ]; then
       echo "--- ros2 param get $name use_sim_time ---" >&2; timeout 10 ros2 param get "$name" use_sim_time >&2 || true
+    elif [ "${check#*|}" = action ]; then
+      # An action isn't a topic, so `ros2 topic info` would only say it's unknown.
+      echo "--- ros2 action info $name ---" >&2; timeout 10 ros2 action info "$name" >&2 || true
     else
       echo "--- ros2 topic info $name ---" >&2; timeout 10 ros2 topic info "$name" >&2 || true
     fi
