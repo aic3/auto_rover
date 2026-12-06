@@ -25,9 +25,9 @@ def minimal(**overrides):
         "namespace": "test",
         "environment": "indoor",
         "geometry": {
-            "wheel_radius": 0.05, "wheel_width": 0.036, "wheelbase": 0.14, "track": 0.2,
+            "wheel_radius": 0.05, "wheel_width": 0.036, "wheelbase": 0.14, "track": 0.2, "ground_clearance": 0.04,
             "tub": {"length": 0.19, "width": 0.16, "height": 0.05},
-            "lid_thickness": 0.004, "shell": {"length": 0.2, "width": 0.17, "height": 0.06},
+            "lid_thickness": 0.004, "shell": {"length": 0.2, "width": 0.17, "height": 0.06, "z_bottom": 0.062},
         },
         "mass": {"body": 2.6, "wheel": 0.15},
         "sensors": {
@@ -137,6 +137,22 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d.update(geometry="wheel_radius"), "geometry must be a mapping, got 'wheel_radius'"),
     (lambda d: d.update(sensors=["lidar"]), r"sensors must be a mapping, got \['lidar'\]"),
     (lambda d: d["sensors"].update(lidar="lidar_2d"), "sensor 'lidar' must be a mapping, got 'lidar_2d'"),
+    (lambda d: d["geometry"].pop("ground_clearance"), "geometry missing 'ground_clearance'"),
+    (lambda d: d["geometry"].pop("tub"), "geometry missing 'tub'"),
+    (lambda d: d["geometry"]["shell"].pop("z_bottom"), "geometry.shell missing 'z_bottom'"),
+    (lambda d: d["geometry"].update(tub=None), "geometry.tub missing 'length'"),
+    (lambda d: d["geometry"].update(shell=0.2), "geometry.shell must be a mapping, got 0.2"),
+    (lambda d: d["geometry"].update(wheel_radius=0), "geometry.wheel_radius must be a number of meters above 0, got 0"),
+    (lambda d: d["geometry"].update(track=-0.202), "geometry.track must be a number of meters above 0, got -0.202"),
+    (lambda d: d["geometry"].update(wheelbase="0.14"), "geometry.wheelbase must be a number of meters above 0, got '0.14'"),
+    (lambda d: d["geometry"].update(lid_thickness=float("inf")), "geometry.lid_thickness must be a number of meters above 0, got inf"),
+    (lambda d: d["geometry"]["tub"].update(height=float("nan")), "geometry.tub.height must be a number of meters above 0, got nan"),
+    (lambda d: d["geometry"]["shell"].update(z_bottom=True), "geometry.shell.z_bottom must be a number of meters above 0, got True"),
+    (lambda d: d["geometry"].update(ground_clearance=0.2),
+     r"geometry.shell.z_bottom \+ geometry.shell.height \(0.122\) must be above geometry.ground_clearance \(0.2\)"),
+    (lambda d: d["geometry"].update(ground_clearance=0.25, shell={"length": 0.2, "width": 0.17, "height": 0.125, "z_bottom": 0.125}),
+     r"geometry.shell.z_bottom \+ geometry.shell.height \(0.25\) must be above geometry.ground_clearance \(0.25\)"),
+    (lambda d: d["geometry"].update(track=0.036), r"geometry.track \(0.036\) must be above geometry.wheel_width \(0.036\)"),
     (lambda d: d.update(mass=2.6), "mass must be a mapping, got 2.6"),
     (lambda d: d.update(mass=None), "mass missing 'body'"),
     (lambda d: d["mass"].pop("wheel"), "mass missing 'wheel'"),
@@ -158,6 +174,24 @@ def test_validation_names_the_problem(tmp_path, change, message):
 def test_encoder_counts_may_be_null_or_fractional(tmp_path, counts):
     data = minimal(drive={"encoder_counts_per_wheel_rev": counts})
     assert prof.load_profile(write(tmp_path, "p.yaml", data))["drive"]["encoder_counts_per_wheel_rev"] == counts
+
+
+def test_the_fit_checks_wait_for_each_value_to_pass(tmp_path):
+    data = minimal()
+    data["geometry"]["shell"]["height"] = "0.06"
+    with pytest.raises(prof.ProfileError) as error:
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+    assert "geometry.shell.height must be a number of meters above 0" in str(error.value)
+    assert "must be above geometry.ground_clearance" not in str(error.value)
+
+
+def test_a_box_that_isnt_a_mapping_gets_one_error(tmp_path):
+    data = minimal()
+    data["geometry"]["shell"] = 0.2
+    with pytest.raises(prof.ProfileError) as error:
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+    assert "geometry.shell must be a mapping, got 0.2" in str(error.value)
+    assert "geometry.shell missing" not in str(error.value)
 
 
 def test_a_null_sensors_section_loads_as_empty(tmp_path):

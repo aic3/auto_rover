@@ -26,7 +26,10 @@ import yaml
 SCHEMA_VERSION = 1
 ENVIRONMENTS = ("indoor", "outdoor")
 REQUIRED_KEYS = ("schema_version", "name", "namespace", "environment", "geometry", "mass", "sensors")
-REQUIRED_GEOMETRY = ("wheel_radius", "wheel_width", "wheelbase", "track", "tub", "lid_thickness", "shell")
+# Every geometry value the URDF reads, in meters, each above 0. chassis.xacro
+# reads ground_clearance and shell.z_bottom too, so they're required.
+REQUIRED_GEOMETRY = ("wheel_radius", "wheel_width", "wheelbase", "track", "ground_clearance", "lid_thickness")
+REQUIRED_GEOMETRY_BOXES = {"tub": ("length", "width", "height"), "shell": ("length", "width", "height", "z_bottom")}
 REQUIRED_SENSOR_KEYS = ("type", "parent", "xyz", "rpy")
 # In kilograms. The URDF's inertia macros and Unity's MassSpec read both.
 REQUIRED_MASSES = ("body", "wheel")
@@ -75,15 +78,23 @@ def validate(profile, source="profile"):
     if profile.get("environment") not in ENVIRONMENTS:
         errors.append(f"environment must be one of {ENVIRONMENTS}")
     geometry = _mapping(profile.get("geometry"), "geometry", errors)
+    geometry_errors = len(errors)
     for key in REQUIRED_GEOMETRY:
-        if key not in geometry:
-            errors.append(f"geometry missing '{key}'")
+        _check_positive(geometry, key, "geometry", "meters", errors)
+    for box, keys in REQUIRED_GEOMETRY_BOXES.items():
+        if box not in geometry:
+            errors.append(f"geometry missing '{box}'")
+            continue
+        before = len(errors)
+        sizes = _mapping(geometry[box], f"geometry.{box}", errors)
+        if len(errors) == before:   # a null box still reports each missing size
+            for key in keys:
+                _check_positive(sizes, key, f"geometry.{box}", "meters", errors)
+    if len(errors) == geometry_errors:   # the fit checks need every value to be good
+        _check_geometry_fits(geometry, errors)
     mass = _mapping(profile.get("mass"), "mass", errors)
     for key in REQUIRED_MASSES:
-        if key not in mass:
-            errors.append(f"mass missing '{key}'")
-        elif not _positive_finite(mass[key]):
-            errors.append(f"mass.{key} must be a number of kilograms above 0, got {mass[key]!r}")
+        _check_positive(mass, key, "mass", "kilograms", errors)
     for name, sensor in _mapping(profile.get("sensors"), "sensors", errors).items():
         if not isinstance(sensor, dict):
             errors.append(f"sensor '{name}' must be a mapping, got {sensor!r}")
@@ -109,6 +120,25 @@ def validate(profile, source="profile"):
         errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{kind}")
     if errors:
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
+
+
+def _check_positive(section, key, where, unit, errors):
+    if key not in section:
+        errors.append(f"{where} missing '{key}'")
+    elif not _positive_finite(section[key]):
+        errors.append(f"{where}.{key} must be a number of {unit} above 0, got {section[key]!r}")
+
+
+def _check_geometry_fits(g, errors):
+    """Checks between values that are each fine alone, so the URDF gets no negative sizes."""
+    # chassis.xacro sizes the body's collision box and inertia by shell top minus ground clearance.
+    top = g["shell"]["z_bottom"] + g["shell"]["height"]
+    if not top > g["ground_clearance"]:
+        errors.append(f"geometry.shell.z_bottom + geometry.shell.height ({top!r}) must be above "
+                      f"geometry.ground_clearance ({g['ground_clearance']!r})")
+    # Wheels narrower than the track, or the left and right wheels overlap.
+    if not g["track"] > g["wheel_width"]:
+        errors.append(f"geometry.track ({g['track']!r}) must be above geometry.wheel_width ({g['wheel_width']!r})")
 
 
 def _mapping(value, key, errors):
