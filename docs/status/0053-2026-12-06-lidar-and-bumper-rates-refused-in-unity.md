@@ -26,7 +26,7 @@
 
 ## Risks
 
-- **Our CI runs only Python 3.12.** The ROS 2 job runs the same tests on the image's Python. F4 showed `struct` behaves differently on 3.13, and we caught that only by running 3.11 to 3.13 locally.
+- **CI runs Python 3.12 in `python-tests` and 3.14.4 in the `ros:lyrical-ros-base` container.** F4 showed `struct` behaves differently from 3.13 on, and only the 3.12 job caught the 3.12 behavior. We tested 3.11 to 3.13 locally, and the 3.14 job passed on 0b0f5a1.
 - **`BumperTwin` and `LidarTwin` themselves only run in Unity.** The compile check builds them, and the logic they call is tested with dotnet.
 - **No EKF crash has been caught under gdb yet.**
 - **The `bt_navigator` hang fix from PR 98 isn't proven by repeat CI runs yet.** The smoke test passed on all 4 profiles again.
