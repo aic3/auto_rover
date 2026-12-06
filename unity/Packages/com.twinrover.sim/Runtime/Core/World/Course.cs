@@ -140,7 +140,8 @@ namespace TwinRover.Sim.Core.World
             double minX, maxX, minY, maxY;
             public Reader(string course) { this.course = course; }
 
-            static string Show(double v) => v.ToString("G6", CultureInfo.InvariantCulture);
+            // "R" prints the shortest form that reads back exactly. G6 would round -1000.0001 to -1000.
+            static string Show(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 
             public void SetBounds(Course c) { minX = c.MinX; maxX = c.MaxX; minY = c.MinY; maxY = c.MaxY; }
 

@@ -109,7 +109,7 @@ def _check_inside(label, point, good_bounds, errors, keys=None):
     for axis, (lo, hi) in good_bounds.items():
         if not lo <= point[axis] <= hi:
             key = (keys or {}).get(axis, axis)
-            errors.append(f"{label}: {key} = {point[axis]:g} is outside bounds.{axis} [{lo:g}, {hi:g}]")
+            errors.append(f"{label}: {key} = {point[axis]!r} is outside bounds.{axis} [{lo!r}, {hi!r}]")
 
 
 def _entries(course, key, errors):
@@ -157,11 +157,11 @@ def validate(course, source="course"):
         # Check the ends before the span. Once both are within MAX_COORD, the
         # span is at most 2000 m, and a float holds that with room to spare.
         elif any(abs(v) > MAX_COORD for v in lo_hi):
-            # _number has already refused ints too big for a float, so :g is safe.
-            errors.append(f"bounds.{axis} = [{lo_hi[0]:g}, {lo_hi[1]:g}] goes past "
+            # !r prints the exact value. :g would round -1000.0001 to -1000.
+            errors.append(f"bounds.{axis} = [{lo_hi[0]!r}, {lo_hi[1]!r}] goes past "
                           f"the {MAX_COORD:g} m limit from the origin")
         elif (span := lo_hi[1] - lo_hi[0]) > MAX_SPAN:
-            errors.append(f"bounds.{axis} spans {span:g} m, more than the {MAX_SPAN:g} m limit")
+            errors.append(f"bounds.{axis} spans {span!r} m, more than the {MAX_SPAN:g} m limit")
         else:
             good_bounds[axis] = lo_hi
     for i, obstacle in _entries(course, "obstacles", errors):
