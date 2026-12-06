@@ -42,7 +42,7 @@ direct_note=""
 # Run `ros2 lifecycle "$@"` and leave its output in $out. Not in a subshell,
 # so the notes below are only printed once.
 lifecycle() {
-  local rc error
+  local rc error failed
   out="$(timeout 5 ros2 lifecycle "$@" 2>"$errors")"
   rc=$?
   if grep -q "Node not found" "$errors"; then
@@ -53,13 +53,20 @@ lifecycle() {
       direct_note=1
     fi
   fi
-  # Say why a call failed, once each time the reason changes.
+  # Say why a call failed, once each time the call or its reason changes.
+  # A `set` the node refuses still exits 0, with "Transitioning failed" on
+  # stderr. We report it here, and the next `get` shows the state it left.
   error="$(head -n 1 "$errors")"
+  failed="$rc"
   [ "$rc" -ne 124 ] || error="no answer in 5 s"
-  if [ "$rc" -ne 0 ] && [ "$error" != "$last_error" ]; then
-    echo "$node: ros2 lifecycle $1 $2 failed: ${error:-exit code $rc}"
+  if [ "$1" = set ] && grep -q "Transitioning failed" "$errors"; then
+    error="Transitioning failed"
+    failed=1
   fi
-  [ "$rc" -eq 0 ] || last_error="$error"
+  if [ "$failed" -ne 0 ] && [ "$1 $2: $error" != "$last_error" ]; then
+    echo "$node: ros2 lifecycle $1 $2 ${3:+$3 }failed: ${error:-exit code $rc}"
+  fi
+  [ "$failed" -eq 0 ] || last_error="$1 $2: $error"
   return "$rc"
 }
 

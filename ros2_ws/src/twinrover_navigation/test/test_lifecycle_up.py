@@ -226,3 +226,45 @@ def test_still_fails_when_the_node_never_activates(tmp_path):
     assert result.returncode == 1
     assert "did not reach active in 2 s (last state: inactive [1])" in result.stderr
     assert elapsed < 10
+
+
+def test_says_when_another_call_fails_the_same_way(tmp_path):
+    # The planner's lookup fails, then bt_navigator's own does with the same
+    # message. Both calls are reported, since they point at different nodes.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gets = tmp_path / "gets"
+    gets.write_text("")
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f"""#!/bin/bash
+case "$2 $3" in
+  "get /rover_1/bt_navigator")
+    echo x >> {gets}
+    [ "$(wc -l < {gets})" -eq 1 ] && {{ echo "inactive [2]"; exit 0; }} ;;
+esac
+echo "Node not found" >&2
+exit 1
+""")
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "2"}
+    result = subprocess.run(["bash", str(SCRIPT), "/rover_1/bt_navigator", str(os.getpid()), "/rover_1/planner_server"],
+                            env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 1
+    assert result.stdout.count("ros2 lifecycle get /rover_1/planner_server failed: Node not found") == 1
+    assert result.stdout.count("ros2 lifecycle get /rover_1/bt_navigator failed: Node not found") == 1
+
+
+def test_says_once_when_the_node_refuses_a_transition(tmp_path):
+    # ros2cli's `set` exits 0 when the node refuses, and prints
+    # "Transitioning failed" to stderr.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    ros2 = bin_dir / "ros2"
+    ros2.write_text('#!/bin/bash\n[ "$2" = get ] && echo "unconfigured [1]" || echo "Transitioning failed" >&2\nexit 0\n')
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "3"}
+    result, _ = run(env)
+    assert result.returncode == 1
+    assert result.stdout.count(
+        "ros2 lifecycle set /rover_1/slam_toolbox configure failed: Transitioning failed") == 1
+    assert "did not reach active in 3 s (last state: unconfigured [1])" in result.stderr
