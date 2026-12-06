@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -61,10 +62,21 @@ namespace TwinRover.Sim.Core.World
         readonly List<Pose2d> goals = new List<Pose2d>();
         readonly List<Block> blocks = new List<Block>();
 
+        static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, throwOnInvalidBytes: true);
+
+        /// <summary>Read a course file's bytes as course.load does: strict UTF-8, with at most one BOM.</summary>
+        public static Course FromUtf8(byte[] bytes)
+        {
+            string json;
+            try { json = StrictUtf8.GetString(bytes); }
+            catch (DecoderFallbackException e) { throw new CourseException("not a JSON course: not valid UTF-8: " + e.Message); }
+            return FromJson(json);
+        }
+
         public static Course FromJson(string json)
         {
-            // File.ReadAllText and TextAsset.text drop a UTF-8 BOM, and so does course.load.
-            json = json.TrimStart('\uFEFF');
+            // course.load drops one UTF-8 BOM, and refuses a second.
+            if (json.StartsWith("\uFEFF", StringComparison.Ordinal)) json = json.Substring(1);
             var problem = StrictJson.Problem(json);
             if (problem != null) throw new CourseException("not a JSON course: " + problem);
             JObject raw;

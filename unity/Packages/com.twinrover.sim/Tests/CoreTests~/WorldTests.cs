@@ -126,10 +126,11 @@ public class CourseTests
     }
 
     [Fact]
-    public void ABomAtTheStartIsDropped()
+    public void OneBomAtTheStartIsDropped()
     {
-        // A TextAsset can hand over text that still starts with one. course.load drops it too.
+        // course.load drops one BOM and refuses a second.
         Assert.Equal("tiny", Course.FromJson("\uFEFF" + Small).Name);
+        Assert.StartsWith("not a JSON course", Assert.Throws<CourseException>(() => Course.FromJson("\uFEFF\uFEFF" + Small)).Message);
     }
 
     [Fact]
@@ -173,14 +174,14 @@ public class CourseTests
     [MemberData(nameof(SharedCases))]
     public void SharedCourseCases(string file)
     {
-        // File.ReadAllText drops a BOM, as Unity's WorldBuilder does when it reads a file.
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "CourseCases", file));
+        // Bytes, as WorldBuilder reads them, so the decoding is tested too.
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "CourseCases", file));
         if (file.StartsWith("good_"))
         {
-            Course.FromJson(text);
+            Course.FromUtf8(bytes);
             return;
         }
-        var e = Assert.Throws<CourseException>(() => Course.FromJson(text));
+        var e = Assert.Throws<CourseException>(() => Course.FromUtf8(bytes));
         Assert.Equal(file.StartsWith("syntax_"), e.Message.StartsWith("not a JSON course"));
     }
 
@@ -255,6 +256,16 @@ public class StrictJsonTests
     [InlineData("{\"a\" 1}")]
     [InlineData("tru")]
     public void RefusesWhatPythonRefuses(string text) => Assert.NotNull(StrictJson.Problem(text));
+
+    [Fact]
+    public void RefusesNestingPastTheLimitWithoutOverflowingTheStack()
+    {
+        Assert.Null(StrictJson.Problem(new string('[', 64) + new string(']', 64)));
+        Assert.StartsWith("nested more than 64 deep", StrictJson.Problem(new string('[', 65) + new string(']', 65)));
+        Assert.StartsWith("nested more than 64 deep", StrictJson.Problem(new string('[', 100000)));
+        // Depth goes back down when a list or object closes.
+        Assert.Null(StrictJson.Problem("[" + string.Join(",", Enumerable.Repeat(new string('[', 63) + new string(']', 63), 3)) + "]"));
+    }
 
     // Python says "line 2 column 4" for the same text.
     [Fact]

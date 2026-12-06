@@ -54,7 +54,10 @@ def load(path):
     with open(path, encoding="utf-8-sig") as handle:
         try:
             course = json.load(handle)
-        except json.JSONDecodeError as error:
+        # JSONDecodeError and UnicodeDecodeError are both ValueErrors, and so is
+        # an int over Python's 4300-digit limit. Very deep nesting overflows
+        # json's recursion.
+        except (ValueError, RecursionError) as error:
             raise CourseError(f"{path}: not valid JSON: {error}") from None
     validate(course, source=str(path))
     return course

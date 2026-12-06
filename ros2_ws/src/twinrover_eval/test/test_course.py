@@ -181,6 +181,13 @@ def test_there_are_shared_course_cases_of_each_kind():
     assert all(s.startswith(("good_", "bad_", "syntax_")) for s in stems), stems
 
 
+def test_load_reports_very_deep_nesting_as_a_course_error(tmp_path):
+    path = tmp_path / "deep.json"
+    path.write_text("[" * 100000 + "]" * 100000)
+    with pytest.raises(crs.CourseError, match="not valid JSON"):
+        crs.load(path)
+
+
 def test_load_rejects_a_bad_file(tmp_path):
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(open_room(format=9)))

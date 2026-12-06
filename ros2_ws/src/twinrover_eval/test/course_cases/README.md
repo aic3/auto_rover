@@ -4,6 +4,6 @@ Both course readers run every file here: `course.load` in `test_course.py`, and 
 
 - `good_*.json` must load in both. `good_on_the_limits.json` sits on the 1000 m and 100 m limits, with poses on the bounds' edges.
 - `bad_*.json` is valid JSON that both readers refuse for its values.
-- `syntax_*.json` isn't JSON as Python's `json` module reads it. Both readers refuse it before looking at the values.
+- `syntax_*.json` isn't UTF-8 JSON as `course.load` reads it, with at most one BOM. Both readers refuse it before looking at the values. Unity's test reads each file as bytes, as `WorldBuilder` does.
 
 To add a case, add a file with the right prefix. Neither test lists the files, so nothing else changes.

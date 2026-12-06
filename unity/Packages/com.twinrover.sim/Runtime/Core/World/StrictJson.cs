@@ -3,11 +3,15 @@
 // trailing commas, single quotes, unquoted keys, 0x1 and .6. Without this check,
 // a hand-edited course with one of those builds in the sim and then fails the
 // gate runner. Like Python, this accepts NaN, Infinity and -Infinity, and the
-// value checks refuse them afterwards.
+// value checks refuse them afterwards. Unlike Python, it refuses nesting deeper
+// than Newtonsoft's limit of 64, which also keeps the recursion here from
+// overflowing the stack.
 namespace TwinRover.Sim.Core.World
 {
     public static class StrictJson
     {
+        public const int MaxDepth = 64;
+
         /// <summary>Null if the text is strict JSON, else what's wrong and where.</summary>
         public static string Problem(string text)
         {
@@ -35,7 +39,14 @@ namespace TwinRover.Sim.Core.World
         {
             readonly string s;
             public int Pos;
+            int depth;
             public Parser(string text) { s = text; }
+
+            void Enter()
+            {
+                if (++depth > MaxDepth) Fail($"nested more than {MaxDepth} deep");
+                Pos++;
+            }
 
             char Peek => Pos < s.Length ? s[Pos] : '\0';
             bool AtEnd => Pos >= s.Length;
@@ -80,9 +91,9 @@ namespace TwinRover.Sim.Core.World
 
             void Object()
             {
-                Pos++;
+                Enter();
                 Space();
-                if (Peek == '}') { Pos++; return; }
+                if (Peek == '}') { Pos++; depth--; return; }
                 while (true)
                 {
                     if (Peek != '"') Fail("expected a key in double quotes");
@@ -93,7 +104,7 @@ namespace TwinRover.Sim.Core.World
                     Space();
                     Value();
                     Space();
-                    if (Peek == '}') { Pos++; return; }
+                    if (Peek == '}') { Pos++; depth--; return; }
                     if (Peek != ',') Fail("expected ',' or '}'");
                     Pos++;
                     Space();
@@ -102,14 +113,14 @@ namespace TwinRover.Sim.Core.World
 
             void Array()
             {
-                Pos++;
+                Enter();
                 Space();
-                if (Peek == ']') { Pos++; return; }
+                if (Peek == ']') { Pos++; depth--; return; }
                 while (true)
                 {
                     Value();
                     Space();
-                    if (Peek == ']') { Pos++; return; }
+                    if (Peek == ']') { Pos++; depth--; return; }
                     if (Peek != ',') Fail("expected ',' or ']'");
                     Pos++;
                     Space();
