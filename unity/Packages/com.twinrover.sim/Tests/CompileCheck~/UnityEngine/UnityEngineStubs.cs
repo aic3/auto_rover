@@ -100,9 +100,19 @@ namespace UnityEngine
 
     public struct ArticulationDrive { public float stiffness, damping, forceLimit, target, targetVelocity; }
 
+    public enum ArticulationJointType { FixedJoint, PrismaticJoint, RevoluteJoint, SphericalJoint }
+
+    public struct ArticulationReducedSpace
+    {
+        public int dofCount;
+        public float this[int index] { get => 0; set { } }
+    }
+
     public class ArticulationBody : Behaviour  // prose-ok
     {
         public ArticulationDrive xDrive { get; set; }
+        public ArticulationReducedSpace jointPosition { get; set; }
+        public ArticulationJointType jointType { get; set; }
         public bool isRoot => false;
         public void TeleportRoot(Vector3 position, Quaternion rotation) { }
     }

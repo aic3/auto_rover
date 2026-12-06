@@ -201,6 +201,15 @@ public class WheelOdometryTests
     }
 
     [Fact]
+    public void RejectsAStdThatIsntAbove0()
+    {
+        Assert.Throws<ArgumentException>(() => new WheelOdometry(new EncoderSettings { SpeedStd = 0 }));
+        Assert.Throws<ArgumentException>(() => new WheelOdometry(new EncoderSettings { YawRateStd = -0.1 }));
+        Assert.Throws<ArgumentException>(() => new WheelOdometry(new EncoderSettings { PositionStd = 0 }));
+        Assert.Throws<ArgumentException>(() => new WheelOdometry(new EncoderSettings { YawStd = double.NaN }));
+    }
+
+    [Fact]
     public void NeedsFourAngles() =>
         Assert.Throws<ArgumentException>(() => Model().Step(0, new double[2], new OdometryMsg(), new JointStateMsg()));
 

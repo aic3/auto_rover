@@ -6,7 +6,8 @@
   <ItemGroup>
     <Compile Include="$(ConnectorRuntime)/Messages/HandwrittenMessages/msg/TimeMsg.cs;$(ConnectorRuntime)/Messages/HandwrittenMessages/msg/DurationMsg.cs;$(ConnectorRuntime)/Messages/HandwrittenMessages/msg/HeaderMsg.cs" />
     <Compile Include="$(ConnectorRuntime)/Messages/Std/msg/*.cs;$(ConnectorRuntime)/Messages/Geometry/msg/*.cs;$(ConnectorRuntime)/Messages/Rosgraph/msg/*.cs" />
-    <Compile Include="$(ConnectorRuntime)/Messages/Sensor/msg/LaserScanMsg.cs;$(ConnectorRuntime)/Messages/Sensor/msg/ImuMsg.cs" />
+    <Compile Include="$(ConnectorRuntime)/Messages/Sensor/msg/LaserScanMsg.cs;$(ConnectorRuntime)/Messages/Sensor/msg/ImuMsg.cs;$(ConnectorRuntime)/Messages/Sensor/msg/JointStateMsg.cs" />
+    <Compile Include="$(ConnectorRuntime)/Messages/Nav/msg/OdometryMsg.cs" />
     <ProjectReference Include="../UnityEngine/UnityEngine.csproj" />
     <ProjectReference Include="Unity.Robotics.ROSTCPConnector.MessageGeneration.csproj" />
   </ItemGroup>
