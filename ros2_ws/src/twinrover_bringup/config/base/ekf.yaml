@@ -11,6 +11,11 @@
     map_frame: map
     odom_frame: odom
     base_link_frame: base_footprint
+    # robot_localization 3.11 (Lyrical) publishes odom -> base_link_frame_output,
+    # which defaults to base_link. That gave base_link two parents and left
+    # base_footprint with no path to odom, so the collision monitor stopped
+    # every command (issue #60).
+    base_link_frame_output: base_footprint
     world_frame: odom
 
     # Wheel odometry: trust forward velocity and yaw rate (skid-steer slips sideways).

@@ -40,3 +40,16 @@ def test_velocity_commands_are_stamped(path):
         params = value.get("ros__parameters", {}) if isinstance(value, dict) else {}
         for flag in STAMPED_FLAGS:
             assert params.get(flag, True) is True, f"{node}: {flag} must be true"
+
+
+@pytest.mark.parametrize("path", CONFIGS, ids=lambda p: str(p.relative_to(ROOT)))
+def test_ekf_publishes_the_frame_it_filters(path):
+    # robot_localization 3.11 publishes odom -> base_link_frame_output, which
+    # defaults to base_link. With base_link_frame set to base_footprint, base_link
+    # gets a second parent and base_footprint loses its path to odom (issue #60).
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    for node, value in data.items():
+        params = value.get("ros__parameters", {}) if isinstance(value, dict) else {}
+        if "base_link_frame" in params:
+            assert params.get("base_link_frame_output") == params["base_link_frame"], (
+                f"{node}: set base_link_frame_output to {params['base_link_frame']}")
