@@ -75,6 +75,18 @@ public class CourseTests
     [InlineData(@"""y1"": 0, ""thickness"": 0.1, ""height"": 0.5", @"""y1"": 0, ""thickness"": 0.1, ""height"": 0", "wall 0: 'height' must be above 0")]
     [InlineData(@"""radius"": 0.15, ""height"": 0.6", @"""radius"": 0.15, ""height"": 0", "obstacle 1: 'height' must be above 0")]
     [InlineData(@"""x"": [0, 6]", @"""x"": [0, 6, 9]", "bounds: 'x' must be [min, max]")]
+    // The same limits and inside checks as course.py's validate.
+    [InlineData(@"""y"": [0, 5]", @"""y"": [-60, 60.5]", "bounds: 'y' spans 120.5 m, more than the 100 m limit")]
+    [InlineData(@"""x"": [0, 6]", @"""x"": [1e20, 1.00000000000001e20]", "bounds: 'x' = [1E+20, 1.00000000000001E+20] goes past the 1000 m limit from the origin")]
+    [InlineData(@"""x"": [0, 6]", @"""x"": [-1000.0001, -999]", "bounds: 'x' = [-1000.0001, -999] goes past")]
+    [InlineData(@"""x1"": 6, ""y1"": 5", @"""x1"": 6.0000001, ""y1"": 5", "wall 1: 'x1' = 6.0000001 is outside bounds 'x' [0, 6]")]
+    [InlineData(@"""x"": [0, 6]", @"""x"": [-1000.5, -999]", "bounds: 'x' = [-1000.5, -999] goes past the 1000 m limit")]
+    // 2^90, too big for a long, so Newtonsoft reads a BigInteger. A double holds it exactly.
+    [InlineData(@"""x"": [0, 6]", @"""x"": [0, 1237940039285380274899124224]", "bounds: 'x' = [0, 1.2379400392853803E+27] goes past the 1000 m limit")]
+    [InlineData(@"""start"": {""x"": 0.6", @"""start"": {""x"": -0.1", "start: 'x' = -0.1 is outside bounds 'x' [0, 6]")]
+    [InlineData(@"""goals"": [{""x"": 5, ""y"": 4", @"""goals"": [{""x"": 5, ""y"": 50", "goal 0: 'y' = 50 is outside bounds 'y' [0, 5]")]
+    [InlineData(@"""x1"": 6, ""y1"": 5", @"""x1"": 6, ""y1"": 5.5", "wall 1: 'y1' = 5.5 is outside bounds 'y' [0, 5]")]
+    [InlineData(@"""x0"": 0, ""y0"": 0", @"""x0"": -1e308, ""y0"": 0", "wall 0: 'x0' = -1E+308 is outside bounds 'x' [0, 6]")]
     public void BadCoursesNameTheProblem(string from, string to, string message)
     {
         Assert.Contains(from, Small);
@@ -91,6 +103,28 @@ public class CourseTests
         Assert.Contains(from, Small);
         var e = Assert.Throws<CourseException>(() => Course.FromJson(Small.Replace(from, to)));
         Assert.Contains("'name' must be a non-empty string", e.Message);
+    }
+
+    [Fact]
+    public void APoseOnTheEdgeAndLimitBoundsPass()
+    {
+        var course = Course.FromJson(Small
+            .Replace(@"""x"": [0, 6]", @"""x"": [900, 1000]")
+            .Replace(@"""y"": [0, 5]", @"""y"": [-1000, -995]")
+            .Replace(@"""x0"": 0, ""y0"": 0, ""x1"": 6, ""y1"": 0", @"""x0"": 900, ""y0"": -1000, ""x1"": 1000, ""y1"": -1000")
+            .Replace(@"""x0"": 6, ""y0"": 0, ""x1"": 6, ""y1"": 5", @"""x0"": 1000, ""y0"": -1000, ""x1"": 1000, ""y1"": -995")
+            .Replace(@"""start"": {""x"": 0.6, ""y"": 2.5", @"""start"": {""x"": 900, ""y"": -995")
+            .Replace(@"""goals"": [{""x"": 5, ""y"": 4", @"""goals"": [{""x"": 999, ""y"": -996"));
+        Assert.Equal((900.0, 1000.0, -1000.0, -995.0), (course.MinX, course.MaxX, course.MinY, course.MaxY));
+        Assert.Equal((900.0, -995.0), (course.Start.X, course.Start.Y));
+    }
+
+    [Fact]
+    public void AnIntegerTooBigForADoubleIsACourseError()
+    {
+        // Newtonsoft refuses it while parsing, so it never reaches the bounds checks.
+        var e = Assert.Throws<CourseException>(() => Course.FromJson(Small.Replace(@"""x"": [0, 6]", @"""x"": [0, " + new string('1', 400) + "]")));
+        Assert.StartsWith("not a JSON course", e.Message);
     }
 
     [Fact]

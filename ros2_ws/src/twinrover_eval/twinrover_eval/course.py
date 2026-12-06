@@ -36,6 +36,10 @@ MARGIN = 0.05          # m of extra clearance on top of the robot radius
 # The generator makes at most 10 m. To raise this a lot, limit the cell count
 # (nx * ny) instead.
 MAX_SPAN = 100.0
+# The farthest a bound may be from the origin, in meters. The grid works in
+# floats, and far from the origin they are too coarse for 5 cm cells: a 6 m room
+# at x = 1e20 reads as blocked. The generator puts every course in [0, 10] m.
+MAX_COORD = 1000.0
 SHAPE_KEYS = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}
 
 
@@ -105,7 +109,7 @@ def _check_inside(label, point, good_bounds, errors, keys=None):
     for axis, (lo, hi) in good_bounds.items():
         if not lo <= point[axis] <= hi:
             key = (keys or {}).get(axis, axis)
-            errors.append(f"{label}: {key} = {point[axis]:g} is outside bounds.{axis} [{lo:g}, {hi:g}]")
+            errors.append(f"{label}: {key} = {point[axis]!r} is outside bounds.{axis} [{lo!r}, {hi!r}]")
 
 
 def _entries(course, key, errors):
@@ -150,15 +154,14 @@ def validate(course, source="course"):
         if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)
                 and lo_hi[0] < lo_hi[1]):
             errors.append(f"bounds.{axis} must be [min, max] with min < max")
-        # Compare the exact span: rounding two big ints to floats first can lose
-        # their difference. Convert only to print it, since two huge ints can
-        # differ by more than a float holds.
+        # Check the ends before the span. Once both are within MAX_COORD, the
+        # span is at most 2000 m, and a float holds that with room to spare.
+        elif any(abs(v) > MAX_COORD for v in lo_hi):
+            # !r prints the exact value. :g would round -1000.0001 to -1000.
+            errors.append(f"bounds.{axis} = [{lo_hi[0]!r}, {lo_hi[1]!r}] goes past "
+                          f"the {MAX_COORD:g} m limit from the origin")
         elif (span := lo_hi[1] - lo_hi[0]) > MAX_SPAN:
-            try:
-                shown = f"{float(span):g}"
-            except OverflowError:
-                shown = "inf"
-            errors.append(f"bounds.{axis} spans {shown} m, more than the {MAX_SPAN:g} m limit")
+            errors.append(f"bounds.{axis} spans {span!r} m, more than the {MAX_SPAN:g} m limit")
         else:
             good_bounds[axis] = lo_hi
     for i, obstacle in _entries(course, "obstacles", errors):
