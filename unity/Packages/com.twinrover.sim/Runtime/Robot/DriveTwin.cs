@@ -56,10 +56,10 @@ namespace TwinRover.Sim.Robot
             // Unity's default 6 position and 1 velocity solver iterations were
             // too few for four wheels scrubbing sideways. The rover couldn't
             // turn in place, and the wheels ran 3 deg/s off target. With 32
-            // and 16 in the project settings, the chassis spun at 0.97 rad/s
-            // when told 1.0, and the offset was gone (PR 107 comment). PhysX
-            // takes an articulation's iterations from its root, so we set them
-            // on every body here rather than in the project settings.
+            // and 16 set here, and the project settings left at the defaults,
+            // the chassis turned 1.90 rad in 3 s when told 1.0 rad/s, and the
+            // offset was gone (PR 107 comment). We set them on every body, so
+            // it doesn't matter which one PhysX reads for the articulation.
             foreach (var body in GetComponentsInChildren<ArticulationBody>())
             {
                 body.sleepThreshold = 0;
