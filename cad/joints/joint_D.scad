@@ -1,0 +1,52 @@
+// Joint D: P05 hub <-> gearmotor shaft, and P06 tire <-> P05 hub (docs/parts.md).
+// Both parts include this file, so the two sides of the joint can't drift apart.
+//
+// The tire is a ring on the hub's rim. Six hub lugs fill six key slots in the
+// tire and carry the drive torque. The hub's face flange and a screwed-on side
+// ring sit in counterbores on the tire's two sides and hold it on. The screws
+// only clamp: the lugs carry the load.
+//
+// Include the profile's params and cad/lib/fits.scad first.
+
+// Gearmotor shaft. PLACEHOLDER: a 4 mm D-shaft with the flat 0.5 mm deep is
+// common on JGA25-370 gearmotors. Measure ours and replace these.
+SHAFT_D = 4.0;
+SHAFT_FLAT = 3.5;            // across the flat
+SHAFT_ENGAGE = 12;           // shaft length inside the hub boss
+
+// Tire ring, in mm. The tread's outer radius is the profile's wheel_radius.
+TREAD_H = 3;                                // lug height above the tire's base
+TIRE_BASE_R = wheel_radius - TREAD_H;       // 47 for twinrover_v1
+TIRE_IN_R = TIRE_BASE_R - 5;                // the ring's bore, 42
+SIDE_R = TIRE_IN_R + 3;                     // counterbore radius on each side, 45
+SIDE_DEPTH = 3;                             // counterbore depth, and flange and ring thickness
+TIRE_W = wheel_width;                       // 36
+CENTER_W = TIRE_W - 2 * SIDE_DEPTH;         // the bore's length between counterbores, 30
+
+// Drive keys: lugs on the hub's rim, slots in the tire's bore.
+KEYS = 6;
+KEY_W = 4.0;                 // lug width, as on the coupon's loose hub lug
+KEY_H = 2.0;                 // lug height above the rim
+INDEX_KEY_W = 6.0;           // the lug at 0 degrees is wider, so the tire goes on one way only
+function key_w(i) = i == 0 ? INDEX_KEY_W : KEY_W;
+
+// The set screw is reached with a hex key through a hole in the tire and the
+// rim, between two keys and two tread lugs.
+SET_SCREW_ANGLE = 30;
+ACCESS_D = 6;
+
+// The hub's rim and its side ring.
+RIM_R = TIRE_IN_R - latch_clearance / 2;    // the tire slides on with latch_clearance on the diameter
+RIM_WALL = 3;
+FLANGE_R = SIDE_R - latch_clearance / 2;    // face flange and side ring, inside the counterbores
+RING_IN_R = 33;                             // the pod passes through the side ring
+RING_SCREWS = 3;
+RING_SCREW_R = 37;                          // bosses inside the rim take the ring's screws
+RING_BOSS_D = 9;
+
+// Each ring screw boss must join the rim's inner wall without breaking
+// through its outer face, and its screw must land on the ring.
+assert(RING_SCREW_R + RING_BOSS_D / 2 > RIM_R - RIM_WALL && RING_SCREW_R + RING_BOSS_D / 2 < RIM_R,
+       "the ring screw bosses don't join the rim");
+assert(RING_SCREW_R - (M3_CLEAR + hole_offset) / 2 > RING_IN_R && RING_SCREW_R + (M3_CLEAR + hole_offset) / 2 < FLANGE_R,
+       "the ring screws miss the side ring");

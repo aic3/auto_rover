@@ -18,7 +18,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P02 | Lid deck with M3 grid | ASA | 1 | A E F J | rA | It 1 | Gasket groove down; latch bosses and mast socket up |
 | P03 | Lid gasket | TPU 95A | 1 | A | rA | It 7 | Flat, 100% infill |
 | P04 | Motor pod, nests in hub | ASA | 4 | C K | rA | It 1 | Ribs along layers; fender slot on top |
-| P05 | Dished wheel hub | ASA | 4 | D | rA | It 1 | Dish up; ream D-bore; set-screw insert |
+| P05 | Dished wheel hub + side ring | ASA | 4 | D | rA | It 1 | Dish up; ream D-bore; set-screw insert |
 | P06 | Tire, Ø 100 × 36 lug tread | TPU 95A | 4 | D | rA | It 1 | No supports; drive keys inside. In PLA: a rigid ring, keys at `latch_clearance`, two grooves for O-rings if it slips |
 | P07 | Shell, 205 × 176 × 32 mm | ASA | 1 | E F | rA | It 4 | Top face on a textured plate |
 | P08 | Fender | ASA, charcoal | 4 | K | rA | It 4 | Arc flat; snap arm in plane |
@@ -47,7 +47,7 @@ Screws only clamp: ribs, keys and slots carry the load, so plastic threads never
 | A | P02 lid ↔ P01 tub | TPU gasket in a groove inside the screw line | 10 × M3 × 12, heat-set inserts |
 | B | P13 gland ↔ P01 tub | Printed coarse thread into a boss; cap squeezes TPU ring on the cable | none |
 | C | P04 pod ↔ P01 tub | Ribs into tub slots carry load; pod nests inside the dished hub | 16 × M3 × 16, inserts |
-| D | P05 hub ↔ shaft, P06 tire ↔ hub | D-bore + set screw; hub lugs engage keys in the tire; side ring retains it. A PLA tire slides on with `latch_clearance` and the ring holds it | 4 × M3 set screws, inserts |
+| D | P05 hub ↔ shaft, P06 tire ↔ hub | D-bore + set screw, reached through a hole in the tire; six hub lugs engage keys in the tire, one wider so it fits one way; a screwed side ring retains it. A PLA tire slides on with `latch_clearance`. Drawn in `cad/joints/joint_D.scad` | 4 × M3 set screws, 12 × M3 × 8, 16 inserts |
 | E | P07 shell ↔ P02 lid | Quarter-turn latches, two locating pins, TPU edge seal on the tub wall below the lid seam | none |
 | F | P09 mast ↔ P02 lid, through P07 collar | Key tab fixes lidar zero to the URDF; collar never touches the mast | 3 × M3 × 12; 4 × M2.5 for the lidar |
 | G | P10 hood ↔ P09 mast | Three slim pillars snap in; their scan angles are masked | none |
