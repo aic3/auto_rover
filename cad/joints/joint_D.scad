@@ -13,12 +13,16 @@
 SHAFT_D = 4.0;
 SHAFT_FLAT = 3.5;            // across the flat
 SHAFT_ENGAGE = 12;           // shaft length inside the hub boss
+BOSS_D = 16;                 // the hub's shaft boss, wide enough for a radial M3 insert beside the shaft
 
 // Tire ring, in mm. The tread's outer radius is the profile's wheel_radius.
 TREAD_H = 3;                                // lug height above the tire's base
 TIRE_BASE_R = wheel_radius - TREAD_H;       // 47 for twinrover_v1
 TIRE_IN_R = TIRE_BASE_R - 5;                // the ring's bore, 42
-SIDE_R = TIRE_IN_R + 3;                     // counterbore radius on each side, 45
+SIDE_R = TIRE_IN_R + 3;                     // outboard counterbore radius, for the hub's flange, 45
+// The inboard counterbore and the side ring are 1 mm larger, so a tire put on
+// flipped won't take the ring.
+RING_SIDE_R = SIDE_R + 1;                   // 46
 SIDE_DEPTH = 3;                             // counterbore depth, and flange and ring thickness
 TIRE_W = wheel_width;                       // 36
 CENTER_W = TIRE_W - 2 * SIDE_DEPTH;         // the bore's length between counterbores, 30
@@ -33,20 +37,23 @@ function key_w(i) = i == 0 ? INDEX_KEY_W : KEY_W;
 // The set screw is reached with a hex key through a hole in the tire and the
 // rim, between two keys and two tread lugs.
 SET_SCREW_ANGLE = 30;
+SET_SCREW_Z = SIDE_DEPTH + SHAFT_ENGAGE / 2; // above the hub's face, 9
 ACCESS_D = 6;
 
 // The hub's rim and its side ring.
 RIM_R = TIRE_IN_R - latch_clearance / 2;    // the tire slides on with latch_clearance on the diameter
 RIM_WALL = 3;
-FLANGE_R = SIDE_R - latch_clearance / 2;    // face flange and side ring, inside the counterbores
+FLANGE_R = SIDE_R - latch_clearance / 2;    // face flange, inside the outboard counterbore
+RING_R = RING_SIDE_R - latch_clearance / 2; // side ring, inside the inboard counterbore
 RING_IN_R = 33;                             // the pod passes through the side ring
 RING_SCREWS = 3;
 RING_SCREW_R = 37;                          // bosses inside the rim take the ring's screws
+RING_SCREW_ANGLES = [90, 210, 330];         // clear of the set screw at SET_SCREW_ANGLE
 RING_BOSS_D = 9;
 
 // Each ring screw boss must join the rim's inner wall without breaking
 // through its outer face, and its screw must land on the ring.
 assert(RING_SCREW_R + RING_BOSS_D / 2 > RIM_R - RIM_WALL && RING_SCREW_R + RING_BOSS_D / 2 < RIM_R,
        "the ring screw bosses don't join the rim");
-assert(RING_SCREW_R - (M3_CLEAR + hole_offset) / 2 > RING_IN_R && RING_SCREW_R + (M3_CLEAR + hole_offset) / 2 < FLANGE_R,
+assert(RING_SCREW_R - (M3_CLEAR + hole_offset) / 2 > RING_IN_R && RING_SCREW_R + (M3_CLEAR + hole_offset) / 2 < RING_R,
        "the ring screws miss the side ring");

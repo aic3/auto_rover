@@ -46,6 +46,17 @@ def bounds(stl):
     return [max(p[i] for p in points) - min(p[i] for p in points) for i in range(3)]
 
 
+def volume(stl):
+    """The volume an ASCII STL encloses, in mm^3, from its triangles' signed tetrahedra."""
+    text = stl.read_text(errors="replace")
+    points = [tuple(map(float, m.groups())) for m in re.finditer(r"vertex\s+(\S+)\s+(\S+)\s+(\S+)", text)]
+    total = 0.0
+    for a, b, c in zip(points[0::3], points[1::3], points[2::3]):
+        total += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                  + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6
+    return abs(total)
+
+
 def test_every_part_source_is_listed():
     found = {str(p.relative_to(PARTS)) for p in PARTS.glob("*/src/*.scad")}
     assert found == set(PIECES), "list each cad/parts/*/src/*.scad in PIECES with its pieces"
@@ -68,3 +79,53 @@ def test_part_renders_and_fits_the_mk3(source, piece, tmp_path):
 def test_a_piece_that_doesnt_exist_is_refused(tmp_path):
     result = render("P05_hub/src/P05_hub.scad", "spoke", tmp_path / "x.stl")
     assert "piece must be hub or ring" in result.stderr, result.stderr
+
+
+# Joint D: the hub, side ring and tire as assembled. Each probe renders an
+# intersection, and `empty` says whether we want nothing in it. An empty one
+# either fails to export ("Current top level object is empty") or, where two
+# faces only touch, exports a flat sheet with no volume. Under 1 mm^3 counts
+# as empty.
+JOINT_D = """
+include <{root}/cad/params/twinrover_v1.scad>
+include <{root}/cad/lib/fits.scad>
+include <{root}/cad/joints/joint_D.scad>
+use <{root}/cad/parts/P05_hub/src/P05_hub.scad>
+use <{root}/cad/parts/P06_tire/src/P06_tire.scad>
+$fn = 32;
+module ring_in_place() {{ translate([0, 0, TIRE_W - SIDE_DEPTH]) side_ring(); }}
+module flipped_tire() {{ translate([0, 0, TIRE_W]) rotate([180, 0, 0]) tire(); }}
+// A sleeve 0.7 mm thick around the set screw's insert bore, the plastic the insert grips.
+module insert_sleeve() {{
+    rotate(SET_SCREW_ANGLE) translate([BOSS_D / 2 - INSERT_DEPTH + 0.5, 0, SET_SCREW_Z]) rotate([0, 90, 0])
+        difference() {{ cylinder(d = insert_bore + 1.6, h = INSERT_DEPTH - 1); translate([0, 0, -1]) cylinder(d = insert_bore + 0.2, h = INSERT_DEPTH + 1); }}
+}}
+// A rod along the hex key's path, from outside the tire to the set screw.
+module key_path() {{
+    rotate(SET_SCREW_ANGLE) translate([BOSS_D / 2 + 0.5, 0, SET_SCREW_Z]) rotate([0, 90, 0]) cylinder(d = ACCESS_D - 1, h = wheel_radius + 5);
+}}
+{body}
+"""
+
+JOINT_D_PROBES = {
+    "hub and tire don't overlap": ("intersection() { hub(); tire(); }", True),
+    "side ring and tire don't overlap": ("intersection() { ring_in_place(); tire(); }", True),
+    "side ring and hub don't overlap": ("intersection() { ring_in_place(); hub(); }", True),
+    "the set screw insert has plastic around it": ("intersection() { hub(); insert_sleeve(); }", False),
+    "the hex key reaches the set screw": ("intersection() { union() { hub(); tire(); ring_in_place(); } key_path(); }", True),
+    "a flipped tire won't take the side ring": ("intersection() { ring_in_place(); flipped_tire(); }", False),
+}
+
+
+@needs_openscad
+@pytest.mark.parametrize("name", list(JOINT_D_PROBES))
+def test_joint_d(name, tmp_path):
+    body, empty = JOINT_D_PROBES[name]
+    probe = tmp_path / "probe.scad"
+    probe.write_text(JOINT_D.format(root=ROOT, body=body))
+    result = subprocess.run(["openscad", "-o", str(tmp_path / "probe.stl"), str(probe)],
+                            capture_output=True, text=True, timeout=600)
+    assert "ERROR" not in result.stderr.replace("Current top level object is empty", ""), result.stderr
+    out = tmp_path / "probe.stl"
+    is_empty = "Current top level object is empty" in result.stderr or volume(out) < 1.0
+    assert is_empty == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"

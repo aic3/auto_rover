@@ -17,8 +17,6 @@ include <../../../joints/joint_D.scad>
 piece = "hub";               // hub or ring
 $fn = 96;
 
-BOSS_D = 16;                 // wide enough for a radial M3 insert beside the shaft
-SET_SCREW_Z = SIDE_DEPTH + SHAFT_ENGAGE / 2;   // the set screw's height above the face
 
 module d_shaft_hole(h) {
     d = SHAFT_D + hole_offset;
@@ -45,7 +43,7 @@ module hub() {
             for (i = [0:KEYS - 1]) rotate(i * 360 / KEYS)
                 translate([RIM_R - 0.5, -key_w(i) / 2, SIDE_DEPTH]) cube([KEY_H + 0.5, key_w(i), rim_len]);
             // Bosses inside the rim for the side ring's screws.
-            for (i = [0:RING_SCREWS - 1]) rotate(30 + i * 360 / RING_SCREWS)
+            for (a = RING_SCREW_ANGLES) rotate(a)
                 translate([RING_SCREW_R, 0, 0]) cylinder(d = RING_BOSS_D, h = SIDE_DEPTH + rim_len);
             // Shaft boss.
             cylinder(d = BOSS_D, h = SIDE_DEPTH + SHAFT_ENGAGE);
@@ -56,20 +54,20 @@ module hub() {
             // Radial insert for the M3 set screw, onto the flat.
             translate([BOSS_D / 2 - INSERT_DEPTH, 0, SET_SCREW_Z]) rotate([0, 90, 0]) cylinder(d = insert_bore, h = INSERT_DEPTH + 1);
             translate([0, 0, SET_SCREW_Z]) rotate([0, 90, 0]) cylinder(d = M3_CLEAR + hole_offset, h = BOSS_D);
-            // Hex key access through the rim.
-            translate([0, 0, SET_SCREW_Z]) rotate([0, 90, 0]) cylinder(d = ACCESS_D, h = RIM_R + KEY_H + 1);
+            // Hex key access through the rim, from the boss's surface out, so the insert keeps its seat.
+            translate([BOSS_D / 2, 0, SET_SCREW_Z]) rotate([0, 90, 0]) cylinder(d = ACCESS_D, h = RIM_R + KEY_H + 1 - BOSS_D / 2);
         }
         // Inserts in the ring bosses, from the rim's open end.
-        for (i = [0:RING_SCREWS - 1]) rotate(30 + i * 360 / RING_SCREWS)
+        for (a = RING_SCREW_ANGLES) rotate(a)
             translate([RING_SCREW_R, 0, SIDE_DEPTH + rim_len - INSERT_DEPTH]) cylinder(d = insert_bore, h = INSERT_DEPTH + 1);
     }
 }
 
 module side_ring() {
     difference() {
-        cylinder(r = FLANGE_R, h = SIDE_DEPTH);
+        cylinder(r = RING_R, h = SIDE_DEPTH);
         translate([0, 0, -1]) cylinder(r = RING_IN_R, h = SIDE_DEPTH + 2);
-        for (i = [0:RING_SCREWS - 1]) rotate(30 + i * 360 / RING_SCREWS)
+        for (a = RING_SCREW_ANGLES) rotate(a)
             translate([RING_SCREW_R, 0, -1]) cylinder(d = M3_CLEAR + hole_offset, h = SIDE_DEPTH + 2);
     }
 }
