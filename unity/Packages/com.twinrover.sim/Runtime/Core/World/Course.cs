@@ -5,6 +5,7 @@
 // Unity axes with UnityFrames and nowhere else.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -41,6 +42,10 @@ namespace TwinRover.Sim.Core.World
     public sealed class Course
     {
         public const int SupportedFormat = 1;
+        /// <summary>The most the bounds may span on each axis, in meters. Same as MAX_SPAN in course.py.</summary>
+        public const double MaxSpan = 100;
+        /// <summary>The farthest a bound may be from the origin, in meters. Same as MAX_COORD in course.py.</summary>
+        public const double MaxCoord = 1000;
 
         public string Name { get; private set; }
         public double MinX { get; private set; }
@@ -72,6 +77,7 @@ namespace TwinRover.Sim.Core.World
             var bounds = reader.Object(raw, "bounds", "course");
             (course.MinX, course.MaxX) = reader.Range(bounds, "x");
             (course.MinY, course.MaxY) = reader.Range(bounds, "y");
+            reader.SetBounds(course);
 
             var i = 0;
             foreach (var entry in reader.Array(raw, "walls"))
@@ -80,6 +86,10 @@ namespace TwinRover.Sim.Core.World
                 var w = reader.Entry(entry, label);
                 double x0 = reader.Number(w, "x0", label), y0 = reader.Number(w, "y0", label);
                 double x1 = reader.Number(w, "x1", label), y1 = reader.Number(w, "y1", label);
+                reader.Inside(label, "x0", x0, "x");
+                reader.Inside(label, "y0", y0, "y");
+                reader.Inside(label, "x1", x1, "x");
+                reader.Inside(label, "y1", y1, "y");
                 var thickness = reader.Positive(w, "thickness", label);
                 var height = reader.Positive(w, "height", label);
                 // The generator treats a wall as everything within thickness/2 of its
@@ -127,7 +137,20 @@ namespace TwinRover.Sim.Core.World
         sealed class Reader
         {
             readonly string course;
+            double minX, maxX, minY, maxY;
             public Reader(string course) { this.course = course; }
+
+            static string Show(double v) => v.ToString("G6", CultureInfo.InvariantCulture);
+
+            public void SetBounds(Course c) { minX = c.MinX; maxX = c.MaxX; minY = c.MinY; maxY = c.MaxY; }
+
+            /// <summary>Throw if a point's coordinate is outside the bounds, edges included.</summary>
+            public void Inside(string where, string key, double v, string axis)
+            {
+                var (lo, hi) = axis == "x" ? (minX, maxX) : (minY, maxY);
+                if (v < lo || v > hi)
+                    throw Error(where, $"'{key}' = {Show(v)} is outside bounds '{axis}' [{Show(lo)}, {Show(hi)}]");
+            }
 
             CourseException Error(string where, string what) => new CourseException($"{course}: {where}: {what}");
 
@@ -159,13 +182,23 @@ namespace TwinRover.Sim.Core.World
                 var pair = Array(bounds, axis, "bounds");
                 if (pair.Count != 2) throw Error("bounds", $"'{axis}' must be [min, max]");
                 double lo = Value(pair[0], "bounds", axis), hi = Value(pair[1], "bounds", axis);
-                return lo < hi ? (lo, hi) : throw Error("bounds", $"'{axis}' must have min < max");
+                if (!(lo < hi)) throw Error("bounds", $"'{axis}' must have min < max");
+                // The same limits as course.py's validate, so the sim loads only courses the gate runner can.
+                if (Math.Abs(lo) > MaxCoord || Math.Abs(hi) > MaxCoord)
+                    throw Error("bounds", $"'{axis}' = [{Show(lo)}, {Show(hi)}] goes past the {Show(MaxCoord)} m limit from the origin");
+                if (hi - lo > MaxSpan)
+                    throw Error("bounds", $"'{axis}' spans {Show(hi - lo)} m, more than the {Show(MaxSpan)} m limit");
+                return (lo, hi);
             }
 
-            public Pose2d Pose(JToken token, string where) =>
-                token is JObject o
-                    ? new Pose2d(Number(o, "x", where), Number(o, "y", where), Number(o, "yaw", where))
-                    : throw Error(where, "must be an object with x, y and yaw");
+            public Pose2d Pose(JToken token, string where)
+            {
+                if (!(token is JObject o)) throw Error(where, "must be an object with x, y and yaw");
+                var pose = new Pose2d(Number(o, "x", where), Number(o, "y", where), Number(o, "yaw", where));
+                Inside(where, "x", pose.X, "x");
+                Inside(where, "y", pose.Y, "y");
+                return pose;
+            }
 
             double Value(JToken token, string where, string key)
             {
