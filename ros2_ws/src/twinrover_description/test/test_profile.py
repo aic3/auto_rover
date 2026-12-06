@@ -143,8 +143,9 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["mass"].update(body=0), "mass.body must be a number of kilograms above 0, got 0"),
     (lambda d: d["mass"].update(wheel=-0.15), "mass.wheel must be a number of kilograms above 0, got -0.15"),
     (lambda d: d["mass"].update(body="2.6"), "mass.body must be a number of kilograms above 0, got '2.6'"),
-    (lambda d: d["mass"].update(wheel=float("nan")), "got nan"),
-    (lambda d: d["mass"].update(body=True), "got True"),
+    (lambda d: d["mass"].update(wheel=float("nan")), "mass.wheel must be a number of kilograms above 0, got nan"),
+    (lambda d: d["mass"].update(body=float("inf")), "mass.body must be a number of kilograms above 0, got inf"),
+    (lambda d: d["mass"].update(body=True), "mass.body must be a number of kilograms above 0, got True"),
 ])
 def test_validation_names_the_problem(tmp_path, change, message):
     data = minimal()
