@@ -141,3 +141,87 @@ def test_report_shows_topic_details_without_an_action_list(tmp_path):
     assert "--- ros2 param get /r/ekf use_sim_time ---" in err
     assert "--- actions ---" not in err
     assert err.rstrip().endswith("--- stand-in clock log ---\nclock log text")
+
+
+GDB_CRASH = """[ekf_node-1] [INFO] [ekf_filter_node]: Activating
+[ekf_node-1] Thread 1 "ekf_node" received signal SIGSEGV, Segmentation fault.
+[ekf_node-1] 0x00007f00 in robot_localization::Ekf::predict () from libekf.so
+[ekf_node-1] Thread 1 (Thread 0x7f00 (LWP 42) "ekf_node"):
+[ekf_node-1] #0  0x00007f00 in robot_localization::Ekf::predict () from libekf.so
+"""
+
+
+@pytest.mark.parametrize("log_text, warns", [
+    (GDB_CRASH, True),
+    (GDB_CRASH.replace("SIGSEGV, Segmentation fault", "SIGABRT, Aborted"), True),
+    # The smoke test's own pkill, and a signal gdb was told to pass on.
+    ("[ekf_node-1] Program terminated with signal SIGKILL, Killed.\n", False),
+    ("[ekf_node-1] Program received signal SIGINT, Interrupt.\n", False),
+    ("[ekf_node-1] [INFO] [ekf_filter_node]: Activating\n", False),
+])
+def test_crash_report_shows_gdbs_backtrace(tmp_path, log_text, warns):
+    log = tmp_path / "launch.log"
+    log.write_text(log_text)
+    result = run(tmp_path, "crash_report", profile="chassis.yaml", log=str(log))
+    assert result.returncode == 0, result.stderr
+    if warns:
+        assert result.stdout.startswith("::warning::chassis.yaml: a node crashed")
+        assert "#0  0x00007f00 in robot_localization::Ekf::predict" in result.stdout
+    else:
+        assert result.stdout == ""
+
+
+def test_crash_report_prints_a_long_report_and_skips_other_nodes(tmp_path):
+    # gdb prints the crashing thread's stack first, then every thread's, with
+    # Thread 1 last. Lines from other nodes come in between.
+    lines = ['[gdb-3] Thread 1 "ekf_node" received signal SIGSEGV, Segmentation fault.',
+             "[gdb-3] #0  0x00007f00 in robot_localization::Ekf::predict ()"]
+    for thread in range(13, 1, -1):
+        lines.append(f'[gdb-3] Thread {thread} (Thread 0x7f{thread:02} (LWP {100 + thread}) "dds"):')
+        lines += [f"[gdb-3] #{frame}  0x0 in dds_frame_{frame} ()" for frame in range(6)]
+        lines.append("[twist_mux-2] [INFO] [twist_mux]: still muxing")
+    lines += ['[gdb-3] Thread 1 (Thread 0x7f01 (LWP 101) "ekf_node"):',
+              "[gdb-3] #0  0x00007f00 in robot_localization::Ekf::predict ()",
+              "[gdb-3] #20 0x00007f00 in main ()"]
+    log = tmp_path / "launch.log"
+    log.write_text("\n".join(lines) + "\n")
+    result = run(tmp_path, "crash_report", profile="scout.yaml", log=str(log))
+    assert result.returncode == 0, result.stderr
+    assert "[gdb-3] #20 0x00007f00 in main ()" in result.stdout
+    assert "twist_mux" not in result.stdout
+    assert len(result.stdout.splitlines()) == 1 + len([x for x in lines if x.startswith("[gdb-3]")])
+
+
+@pytest.mark.parametrize("prefix, log_text, code, out", [
+    ("", "", 0, ""),
+    ("gdb -batch --args", "[gdb-3] gdb is running ekf_node\n[gdb-7] gdb is running ekf_node\n", 0,
+     "ok  chassis.yaml: gdb started the EKF 2 times\n"),
+    ("gdb -batch --args", "[ekf_node-3] [INFO] [ekf_filter_node]: Activating\n", 1, ""),
+    # Launch's death line quotes gdb's command line, echo included. It isn't
+    # gdb's own output, so it doesn't count.
+    ("gdb -batch --args", "[ERROR] [gdb-3]: process has died [pid 42, exit code -9, cmd 'gdb -q -batch "
+     "-ex echo gdb is running ekf_node\\n -ex run --args /opt/ekf_node']\n", 1, ""),
+])
+def test_gdb_check_needs_gdbs_first_line_when_the_prefix_is_set(tmp_path, prefix, log_text, code, out):
+    log = tmp_path / "launch.log"
+    log.write_text(log_text)
+    result = run(tmp_path, "gdb_check", profile="chassis.yaml", log=str(log), TWINROVER_EKF_PREFIX=prefix)
+    assert result.returncode == code
+    assert result.stdout == out
+    if code:
+        assert "gdb's first line isn't in the launch log" in result.stderr
+
+
+def test_crash_report_stops_at_the_respawned_process(tmp_path):
+    # A respawn keeps the process's tag, so the new EKF's log isn't part of the report.
+    log = tmp_path / "launch.log"
+    log.write_text("[gdb-3] gdb is running ekf_node\n"
+                   '[gdb-3] Thread 1 "ekf_node" received signal SIGSEGV, Segmentation fault.\n'
+                   "[gdb-3] #0  0x00007f00 in robot_localization::Ekf::predict ()\n"
+                   "[gdb-3] gdb is running ekf_node\n"
+                   "[gdb-3] [INFO] [ekf_filter_node]: Activating\n")
+    result = run(tmp_path, "crash_report", profile="chassis.yaml", log=str(log))
+    assert result.returncode == 0, result.stderr
+    assert "Ekf::predict" in result.stdout
+    assert "Activating" not in result.stdout
+    assert result.stdout.count("gdb is running") == 0

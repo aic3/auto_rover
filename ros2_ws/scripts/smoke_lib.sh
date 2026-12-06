@@ -115,3 +115,40 @@ report() {
   [ "$sim_time" = false ] || { echo "--- stand-in clock log ---" >&2; cat "$clock_log" >&2; }
   exit 1
 }
+
+# Print gdb's report of each crash in the launch log $log. In CI the EKF runs
+# under gdb (TWINROVER_EKF_PREFIX in checks.yml), which prints "Program
+# received signal", the crashing thread's backtrace and then every thread's.
+# Bringup respawns the EKF, so the smoke test still passes, and only this
+# report shows the crash. The ::warning:: line puts it on the CI run's summary
+# page. Only signals that mean a crash count, not the smoke test's own KILL.
+# From each crash on, we print every line from the crashed process, which
+# launch tags with the same "[name-N]" as the signal line, so other nodes'
+# lines are left out and a long report isn't cut short. A respawn keeps the
+# same tag, so we stop at gdb's first line in the new process.
+crash_report() {
+  local crash="received signal SIG(SEGV|ABRT|BUS|FPE|ILL)"
+  grep -Eq "$crash" "$log" || return 0
+  echo "::warning::$profile: a node crashed during the smoke test. gdb's report follows."
+  awk -v crash="$crash" '
+    $0 ~ crash { tag = substr($0, 1, index($0, "]")); on = 1 }
+    on && $0 == tag " gdb is running ekf_node" { on = 0 }
+    on && (tag == "" || index($0, tag) == 1) { print }
+  ' "$log"
+}
+
+# When the EKF runs under gdb, check that gdb's first line reached $log, so a
+# crash report can too. Launch's default output="log" once kept it away. The
+# whole line must match, because launch's "process has died" line quotes
+# gdb's command line, echo command included.
+gdb_start='^\[[^]]+\] gdb is running ekf_node$'
+gdb_check() {
+  [ -n "${TWINROVER_EKF_PREFIX:-}" ] || return 0
+  local starts
+  starts="$(grep -cE "$gdb_start" "$log" || true)"
+  if [ "$starts" -eq 0 ]; then
+    echo "FAIL  $profile: TWINROVER_EKF_PREFIX is set, but gdb's first line isn't in the launch log" >&2
+    return 1
+  fi
+  echo "ok  $profile: gdb started the EKF $starts times"
+}
