@@ -50,6 +50,8 @@ def _launch(context):
     # steps it to active each time its process starts, as it does for the
     # collision monitor. ekf_node segfaulted in CI runs 47558729672 and
     # 47597077250, so it respawns, and odometry/filtered comes back on its own.
+    # CI sets TWINROVER_EKF_PREFIX to run it under gdb, which prints a
+    # backtrace when it crashes. Unset, it runs as it is.
     ekf = Node(
         package="robot_localization",
         executable="ekf_node",
@@ -59,6 +61,7 @@ def _launch(context):
         remappings=launch_args.remaps(),
         respawn=True,
         respawn_delay=2.0,
+        prefix=os.environ.get("TWINROVER_EKF_PREFIX") or None,
     )
 
     mux = Node(

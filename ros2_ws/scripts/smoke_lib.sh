@@ -115,3 +115,16 @@ report() {
   [ "$sim_time" = false ] || { echo "--- stand-in clock log ---" >&2; cat "$clock_log" >&2; }
   exit 1
 }
+
+# Print gdb's report of each crash in the launch log $log. In CI the EKF runs
+# under gdb (TWINROVER_EKF_PREFIX in checks.yml), which prints "Program
+# received signal" and every thread's backtrace when the node crashes. Bringup
+# respawns the EKF, so the smoke test still passes, and only this report shows
+# the crash. The ::warning:: line puts it on the CI run's summary page. Only
+# signals that mean a crash count, not the smoke test's own KILL.
+crash_report() {
+  local crash="received signal SIG(SEGV|ABRT|BUS|FPE|ILL)"
+  grep -Eq "$crash" "$log" || return 0
+  echo "::warning::$profile: a node crashed during the smoke test. gdb's report follows."
+  grep -E -A 60 "$crash" "$log"
+}

@@ -83,6 +83,7 @@ stop_launch() {
   wait "$launch_pid" 2>/dev/null || true
   [ -z "$clock_pid" ] || kill "$clock_pid" 2>/dev/null || true
   echo "stopped launch for $profile"
+  crash_report
 }
 trap stop_launch EXIT
 

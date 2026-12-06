@@ -141,3 +141,31 @@ def test_report_shows_topic_details_without_an_action_list(tmp_path):
     assert "--- ros2 param get /r/ekf use_sim_time ---" in err
     assert "--- actions ---" not in err
     assert err.rstrip().endswith("--- stand-in clock log ---\nclock log text")
+
+
+GDB_CRASH = """[ekf_node-1] [INFO] [ekf_filter_node]: Activating
+[ekf_node-1] Thread 1 "ekf_node" received signal SIGSEGV, Segmentation fault.
+[ekf_node-1] 0x00007f00 in robot_localization::Ekf::predict () from libekf.so
+[ekf_node-1] Thread 1 (Thread 0x7f00 (LWP 42) "ekf_node"):
+[ekf_node-1] #0  0x00007f00 in robot_localization::Ekf::predict () from libekf.so
+"""
+
+
+@pytest.mark.parametrize("log_text, warns", [
+    (GDB_CRASH, True),
+    (GDB_CRASH.replace("SIGSEGV, Segmentation fault", "SIGABRT, Aborted"), True),
+    # The smoke test's own pkill, and a signal gdb was told to pass on.
+    ("[ekf_node-1] Program terminated with signal SIGKILL, Killed.\n", False),
+    ("[ekf_node-1] Program received signal SIGINT, Interrupt.\n", False),
+    ("[ekf_node-1] [INFO] [ekf_filter_node]: Activating\n", False),
+])
+def test_crash_report_shows_gdbs_backtrace(tmp_path, log_text, warns):
+    log = tmp_path / "launch.log"
+    log.write_text(log_text)
+    result = run(tmp_path, "crash_report", profile="chassis.yaml", log=str(log))
+    assert result.returncode == 0, result.stderr
+    if warns:
+        assert result.stdout.startswith("::warning::chassis.yaml: a node crashed")
+        assert "#0  0x00007f00 in robot_localization::Ekf::predict" in result.stdout
+    else:
+        assert result.stdout == ""

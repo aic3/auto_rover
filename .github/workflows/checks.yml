@@ -126,7 +126,7 @@ jobs:
           # aren't upgraded past their own dependencies. slam_toolbox pulls in
           # rviz, so skip Recommends.
           packages="$(rosdep install --from-paths src --ignore-src --simulate --rosdistro lyrical | awk '/apt-get install/ {print $NF}')"
-          apt-get install -y --no-install-recommends python3-colcon-common-extensions python3-pytest $packages
+          apt-get install -y --no-install-recommends python3-colcon-common-extensions python3-pytest gdb $packages
           rosdep check --from-paths src --ignore-src --rosdistro lyrical
       - name: Build
         working-directory: ros2_ws
@@ -145,10 +145,13 @@ jobs:
         run: |
           source install/setup.bash
           # ekf_node has segfaulted twice in this step without a backtrace.
-          # Allow core files, and print where the kernel sends them, so we
-          # know whether the next crash can leave one we can read.
-          ulimit -c unlimited
-          echo "core_pattern: $(cat /proc/sys/kernel/core_pattern)"
+          # The kernel pipes core files to systemd-coredump on the runner,
+          # outside this container, so run the EKF under gdb instead. On a
+          # crash gdb prints every thread's backtrace, and smoke_bringup.sh
+          # shows it as a warning. gdb passes SIGINT, SIGTERM and SIGPIPE on
+          # without stopping, so launch still shuts the EKF down cleanly. The
+          # container can't turn off address randomization, so gdb doesn't try.
+          export TWINROVER_EKF_PREFIX="gdb -q -batch -iex 'set debuginfod enabled off' -ex 'set disable-randomization off' -ex 'handle SIGINT SIGTERM SIGPIPE nostop noprint pass' -ex run -ex 'thread apply all bt' --args"
           share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
           # twinrover_v1 also starts Nav2 on the wall clock, and scout starts
           # Nav2 on a stand-in sim clock. Their checks include the plain ones.
