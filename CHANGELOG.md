@@ -4,6 +4,10 @@ All notable changes, newest first. Group entries by iteration; note contract ver
 
 ## Unreleased
 
+### Iteration 1 — Rolling chassis
+
+- Added `cad/params/`, the numbers the printed parts share with the URDF and the Unity twin, written as OpenSCAD for every buildable profile by `twinrover_description.profile profiles --cad ../../../cad/params`. Each file has the wheel, track, tub and shell sizes in mm, the coupon fits (`undef` until measured), and every sensor pose in mm and degrees. [ADR 0008](docs/adr/0008-openscad-for-part-cad.md) records that the parts are written in OpenSCAD. `validate()` now checks `materials.tolerances`: each material's fits must be a mapping, each fit a finite number of mm or null, and each must give a name OpenSCAD can read, so `PETG-CF` is refused. `test_profile.py` gains 13 tests, one of which fails when a committed params file is stale, as for the Unity JSON. The `cad` CI job now also loads each params file in OpenSCAD with `--hardwarnings` (`tools/test_cad_params.py`). No part CAD yet: this is step 1 of the iteration 1 parts.
+
 ### Iteration 0 — Sim first
 
 - Added `tools/sim_demo`, which drives `TwinRover.Sim.Core` through the six iteration-0 courses without Unity or ROS 2. It uses the Core drive, odometry, lidar, ToF, profile and course code unchanged, with stand-ins for Unity physics, ray casting and Nav2 (an A* planner with pure pursuit). The `unity-core` CI job runs its `check`, which fails if the rover misses or can't plan to a goal, or touches anything, on any course, or if the drive doesn't stop within the 0.5 s arrival timeout for commands that are too old, missing or from the future. Raising `StaleCommandFilter.DefaultMaxAge` to 1.0 s fails it. `render.py` turns its logs into demo videos, and the README says what's real and what's a stand-in.

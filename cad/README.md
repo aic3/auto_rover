@@ -1,6 +1,6 @@
 # CAD
 
-Parametric CAD for every printed part, plus print-ready exports. Work starts in iteration 1; iteration 0 only needs the tolerance coupons.
+Parametric CAD for every printed part, plus print-ready exports. Parts are written in OpenSCAD ([ADR 0008](../docs/adr/0008-openscad-for-part-cad.md)). Work starts in iteration 1; iteration 0 only needs the tolerance coupons.
 
 ## Layout
 
@@ -11,7 +11,7 @@ cad/
   parts/
     P01_tub/
       README.md            What it is, joints it uses, print orientation, current revision
-      src/                 CAD source (FreeCAD, build123d or Onshape export)
+      src/                 OpenSCAD source (ADR 0008)
       export/
         P01_tub_rA_PLA.3mf
         P01_tub_rB_ASA.3mf
@@ -28,6 +28,21 @@ cad/
 - **Dimensions come from the profile.** Shared numbers (wheel radius, wheelbase, track, tub size, sensor poses) are read from the profile, so the CAD, URDF and Unity twin cannot drift apart. Generate `params/` with the profile tool; don't hand-edit it.
 - **Joints are interfaces.** Joints A–K in [docs/parts.md](../docs/parts.md) are the contract between parts. Change one side of a joint only together with the other.
 - **Weigh every printed part** and update `mass` in the profile, so the simulation matches the real rover.
+
+## Shared numbers
+
+`cad/params/<profile>.scad` holds the numbers a part shares with the URDF and the Unity twin: wheel size, wheelbase, track, tub and shell size, sensor poses, and the fits measured with the coupons. Lengths are in mm and angles in degrees. A fit that hasn't been measured yet is `undef`, so each part says what it falls back to. A part reads them with:
+
+```openscad
+include <../../../params/twinrover_v1.scad>
+```
+
+After you change a profile, regenerate them. `test_profile.py` fails until you do.
+
+```bash
+cd ros2_ws/src/twinrover_description
+PYTHONPATH=. python3 -m twinrover_description.profile profiles --cad ../../../cad/params
+```
 
 ## Big binary files
 

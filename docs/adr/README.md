@@ -15,3 +15,4 @@ Short records of decisions that shape the project, so later changes know what th
 | [0005](0005-collision-monitor-without-a-lidar.md) | The collision monitor passes commands through on a rover with no lidar | Accepted |
 | [0006](0006-per-rover-tf-topics.md) | Each rover has its own TF topics, with the same frame names on every rover | Accepted |
 | [0007](0007-stamped-velocity-commands.md) | Velocity commands are `TwistStamped` (contract 2.0) | Accepted (delegated) |
+| [0008](0008-openscad-for-part-cad.md) | The printed parts are written in OpenSCAD | Accepted |
