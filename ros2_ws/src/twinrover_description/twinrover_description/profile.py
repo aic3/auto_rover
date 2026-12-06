@@ -162,7 +162,10 @@ def _check_lidar_params(name, sensor, errors):
 
     We're stricter than Unity in other ways too. We need range_min and
     range_max, where Unity falls back to 0.02 m and 12 m, and we cap
-    samples_per_scan at MAX_LIDAR_SAMPLES. Unity reads a null as the default,
+    samples_per_scan at MAX_LIDAR_SAMPLES. For noise_std and
+    masked_angles_deg, which Unity also reads, we need what Unity needs: a
+    finite noise_std at or above 0 that fits a float, and [from, to] pairs of
+    finite degrees. Unity reads a null as the default,
     450.0 as 450, text such as "10" as the number, and true as 1.0 for a float
     param. And it never reads a disabled sensor's params, which we check
     anyway. We refuse all of those."""
@@ -194,6 +197,19 @@ def _check_lidar_params(name, sensor, errors):
     if "samples_per_scan" in params and not (isinstance(samples, int) and 2 <= samples <= MAX_LIDAR_SAMPLES):
         errors.append(f"{where}.samples_per_scan must be a whole number from 2 to {MAX_LIDAR_SAMPLES}, "
                       f"got {samples!r}{_text_hint(samples)}")
+    # The range noise in meters. NaN would make every in-range hit NaN, which reads as masked.
+    noise = params.get("noise_std")
+    if "noise_std" in params and not (_finite(noise) and noise >= 0 and math.isfinite(_as_float32(noise))):
+        errors.append(f"{where}.noise_std must be a number of meters at or above 0 that fits a 32-bit float, "
+                      f"got {noise!r}{_text_hint(noise)}")
+    # Unity wraps a NaN or infinite angle to NaN, and the arc then masks from its other
+    # end to straight ahead, or nothing if both ends are NaN.
+    arcs = params.get("masked_angles_deg")
+    if "masked_angles_deg" in params and not (
+            isinstance(arcs, list) and all(isinstance(arc, list) and len(arc) == 2 and all(map(_finite, arc))
+                                           for arc in arcs)):
+        errors.append(f"{where}.masked_angles_deg must be a list of [from, to] pairs of finite degrees, "
+                      f"got {arcs!r}{_text_hint(arcs)}")
 
 
 def _check_optional_params(name, sensor, errors):
@@ -251,16 +267,21 @@ def _mapping(value, key, errors):
     return value
 
 
-def _float32_positive_finite(value):
-    """True if a 32-bit float keeps ``value`` finite and above 0."""
+def _as_float32(value):
+    """``value`` rounded to a 32-bit float, as Unity reads it, or infinity."""
     # Too big for a float, Python 3.13 raises OverflowError, and 3.12 and
     # older round to infinity. Unity rounds to infinity too. We pack float(value)
     # because 3.13 raises struct.error for a whole number that big, and
     # _finite() has already checked that float() can hold it.
     try:
-        rounded = struct.unpack("f", struct.pack("f", float(value)))[0]
+        return struct.unpack("f", struct.pack("f", float(value)))[0]
     except OverflowError:
-        return False
+        return math.inf
+
+
+def _float32_positive_finite(value):
+    """True if a 32-bit float keeps ``value`` finite and above 0."""
+    rounded = _as_float32(value)
     return math.isfinite(rounded) and rounded > 0
 
 

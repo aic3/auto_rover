@@ -434,6 +434,32 @@ def test_a_lidar_value_at_the_32_bit_float_limits_passes(tmp_path):
     assert prof.load_profile(write(tmp_path, "p.yaml", data))["sensors"]["lidar"]["params"]["range_max"] == 3.4e38
 
 
+@pytest.mark.parametrize("noise", [-0.01, float("nan"), float("inf"), 1e39, "0.01", True, None])
+def test_a_lidar_noise_std_must_be_finite_and_at_or_above_0(tmp_path, noise):
+    data = minimal()
+    data["sensors"]["lidar"]["params"]["noise_std"] = noise
+    with pytest.raises(prof.ProfileError, match=r"params.noise_std must be a number of meters at or above 0"):
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+
+
+@pytest.mark.parametrize("arcs", [[[10]], [[10, 20, 30]], [[10, float("nan")]], [[float("inf"), 20]],
+                                  [["10", 20]], [[True, 20]], [10, 20], [[10, None]], {"a": [1, 2]}, None])
+def test_masked_angles_must_be_pairs_of_finite_degrees(tmp_path, arcs):
+    data = minimal()
+    data["sensors"]["lidar"]["params"]["masked_angles_deg"] = arcs
+    with pytest.raises(prof.ProfileError, match=r"params.masked_angles_deg must be a list of \[from, to\] pairs"):
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+
+
+def test_lidar_noise_and_masks_may_be_zero_empty_or_wrap_past_180(tmp_path):
+    data = minimal()
+    data["sensors"]["lidar"]["params"].update(noise_std=0, masked_angles_deg=[])
+    assert prof.load_profile(write(tmp_path, "a.yaml", data))
+    # Unity wraps each angle into [0, 360), so any finite degrees work.
+    data["sensors"]["lidar"]["params"].update(noise_std=0.01, masked_angles_deg=[[175, -175], [-10, 370.5]])
+    assert prof.load_profile(write(tmp_path, "b.yaml", data))["sensors"]["lidar"]["params"]["noise_std"] == 0.01
+
+
 # --- ToF and IMU params --------------------------------------------------------
 
 def with_tof_and_imu():
