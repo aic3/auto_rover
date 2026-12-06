@@ -61,21 +61,27 @@ def test_dumps_is_stable():
     ({"format": 1.0}, "format must be 1, got 1.0"),
     ({"name": ""}, "name must be a non-empty string, got ''"),
     ({"name": 5}, "name must be a non-empty string, got 5"),
-    ({"bounds": {"x": [0, 1e308], "y": [0, 3]}}, "bounds.x spans 1e\\+308 m, more than the 100 m limit"),
-    ({"bounds": {"x": [0, 4], "y": [-60, 60.5]}}, "bounds.y spans 120.5 m"),
+    ({"bounds": {"x": [0, 1e308], "y": [0, 3]}}, r"bounds.x = \[0, 1e\+308\] goes past the 1000 m limit from the origin"),
+    ({"bounds": {"x": [0, 4], "y": [-1000.5, -999]}}, r"bounds.y = \[-1000.5, -999\] goes past the 1000 m limit"),
+    # A value just past a limit prints in full, not rounded to the limit.
+    ({"bounds": {"x": [0, 4], "y": [-1000.0001, -999]}}, r"bounds.y = \[-1000.0001, -999\] goes past"),
+    ({"walls": [{"x0": 0, "y0": 0, "x1": 4.0000001, "y1": 0, "thickness": 0.1, "height": 0.5}]},
+     r"wall 0: x1 = 4.0000001 is outside bounds.x \[0, 4\]"),
+    ({"bounds": {"x": [0, 4], "y": [-60, 60.5]}}, "bounds.y spans 120.5 m, more than the 100 m limit"),
     ({"start": {"x": -0.1, "y": 1.5, "yaw": 0}}, r"start: x = -0.1 is outside bounds.x \[0, 4\]"),
     ({"goals": [{"x": 3.4, "y": 1.5, "yaw": 0}, {"x": 1, "y": 50, "yaw": 0}]}, r"goal 1: y = 50 is outside bounds.y \[0, 3\]"),
     ({"start": {"x": 1e308, "y": 1.5, "yaw": 0}}, "start: x = 1e\\+308 is outside bounds.x"),
-    # Two huge ints differ by more than a float holds, so the span is inf.
-    ({"bounds": {"x": [-10**308, 10**308], "y": [0, 3]}}, "bounds.x spans inf m"),
-    # Floats near 1e20 are 16384 apart, so a float span would round this to 0.
-    ({"bounds": {"x": [10**20, 10**20 + 1000], "y": [0, 3]}}, "bounds.x spans 1000 m"),
-    ({"bounds": {"x": [10**308, 10**308 + 10**9], "y": [0, 3]}}, "bounds.x spans 1e\\+09 m"),
+    # Huge ints are refused for their size, before their span is worked out.
+    ({"bounds": {"x": [-10**308, 10**308], "y": [0, 3]}}, r"bounds.x = \[-1000+, 1000+\] goes past"),
+    # Far from the origin, floats are too coarse for the grid: near 1e20 they
+    # are 16384 apart, and a 6 m room there read as blocked.
+    ({"bounds": {"x": [10**20, 10**20 + 6], "y": [0, 3]}}, r"bounds.x = \[100000000000000000000, 100000000000000000006\] goes past"),
+    ({"bounds": {"x": [10**308, 10**308 + 10**9], "y": [0, 3]}}, "bounds.x = .* goes past"),
     # A text wall end gets its own error, not a TypeError from the bounds check.
     ({"walls": [{"x0": "1", "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}]},
      "wall 0: x0 must be a finite number, got '1'"),
     ({"walls": [{"x0": -10**308, "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}]},
-     r"wall 0: x0 = -1e\+308 is outside bounds.x \[0, 4\]"),
+     r"wall 0: x0 = -1000+ is outside bounds.x \[0, 4\]"),
     ({"walls": [{"x0": 0, "y0": 0, "x1": 4, "y1": 3.5, "thickness": 0.1, "height": 0.5}]},
      r"wall 0: y1 = 3.5 is outside bounds.y \[0, 3\]"),
     ({"goals": [{"x": "1", "y": 1, "yaw": 0}]}, "goal 0: x must be a finite number, got '1'"),
@@ -123,10 +129,20 @@ def test_a_pose_on_the_bounds_and_a_100_m_span_pass():
     crs.validate(open_room(bounds={"x": [0, 100], "y": [0, 3]}, start={"x": 0, "y": 3, "yaw": 0}))
 
 
-@pytest.mark.parametrize("bounds_x", [[4, 0], [200, 400]], ids=["min-over-max", "over-the-span"])
+def test_a_room_at_the_coordinate_limit_passes_and_is_clear():
+    # Floats at 1000 m are still fine enough for 5 cm cells.
+    room = {"format": 1, "name": "edge", "bounds": {"x": [994, 1000], "y": [-1000, -995]},
+            "walls": [], "obstacles": [], "start": {"x": 995, "y": -997.5, "yaw": 0},
+            "goals": [{"x": 999, "y": -997.5, "yaw": 0}]}
+    crs.validate(room)
+    assert crs.check_clearance(room, 0.2) == []
+
+
+@pytest.mark.parametrize("bounds_x", [[4, 0], [200, 400], [2000, 2010]],
+                         ids=["min-over-max", "over-the-span", "past-the-limit"])
 def test_a_pose_is_not_compared_with_bad_bounds(bounds_x):
     # bounds.x is already wrong, so the start and wall aren't also reported as
-    # outside it. The start at x 0.6 is outside [200, 400].
+    # outside it. The start at x 0.6 is outside [200, 400] and [2000, 2010].
     with pytest.raises(crs.CourseError) as error:
         crs.validate(open_room(bounds={"x": bounds_x, "y": [0, 3]}))
     assert "outside" not in str(error.value)
