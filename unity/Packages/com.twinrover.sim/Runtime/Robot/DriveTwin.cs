@@ -46,8 +46,9 @@ namespace TwinRover.Sim.Robot
 
         void OnCommand(TwistStampedMsg cmd)
         {
+            // A zero stamp counts as now (ADR 0007) and still drives, so only a drop warns.
             var verdict = command.Accept(cmd, SimClock.Now);
-            if (verdict != CommandVerdict.Use)
+            if (verdict.Drops())
                 WarnOncePerSecond($"cmd_vel: {verdict} (stamp {cmd.Header.Stamp}, sim time {SimClock.Now})");
         }
 
