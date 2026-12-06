@@ -47,6 +47,11 @@
   <xacro:macro name="sensor_frame" params="name type parent x y z roll pitch yaw">
     <link name="${name}_link">
       <xacro:sensor_visual type="${type}"/>
+      <!-- A token mass, since the sensors' real mass is in mass.body. Without an
+           inertial, Unity's URDF Importer makes the link 1 kg with 1 kg·m² of
+           inertia, which added 7 kg to twinrover_v1's 7 sensor links in phase C
+           (PR 107). -->
+      <xacro:box_inertia m="0.01" x="0.02" y="0.02" z="0.02"/>
     </link>
     <joint name="${name}_joint" type="fixed">
       <parent link="${parent}"/>
