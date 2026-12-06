@@ -67,6 +67,8 @@ static partial class Program
     // twinrover_description, except that Core's GeometrySpec has no tub, so they cover the
     // tires only. On every profile we have, the tires reach further than the tub.
     static double FootLength, FootWidth, FootRadius, BaseHeight;
+    static string ProfileName;
+    static int LogEvery;   // physics steps per logged frame: one frame per lidar scan
 
     static void SetGeometry(RobotProfile p)
     {
@@ -75,11 +77,13 @@ static partial class Program
         FootWidth = g.Track + g.WheelWidth;
         FootRadius = Math.Sqrt(FootLength * FootLength + FootWidth * FootWidth) / 2;
         BaseHeight = g.WheelRadius;   // base_link sits a wheel radius above base_footprint (chassis.xacro)
+        ProfileName = p.Name;
+        LogEvery = Math.Max(1, (int)Math.Round(1 / (LidarSettings.FromSpec(p.Sensor("lidar")).RateHz * Dt)));
     }
 
     static Dictionary<string, object> Meta(Rover r, IEnumerable<Pose2d> goals) => new Dictionary<string, object>
     {
-        ["type"] = "meta", ["course"] = course.Name,
+        ["type"] = "meta", ["course"] = course.Name, ["profile"] = ProfileName,
         ["bounds"] = new[] { course.MinX, course.MaxX, course.MinY, course.MaxY },
         ["start"] = new[] { course.Start.X, course.Start.Y, course.Start.Yaw },
         ["goals"] = goals.Select(g => new[] { g.X, g.Y, g.Yaw }).ToArray(),
@@ -146,7 +150,7 @@ static partial class Program
             var touching = Touching(r);
             if (touching && !wasTouching) contacts++;
             wasTouching = touching;
-            if (stepN % 5 == 0)   // 10 Hz, the lidar's rate
+            if (stepN % LogEvery == 0)   // one frame per lidar scan
             {
                 var frame = new Dictionary<string, object>
                 {
@@ -206,7 +210,7 @@ static partial class Program
             }
             t += Dt; stepN++;
             Step(r, t);
-            if (stepN % 5 == 0)
+            if (stepN % LogEvery == 0)
             {
                 var rates = r.Command.WheelRates(RosTime.FromSeconds(t));
                 // Each fault must stop the wheels within the 0.5 s arrival timeout plus one controller tick,

@@ -1,13 +1,6 @@
 // Ray casting and contact against the course solids, a stand-in for Unity's Physics.Raycast and colliders.
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Text;
 using TwinRover.Sim.Core;
-using TwinRover.Sim.Core.Drive;
-using TwinRover.Sim.Core.Sensors;
 using TwinRover.Sim.Core.World;
 
 static partial class Program

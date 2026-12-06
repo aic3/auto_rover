@@ -1,14 +1,8 @@
 // The rover in the sim demo: Core drive, odometry and sensors on a kinematic body.
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Text;
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Core.Drive;
 using TwinRover.Sim.Core.Sensors;
-using TwinRover.Sim.Core.World;
 
 static partial class Program
 {

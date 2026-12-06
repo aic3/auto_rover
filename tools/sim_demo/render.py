@@ -116,7 +116,7 @@ def render_course(log, out, poster):
     axs.tick_params(labelsize=8); axs.set_xlabel("sim time (s)", fontsize=8)
     title = fig.text(0.02, 0.95, "", fontsize=15, fontweight="bold", color=FG)
     sub = fig.text(0.02, 0.915, "", fontsize=10, color=MUTED)
-    fig.text(0.98, 0.95, "TwinRover sim core · twinrover_v1", ha="right", fontsize=10, color=MUTED)
+    fig.text(0.98, 0.95, f"TwinRover sim core · {meta['profile']}", ha="right", fontsize=10, color=MUTED)
     vid = Video(out, fig)
     xs, ys, oxs, oys, ts, vs, ws = [], [], [], [], [], [], []
     for k, f in enumerate(frames):
