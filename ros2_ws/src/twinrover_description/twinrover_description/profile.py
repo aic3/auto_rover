@@ -28,6 +28,8 @@ ENVIRONMENTS = ("indoor", "outdoor")
 REQUIRED_KEYS = ("schema_version", "name", "namespace", "environment", "geometry", "mass", "sensors")
 REQUIRED_GEOMETRY = ("wheel_radius", "wheel_width", "wheelbase", "track", "tub", "lid_thickness", "shell")
 REQUIRED_SENSOR_KEYS = ("type", "parent", "xyz", "rpy")
+# In kilograms. The URDF's inertia macros and Unity's MassSpec read both.
+REQUIRED_MASSES = ("body", "wheel")
 
 # Sensor types the URDF knows how to draw. Add a type here and a macro in
 # urdf/sensors/sensor_frames.xacro together.
@@ -76,6 +78,12 @@ def validate(profile, source="profile"):
     for key in REQUIRED_GEOMETRY:
         if key not in geometry:
             errors.append(f"geometry missing '{key}'")
+    mass = _mapping(profile.get("mass"), "mass", errors)
+    for key in REQUIRED_MASSES:
+        if key not in mass:
+            errors.append(f"mass missing '{key}'")
+        elif not _positive_finite(mass[key]):
+            errors.append(f"mass.{key} must be a number of kilograms above 0, got {mass[key]!r}")
     for name, sensor in _mapping(profile.get("sensors"), "sensors", errors).items():
         if not isinstance(sensor, dict):
             errors.append(f"sensor '{name}' must be a mapping, got {sensor!r}")
