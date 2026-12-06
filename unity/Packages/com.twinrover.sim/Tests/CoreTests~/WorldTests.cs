@@ -79,9 +79,15 @@ public class CourseTests
     [InlineData(@"""y"": [0, 5]", @"""y"": [-60, 60.5]", "bounds: 'y' spans 120.5 m, more than the 100 m limit")]
     [InlineData(@"""x"": [0, 6]", @"""x"": [1e20, 1.00000000000001e20]", "bounds: 'x' = [1E+20, 1.00000000000001E+20] goes past the 1000 m limit from the origin")]
     [InlineData(@"""x"": [0, 6]", @"""x"": [-1000.0001, -999]", "bounds: 'x' = [-1000.0001, -999] goes past")]
+    // The limit comes before min < max, as in course.py, so both readers give the same message.
+    [InlineData(@"""x"": [0, 6]", @"""x"": [2000, 1000]", "bounds: 'x' = [2000, 1000] goes past")]
+    [InlineData(@"""x"": [0, 6]", @"""x"": [100000000000000000000, 100000000000000000006]", "bounds: 'x' = [1E+20, 1E+20] goes past")]
     [InlineData(@"""x1"": 6, ""y1"": 5", @"""x1"": 6.0000001, ""y1"": 5", "wall 1: 'x1' = 6.0000001 is outside bounds 'x' [0, 6]")]
     [InlineData(@"""x"": [0, 6]", @"""x"": [-1000.5, -999]", "bounds: 'x' = [-1000.5, -999] goes past the 1000 m limit")]
-    // 2^90, too big for a long, so Newtonsoft reads a BigInteger. A double holds it exactly.
+    // 10^26 is too big for a long, so Newtonsoft reads a BigInteger. Its own conversion gives
+    // 9.999999999999999E+25. Parsing the digits gives 1E+26, as Python's float() does.
+    [InlineData(@"""x"": [0, 6]", @"""x"": [0, 100000000000000000000000000]", "bounds: 'x' = [0, 1E+26] goes past the 1000 m limit")]
+    // 2^90 is also a BigInteger, and a double holds it exactly.
     [InlineData(@"""x"": [0, 6]", @"""x"": [0, 1237940039285380274899124224]", "bounds: 'x' = [0, 1.2379400392853803E+27] goes past the 1000 m limit")]
     [InlineData(@"""start"": {""x"": 0.6", @"""start"": {""x"": -0.1", "start: 'x' = -0.1 is outside bounds 'x' [0, 6]")]
     [InlineData(@"""goals"": [{""x"": 5, ""y"": 4", @"""goals"": [{""x"": 5, ""y"": 50", "goal 0: 'y' = 50 is outside bounds 'y' [0, 5]")]
@@ -120,6 +126,14 @@ public class CourseTests
     }
 
     [Fact]
+    public void OneBomAtTheStartIsDropped()
+    {
+        // course.load drops one BOM and refuses a second.
+        Assert.Equal("tiny", Course.FromJson("\uFEFF" + Small).Name);
+        Assert.StartsWith("not a JSON course", Assert.Throws<CourseException>(() => Course.FromJson("\uFEFF\uFEFF" + Small)).Message);
+    }
+
+    [Fact]
     public void AnIntegerTooBigForADoubleIsACourseError()
     {
         // Newtonsoft refuses it while parsing, so it never reaches the bounds checks.
@@ -145,6 +159,39 @@ public class CourseTests
             Assert.Equal(((JArray)raw["walls"]).Count + ((JArray)raw["obstacles"]).Count, course.Blocks.Count);
             Assert.Equal(((JArray)raw["goals"]).Count, course.Goals.Count);
         }
+    }
+
+    public static TheoryData<string> SharedCases()
+    {
+        // ros2_ws/src/twinrover_eval/test/course_cases, which test_course.py also runs.
+        var data = new TheoryData<string>();
+        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "CourseCases"), "*.json").OrderBy(f => f))
+            data.Add(Path.GetFileName(file));
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(SharedCases))]
+    public void SharedCourseCases(string file)
+    {
+        // Bytes, as WorldBuilder reads them, so the decoding is tested too.
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "CourseCases", file));
+        if (file.StartsWith("good_"))
+        {
+            Course.FromUtf8(bytes);
+            return;
+        }
+        var e = Assert.Throws<CourseException>(() => Course.FromUtf8(bytes));
+        Assert.Equal(file.StartsWith("syntax_"), e.Message.StartsWith("not a JSON course"));
+    }
+
+    [Fact]
+    public void ThereAreSharedCourseCasesOfEachKind()
+    {
+        var names = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "CourseCases"), "*.json").Select(Path.GetFileName).ToList();
+        foreach (var prefix in new[] { "good_", "bad_", "syntax_" })
+            Assert.Contains(names, n => n.StartsWith(prefix));
+        Assert.All(names, n => Assert.Matches("^(good|bad|syntax)_", n));
     }
 
     [Fact]
@@ -177,4 +224,53 @@ public class CourseTests
         double lx = c * dx + s * dy, ly = -s * dx + c * dy;
         return Math.Abs(lx) <= b.Size.X / 2 && Math.Abs(ly) <= b.Size.Y / 2;
     }
+}
+
+public class StrictJsonTests
+{
+    // Python's json.loads accepts each of these.
+    [Theory]
+    [InlineData("{\"a\": [1, 2.5, -0.0, 1e5, 1E-3, true, false, null]}")]
+    [InlineData("[NaN, Infinity, -Infinity]")]
+    [InlineData("\"x\\u00e9\\n\\/\\\"\"")]
+    [InlineData(" \t\r\n[ ] ")]
+    [InlineData("0")]
+    public void AcceptsWhatPythonAccepts(string text) => Assert.Null(StrictJson.Problem(text));
+
+    // Python's json.loads refuses each of these.
+    [Theory]
+    [InlineData("[1,]")]
+    [InlineData("{\"a\": 1,}")]
+    [InlineData("-NaN")]
+    [InlineData("1.")]
+    [InlineData("1e")]
+    [InlineData("-")]
+    [InlineData("01")]
+    [InlineData("00")]
+    [InlineData("-00")]
+    [InlineData("\"\\x\"")]
+    [InlineData("\"\\u12\"")]
+    [InlineData("\"open")]
+    [InlineData("\f1")]
+    [InlineData("")]
+    [InlineData("{\"a\" 1}")]
+    [InlineData("tru")]
+    public void RefusesWhatPythonRefuses(string text) => Assert.NotNull(StrictJson.Problem(text));
+
+    [Fact]
+    public void RefusesNestingPastTheLimitWithoutOverflowingTheStack()
+    {
+        Assert.Null(StrictJson.Problem(new string('[', 64) + new string(']', 64)));
+        Assert.StartsWith("nested more than 64 deep", StrictJson.Problem(new string('[', 65) + new string(']', 65)));
+        Assert.StartsWith("nested more than 64 deep", StrictJson.Problem(new string('[', 100000)));
+        Assert.Null(StrictJson.Problem(string.Concat(Enumerable.Repeat("{\"a\": ", 63)) + "{}" + new string('}', 63)));
+        Assert.StartsWith("nested more than 64 deep", StrictJson.Problem(string.Concat(Enumerable.Repeat("{\"a\": ", 64)) + "{}" + new string('}', 64)));
+        // Depth goes back down when a list or object closes.
+        Assert.Null(StrictJson.Problem("[" + string.Join(",", Enumerable.Repeat(new string('[', 63) + new string(']', 63), 3)) + "]"));
+    }
+
+    // Python says "line 2 column 4" for the same text.
+    [Fact]
+    public void SaysWhereTheProblemIs() =>
+        Assert.Equal("expected ',' or ']' at line 2 column 4", StrictJson.Problem("[1,\n 2 3]"));
 }

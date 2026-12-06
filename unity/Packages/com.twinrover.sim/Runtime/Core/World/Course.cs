@@ -6,6 +6,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Numerics;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -60,8 +62,23 @@ namespace TwinRover.Sim.Core.World
         readonly List<Pose2d> goals = new List<Pose2d>();
         readonly List<Block> blocks = new List<Block>();
 
+        static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, throwOnInvalidBytes: true);
+
+        /// <summary>Read a course file's bytes as course.load does: strict UTF-8, with at most one BOM.</summary>
+        public static Course FromUtf8(byte[] bytes)
+        {
+            string json;
+            try { json = StrictUtf8.GetString(bytes); }
+            catch (DecoderFallbackException e) { throw new CourseException("not a JSON course: not valid UTF-8: " + e.Message); }
+            return FromJson(json);
+        }
+
         public static Course FromJson(string json)
         {
+            // course.load drops one UTF-8 BOM, and refuses a second.
+            if (json.StartsWith("\uFEFF", StringComparison.Ordinal)) json = json.Substring(1);
+            var problem = StrictJson.Problem(json);
+            if (problem != null) throw new CourseException("not a JSON course: " + problem);
             JObject raw;
             try { raw = JObject.Parse(json); }
             catch (JsonReaderException e) { throw new CourseException("not a JSON course: " + e.Message); }
@@ -71,7 +88,8 @@ namespace TwinRover.Sim.Core.World
             var reader = new Reader(course.Name);
 
             var format = raw["format"];
-            if (format == null || format.Type != JTokenType.Integer || (long)format != SupportedFormat)
+            // A format too big for a long is a BigInteger, not a long, so (long) would throw.
+            if (!(format is JValue { Value: long f } && f == SupportedFormat))
                 throw new CourseException($"{course.Name}: format {format?.ToString(Formatting.None) ?? "missing"}, expected {SupportedFormat}");
 
             var bounds = reader.Object(raw, "bounds", "course");
@@ -183,10 +201,12 @@ namespace TwinRover.Sim.Core.World
                 var pair = Array(bounds, axis, "bounds");
                 if (pair.Count != 2) throw Error("bounds", $"'{axis}' must be [min, max]");
                 double lo = Value(pair[0], "bounds", axis), hi = Value(pair[1], "bounds", axis);
-                if (!(lo < hi)) throw Error("bounds", $"'{axis}' must have min < max");
                 // The same limits as course.py's validate, so the sim loads only courses the gate runner can.
+                // The limit comes before min < max, as in validate, so two huge ints that round to
+                // the same double get the same message from both readers.
                 if (Math.Abs(lo) > MaxCoord || Math.Abs(hi) > MaxCoord)
                     throw Error("bounds", $"'{axis}' = [{Show(lo)}, {Show(hi)}] goes past the {Show(MaxCoord)} m limit from the origin");
+                if (!(lo < hi)) throw Error("bounds", $"'{axis}' must have min < max");
                 if (hi - lo > MaxSpan)
                     throw Error("bounds", $"'{axis}' spans {Show(hi - lo)} m, more than the {Show(MaxSpan)} m limit");
                 return (lo, hi);
@@ -205,7 +225,21 @@ namespace TwinRover.Sim.Core.World
             {
                 if (token == null || (token.Type != JTokenType.Integer && token.Type != JTokenType.Float))
                     throw Error(where, $"'{key}' must be a number");
-                var v = (double)token;
+                // Newtonsoft reads an int too big for a long as a BigInteger, and its conversion to
+                // double isn't correctly rounded: 10^26 becomes 9.999999999999999E+25. Parsing the
+                // digits rounds correctly, as Python's float() does.
+                double v;
+                try
+                {
+                    v = token is JValue { Value: BigInteger big }
+                        ? double.Parse(big.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
+                        : (double)token;
+                }
+                catch (OverflowException)
+                {
+                    // .NET Core returns infinity past the double range, but older runtimes throw.
+                    v = double.PositiveInfinity;
+                }
                 return double.IsFinite(v) ? v : throw Error(where, $"'{key}' must be finite");
             }
         }
