@@ -18,21 +18,16 @@ namespace TwinRover.Sim.Robot
         // showed it acts per rad/s: a wheel 116 deg/s (2 rad/s) off target got
         // about 0.1 N·m. At 2 N·m per rad/s, the same wheel asks for 4 N·m.
         //
-        // The 1 N·m cap that went with it was still too low. On the owner's PC
-        // (PR 85 comment), the chassis profile couldn't turn in place at
-        // 1.0 rad/s, twinrover_v1 didn't start at 0.1 m/s, and 0.5 m/s reached
-        // 450 of 573 deg/s. We raise the cap to 4 N·m, so a wheel gets the full
-        // damping torque up to 2 rad/s (115 deg/s) off target.
-        //
-        // By our estimate even 1 N·m (20 N of push per wheel at the 0.05 m
-        // radius) is more than the tires can grip on a 3.2 kg rover at
-        // friction 0.6, so it should have turned. If 4 N·m still can't, the
-        // limit is somewhere else, such as the friction or shape of the wheel
-        // colliders the importer makes, and the next run should look there.
+        // We raised the 1 N·m cap to 4 N·m after the owner's PR 85 run. It
+        // made no measurable difference, and nor did 8 or 16 (PR 107 runs).
+        // What held the rover back on straight runs was sleep and the wheel
+        // colliders, fixed in Init and MakeRound. Turning in place still
+        // stalls, with the wheels near 23 of 116 deg/s, whatever the damping
+        // and limit. We keep 4 N·m, which is a placeholder either way.
         public const float Damping = 2.0f;       // N·m per rad/s
         public const float ForceLimit = 4.0f;    // N·m per wheel, a placeholder for the stall torque
 
-        [Tooltip("Log each wheel's target, speed and drive torque once a second, to check the drive in a run (PR 107 review, F1)")]
+        [Tooltip("Log each wheel's target, speed and driveForce once a second, to check the drive in a run (PR 107 review, F1)")]
         public bool logWheelDrive;
 
         ArticulationBody[] leftWheels, rightWheels;
@@ -49,8 +44,8 @@ namespace TwinRover.Sim.Robot
             subscription?.Dispose();
             leftWheels = left; rightWheels = right; wheelSign = sign;
             command = new DriveCommand(SkidSteer.FromProfile(profile));
-            foreach (var body in leftWheels) MakeVelocityDrive(body);
-            foreach (var body in rightWheels) MakeVelocityDrive(body);
+            foreach (var body in leftWheels) { MakeVelocityDrive(body); MakeRound(body, profile.Geometry.WheelRadius); }
+            foreach (var body in rightWheels) { MakeVelocityDrive(body); MakeRound(body, profile.Geometry.WheelRadius); }
             // PhysX puts a still articulation to sleep below Unity's default
             // sleepThreshold of 0.005, and a new drive target doesn't wake it.
             // In phase C that froze the wheels, so twinrover_v1 never started
@@ -61,11 +56,8 @@ namespace TwinRover.Sim.Robot
         }
 
         // Stiffness 0 so nothing pulls the wheel back to an angle. The drive
-        // type is set to Force so PhysX uses our damping and force limit.
-        // Unity's Target and Velocity types work out their own gains from the
-        // wheel's inertia, about 2e-4 kg·m², which would explain why the
-        // torque in phase C stayed at 0.03 to 0.12 N·m whatever damping and
-        // force limit we set (PR 107 comment).
+        // type is set to Force, which uses our damping and force limit, so it
+        // doesn't depend on what the importer leaves there.
         static void MakeVelocityDrive(ArticulationBody body)
         {
             var d = body.xDrive;
@@ -76,6 +68,18 @@ namespace TwinRover.Sim.Robot
             d.forceLimit = ForceLimit;
             d.targetVelocity = 0;
             body.xDrive = d;
+        }
+
+        // The importer gives each wheel a convex mesh collider, which is a
+        // polygon in profile, not a circle. In phase C it held twinrover_v1
+        // still at 0.1 m/s and kept 0.5 m/s at 0.38 m/s. A sphere of the wheel
+        // radius rolls like the real tire: 0.1 m/s for 10 s went 0.976 m, and
+        // 0.5 m/s reached 0.497 m/s (PR 107 comment). It is wider than the
+        // tire, but the articulation doesn't collide a wheel with base_link.
+        static void MakeRound(ArticulationBody body, double radius)
+        {
+            foreach (var c in body.GetComponentsInChildren<Collider>()) c.enabled = false;
+            body.gameObject.AddComponent<SphereCollider>().radius = (float)radius;
         }
 
         void OnCommand(TwistStampedMsg cmd)
@@ -106,14 +110,15 @@ namespace TwinRover.Sim.Robot
             }
         }
 
-        // Target and speed in deg/s, torque in N·m, as Unity reports them.
+        // Target and speed in deg/s. In phase C, driveForce tracked damping times
+        // the speed error times the 0.02 s step, so it reads as N·m·s per step.
         static string WheelLine(ArticulationBody[] bodies)
         {
             var parts = new string[bodies.Length];
             for (var i = 0; i < bodies.Length; i++)
             {
                 var b = bodies[i];
-                parts[i] = $"{b.name} target {b.xDrive.targetVelocity:F0} speed {b.jointVelocity[0] * Mathf.Rad2Deg:F0} torque {b.driveForce[0]:F2}";
+                parts[i] = $"{b.name} target {b.xDrive.targetVelocity:F0} speed {b.jointVelocity[0] * Mathf.Rad2Deg:F0} driveForce {b.driveForce[0]:F3}";
             }
             return string.Join(", ", parts);
         }

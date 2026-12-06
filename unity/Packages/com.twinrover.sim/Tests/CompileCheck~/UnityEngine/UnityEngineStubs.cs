@@ -126,7 +126,8 @@ namespace UnityEngine
         public void TeleportRoot(Vector3 position, Quaternion rotation) { }
     }
 
-    public class Collider : Component { }
+    public class Collider : Component { public bool enabled { get; set; } }
+    public class SphereCollider : Collider { public float radius { get; set; } }
     public class CapsuleCollider : Collider { }
     public class MeshCollider : Collider { public bool convex { get; set; } }
 
