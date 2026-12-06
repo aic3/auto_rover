@@ -11,6 +11,13 @@ import pytest
 SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "lifecycle_up.sh"
 
 
+@pytest.fixture(autouse=True)
+def fast_polls(monkeypatch):
+    """Passes 0.1 s apart instead of 1 s. Each test builds its env from
+    os.environ, so this reaches every run of the script."""
+    monkeypatch.setenv("LIFECYCLE_UP_POLL_S", "0.1")
+
+
 def fake_ros2(tmp_path, state):
     """A ros2 that always reports `state` and accepts every transition."""
     bin_dir = tmp_path / "bin"
@@ -368,3 +375,17 @@ exit 0
     assert "ros2 lifecycle get /rover_1/planner_server failed: no answer in 5 s" in result.stdout
     assert "/rover_1/bt_navigator is active" in result.stdout
     assert elapsed < 20
+
+
+@pytest.mark.parametrize("poll, most", [(None, 5), ("0.1", 40)], ids=["default-1s", "0.1s"])
+def test_polls_at_the_set_interval(tmp_path, monkeypatch, poll, most):
+    # A node that stays inactive is read once per pass, for 3 s.
+    if poll is None:
+        monkeypatch.delenv("LIFECYCLE_UP_POLL_S")
+    env = fake_ros2(tmp_path, "inactive")
+    log = tmp_path / "bin" / "ros2"
+    log.write_text(f'#!/bin/bash\n[ "$2" = get ] && {{ echo x >> {tmp_path}/gets; echo "inactive [2]"; }}\nexit 0\n')
+    result, _ = run({**env, "LIFECYCLE_UP_TIMEOUT": "3"})
+    assert result.returncode == 1
+    gets = len((tmp_path / "gets").read_text().splitlines())
+    assert (10 if poll else 2) <= gets <= most
