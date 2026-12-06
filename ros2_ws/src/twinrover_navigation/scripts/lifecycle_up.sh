@@ -57,5 +57,11 @@ while [ "$SECONDS" -lt "$deadline" ]; do
   esac
   sleep 1
 done
+# The last pass may have sent the transition that worked, so look once more
+# before giving up.
+state="$(timeout 5 ros2 lifecycle get "$node" 2>/dev/null || true)"
+case "$state" in
+  active*) echo "$node is active"; exit 0 ;;
+esac
 echo "$node did not reach active in $limit s (last state: ${state:-no answer})" >&2
 exit 1

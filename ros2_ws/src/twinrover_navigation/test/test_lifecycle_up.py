@@ -128,3 +128,26 @@ exit 0
     assert early.read_text() == ""
     assert elapsed > 3
 
+
+
+def test_checks_once_more_after_the_limit(tmp_path):
+    # The activate that works takes 1.5 s, longer than the 1 s limit, so the
+    # loop ends without asking again. The node is active, so the script must
+    # say so and not fail.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    state = tmp_path / "state"
+    state.write_text("inactive")
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f"""#!/bin/bash
+case "$2 $3" in
+  "get /rover_1/slam_toolbox") echo "$(cat {state}) [3]" ;;
+  "set /rover_1/slam_toolbox") sleep 1.5; echo active > {state} ;;
+esac
+exit 0
+""")
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "1"}
+    result, _ = run(env)
+    assert result.returncode == 0, result.stderr
+    assert "is active" in result.stdout
