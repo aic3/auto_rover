@@ -51,7 +51,10 @@ def _launch(context):
     # collision monitor. ekf_node segfaulted in CI runs 47558729672 and
     # 47597077250, so it respawns, and odometry/filtered comes back on its own.
     # CI sets TWINROVER_EKF_PREFIX to run it under gdb, which prints a
-    # backtrace when it crashes. Unset, it runs as it is.
+    # backtrace when it crashes. gdb writes to stdout, which launch's default
+    # output="log" keeps off the screen, so the smoke test couldn't read it.
+    # Unset, the EKF runs and logs as it always has.
+    prefix = os.environ.get("TWINROVER_EKF_PREFIX") or None
     ekf = Node(
         package="robot_localization",
         executable="ekf_node",
@@ -61,7 +64,8 @@ def _launch(context):
         remappings=launch_args.remaps(),
         respawn=True,
         respawn_delay=2.0,
-        prefix=os.environ.get("TWINROVER_EKF_PREFIX") or None,
+        prefix=prefix,
+        output="both" if prefix else "log",
     )
 
     mux = Node(

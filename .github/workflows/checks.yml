@@ -147,11 +147,13 @@ jobs:
           # ekf_node has segfaulted twice in this step without a backtrace.
           # The kernel pipes core files to systemd-coredump on the runner,
           # outside this container, so run the EKF under gdb instead. On a
-          # crash gdb prints every thread's backtrace, and smoke_bringup.sh
-          # shows it as a warning. gdb passes SIGINT, SIGTERM and SIGPIPE on
-          # without stopping, so launch still shuts the EKF down cleanly. The
-          # container can't turn off address randomization, so gdb doesn't try.
-          export TWINROVER_EKF_PREFIX="gdb -q -batch -iex 'set debuginfod enabled off' -ex 'set disable-randomization off' -ex 'handle SIGINT SIGTERM SIGPIPE nostop noprint pass' -ex run -ex 'thread apply all bt' --args"
+          # crash gdb prints the crashing thread's backtrace, then every
+          # thread's, and smoke_bringup.sh shows them as a warning. Its first
+          # line tells the smoke test that gdb is running. gdb passes launch's
+          # SIGINT on, so the EKF still shuts down cleanly, but a SIGTERM or
+          # SIGKILL sent to gdb ends the EKF with it. The container can't turn
+          # off address randomization, so gdb doesn't try.
+          export TWINROVER_EKF_PREFIX="gdb -q -batch -iex 'set debuginfod enabled off' -iex 'set confirm off' -ex 'set disable-randomization off' -ex 'handle SIGINT SIGTERM SIGPIPE nostop noprint pass' -ex 'echo gdb is running ekf_node\\n' -ex run -ex bt -ex 'thread apply all bt' --args"
           share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
           # twinrover_v1 also starts Nav2 on the wall clock, and scout starts
           # Nav2 on a stand-in sim clock. Their checks include the plain ones.

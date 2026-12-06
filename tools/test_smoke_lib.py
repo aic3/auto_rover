@@ -169,3 +169,40 @@ def test_crash_report_shows_gdbs_backtrace(tmp_path, log_text, warns):
         assert "#0  0x00007f00 in robot_localization::Ekf::predict" in result.stdout
     else:
         assert result.stdout == ""
+
+
+def test_crash_report_prints_a_long_report_and_skips_other_nodes(tmp_path):
+    # gdb prints the crashing thread's stack first, then every thread's, with
+    # Thread 1 last. Lines from other nodes come in between.
+    lines = ['[gdb-3] Thread 1 "ekf_node" received signal SIGSEGV, Segmentation fault.',
+             "[gdb-3] #0  0x00007f00 in robot_localization::Ekf::predict ()"]
+    for thread in range(13, 1, -1):
+        lines.append(f'[gdb-3] Thread {thread} (Thread 0x7f{thread:02} (LWP {100 + thread}) "dds"):')
+        lines += [f"[gdb-3] #{frame}  0x0 in dds_frame_{frame} ()" for frame in range(6)]
+        lines.append("[twist_mux-2] [INFO] [twist_mux]: still muxing")
+    lines += ['[gdb-3] Thread 1 (Thread 0x7f01 (LWP 101) "ekf_node"):',
+              "[gdb-3] #0  0x00007f00 in robot_localization::Ekf::predict ()",
+              "[gdb-3] #20 0x00007f00 in main ()"]
+    log = tmp_path / "launch.log"
+    log.write_text("\n".join(lines) + "\n")
+    result = run(tmp_path, "crash_report", profile="scout.yaml", log=str(log))
+    assert result.returncode == 0, result.stderr
+    assert "[gdb-3] #20 0x00007f00 in main ()" in result.stdout
+    assert "twist_mux" not in result.stdout
+    assert len(result.stdout.splitlines()) == 1 + len([x for x in lines if x.startswith("[gdb-3]")])
+
+
+@pytest.mark.parametrize("prefix, log_text, code, out", [
+    ("", "", 0, ""),
+    ("gdb -batch --args", "[gdb-3] gdb is running ekf_node\n[gdb-7] gdb is running ekf_node\n", 0,
+     "ok  chassis.yaml: gdb started the EKF 2 times\n"),
+    ("gdb -batch --args", "[ekf_node-3] [INFO] [ekf_filter_node]: Activating\n", 1, ""),
+])
+def test_gdb_check_needs_gdbs_first_line_when_the_prefix_is_set(tmp_path, prefix, log_text, code, out):
+    log = tmp_path / "launch.log"
+    log.write_text(log_text)
+    result = run(tmp_path, "gdb_check", profile="chassis.yaml", log=str(log), TWINROVER_EKF_PREFIX=prefix)
+    assert result.returncode == code
+    assert result.stdout == out
+    if code:
+        assert "gdb's first line isn't in the launch log" in result.stderr
