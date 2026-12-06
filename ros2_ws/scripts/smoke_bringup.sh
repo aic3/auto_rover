@@ -83,6 +83,7 @@ stop_launch() {
   wait "$launch_pid" 2>/dev/null || true
   [ -z "$clock_pid" ] || kill "$clock_pid" 2>/dev/null || true
   echo "stopped launch for $profile"
+  crash_report
 }
 trap stop_launch EXIT
 
@@ -222,6 +223,11 @@ done
 sleep 3
 wait_for "/$namespace/ekf_filter_node|active" "/$namespace/collision_monitor|active" || report
 echo "ok  $profile: the EKF and the collision monitor came back $((SECONDS - killed)) s after a crash"
+# In CI gdb has now started the EKF twice, before and after the kill.
+if ! gdb_check; then
+  echo "--- launch log ---" >&2; cat "$log" >&2
+  exit 1
+fi
 
 if [ "$navigation" = true ]; then
   # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
