@@ -103,7 +103,7 @@ jobs:
       - name: Test the bridge's message mapping
         run: dotnet test unity/Packages/com.twinrover.sim/Tests/BridgeTests~ -nologo -p:RosTcpConnector=/tmp/ros-tcp-connector
       - name: Drive the sim demo through every iteration-0 course
-        run: dotnet run --project tools/sim_demo -c Release -nologo -- check
+        run: dotnet run --project tools/sim_demo -c Release -- check
 
   ros2-build:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository

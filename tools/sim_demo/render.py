@@ -53,13 +53,13 @@ def scan_points(meta, f):
     x, y, yaw = f["pose"]; a0 = meta["lidar_angle_min"]; inc = meta["lidar_increment"]
     pts = []
     for i, r in enumerate(f["scan"]):
-        if isinstance(r, (int, float)) and r is not None:
+        if isinstance(r, (int, float)):
             a = yaw + a0 + i * inc
-            pts.append((x + 0.0 + r * math.cos(a), y + r * math.sin(a)))
+            pts.append((x + r * math.cos(a), y + r * math.sin(a)))
     return np.array(pts) if pts else np.zeros((0, 2))
 
 def tof_grid(vals):
-    g = np.array([v if isinstance(v, (int, float)) and v is not None else np.nan for v in vals], dtype=float)
+    g = np.array([v if isinstance(v, (int, float)) else np.nan for v in vals], dtype=float)
     return g.reshape(8, 8)
 
 class Video:
@@ -92,7 +92,7 @@ def render_course(log, out, poster):
     otrail, = ax.plot([], [], color=ODOM, lw=1.3, ls="--", zorder=4, label="wheel odometry (WheelOdometry)")
     path_ln, = ax.plot([], [], color=PATH, lw=1, alpha=0.8, zorder=3, label="planned path (stand-in planner)")
     scan_sc = ax.scatter([], [], s=4, c=SCAN, zorder=5, label="lidar returns (LidarScan, 450 rays)")
-    body = Polygon(rect(0, 0, 0.24, 0.238, 0), closed=True, fc=TRUE, ec="white", lw=1, alpha=0.9, zorder=6)
+    body = Polygon(rect(0, 0, *meta["footprint"], 0), closed=True, fc=TRUE, ec="white", lw=1, alpha=0.9, zorder=6)
     ax.add_patch(body)
     head, = ax.plot([], [], color="white", lw=2, zorder=7)
     fig.legend(handles=[trail, otrail, path_ln, scan_sc], loc="upper left", bbox_to_anchor=(0.015, 0.895), ncol=4,
@@ -126,7 +126,7 @@ def render_course(log, out, poster):
         p = np.array(f["path"]) if f["path"] else np.zeros((0, 2))
         path_ln.set_data(p[:, 0] if len(p) else [], p[:, 1] if len(p) else [])
         scan_sc.set_offsets(scan_points(meta, f))
-        body.set_xy(rect(x, y, 0.24, 0.238, yaw))
+        body.set_xy(rect(x, y, *meta["footprint"], yaw))
         head.set_data([x, x + 0.16 * math.cos(yaw)], [y, y + 0.16 * math.sin(yaw)])
         imgs[0].set_data(tof_grid(f["tof_left"])); imgs[1].set_data(tof_grid(f["tof_right"]))
         vline.set_data(ts, vs); wline.set_data(ts, ws)
@@ -147,7 +147,7 @@ def render_safety(log, out, poster):
     draw_world(ax, meta, show_goals=False)
     trail, = ax.plot([], [], color=TRUE, lw=2, zorder=4)
     scan_sc = ax.scatter([], [], s=4, c=SCAN, zorder=5)
-    body = Polygon(rect(0, 0, 0.24, 0.238, 0), closed=True, fc=TRUE, ec="white", lw=1, alpha=0.9, zorder=6)
+    body = Polygon(rect(0, 0, *meta["footprint"], 0), closed=True, fc=TRUE, ec="white", lw=1, alpha=0.9, zorder=6)
     ax.add_patch(body); head, = ax.plot([], [], color="white", lw=2, zorder=7)
     axs.set_facecolor(PANEL)
     T = frames[-1]["t"]; axs.set_xlim(0, T); axs.set_ylim(-0.05, 0.5)
@@ -175,7 +175,7 @@ def render_safety(log, out, poster):
         x, y, yaw = f["pose"]
         xs.append(x); ys.append(y); ts.append(f["t"]); vs.append(f["v"]); cs.append(f["cmd"][0])
         trail.set_data(xs, ys); scan_sc.set_offsets(scan_points(meta, f))
-        body.set_xy(rect(x, y, 0.24, 0.238, yaw))
+        body.set_xy(rect(x, y, *meta["footprint"], yaw))
         head.set_data([x, x + 0.16 * math.cos(yaw)], [y, y + 0.16 * math.sin(yaw)])
         vline.set_data(ts, vs); cline.set_data(ts, cs)
         wl, wr = f["wheel_rates"]
