@@ -26,7 +26,10 @@ import yaml
 SCHEMA_VERSION = 1
 ENVIRONMENTS = ("indoor", "outdoor")
 REQUIRED_KEYS = ("schema_version", "name", "namespace", "environment", "geometry", "mass", "sensors")
-REQUIRED_GEOMETRY = ("wheel_radius", "wheel_width", "wheelbase", "track", "tub", "lid_thickness", "shell")
+# Every geometry value the URDF reads, in meters, each above 0. chassis.xacro
+# reads ground_clearance and shell.z_bottom too, so they're required.
+REQUIRED_GEOMETRY = ("wheel_radius", "wheel_width", "wheelbase", "track", "ground_clearance", "lid_thickness")
+REQUIRED_GEOMETRY_BOXES = {"tub": ("length", "width", "height"), "shell": ("length", "width", "height", "z_bottom")}
 REQUIRED_SENSOR_KEYS = ("type", "parent", "xyz", "rpy")
 # In kilograms. The URDF's inertia macros and Unity's MassSpec read both.
 REQUIRED_MASSES = ("body", "wheel")
@@ -76,8 +79,16 @@ def validate(profile, source="profile"):
         errors.append(f"environment must be one of {ENVIRONMENTS}")
     geometry = _mapping(profile.get("geometry"), "geometry", errors)
     for key in REQUIRED_GEOMETRY:
-        if key not in geometry:
-            errors.append(f"geometry missing '{key}'")
+        _check_length(geometry, key, "geometry", errors)
+    for box, keys in REQUIRED_GEOMETRY_BOXES.items():
+        if box not in geometry:
+            errors.append(f"geometry missing '{box}'")
+            continue
+        before = len(errors)
+        sizes = _mapping(geometry[box], f"geometry.{box}", errors)
+        if len(errors) == before:   # a null box still reports each missing size
+            for key in keys:
+                _check_length(sizes, key, f"geometry.{box}", errors)
     mass = _mapping(profile.get("mass"), "mass", errors)
     for key in REQUIRED_MASSES:
         if key not in mass:
@@ -109,6 +120,13 @@ def validate(profile, source="profile"):
         errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{kind}")
     if errors:
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
+
+
+def _check_length(section, key, where, errors):
+    if key not in section:
+        errors.append(f"{where} missing '{key}'")
+    elif not _positive_finite(section[key]):
+        errors.append(f"{where}.{key} must be a number of meters above 0, got {section[key]!r}")
 
 
 def _mapping(value, key, errors):
