@@ -1,7 +1,7 @@
 # Status review 0053: lidar and bumper rates refused in Unity
 
 - **Date:** 2026-12-06
-- **Stage:** [aic3/auto_rover#104](https://github.com/aic3/auto_rover/pull/104), 4 commits of code, tests and docs before this review, 8 files
+- **Stage:** [aic3/auto_rover#104](https://github.com/aic3/auto_rover/pull/104), 5 commits of code, tests and docs besides this review, 10 files
 - **Previous review:** [0052](0052-2026-12-06-five-ways-wording-and-bringup-timing.md)
 
 ## Accomplished
@@ -9,24 +9,29 @@
 - **Unity's lidar settings refuse NaN and infinite values with an error that names the sensor.** `LidarSettings.FromSpec` tested `rate_hz <= 0`, `range_min < 0` and `range_max <= range_min`, and a NaN passes all three. An infinite `rate_hz` or `range_max` passed too. `LidarTwin`'s `PeriodicSchedule` then refused a bad rate with an `ArgumentOutOfRangeException` that didn't say which sensor. Now each test fails on a NaN, the rate and `range_max` must be finite, and every lidar error starts with `sensors.<name>.params`, `masked_angles_deg` included.
 - **The bumper's rate check moved into Core.** The new `BumperSettings.FromSpec` sits next to `ContactLatch`, refuses an infinite `rate_hz` itself, and keeps the 20 Hz default. `BumperTwin` calls it, so dotnet tests now cover the check, as they do for `TofSettings` and `ImuSettings`.
 - **`profile.py` refuses lidar values a 32-bit float can't hold.** `LidarSettings` reads `range_max` and `rate_hz` as floats, so Unity turns `1e39` into infinity and `1e-50` into 0. Python now refuses both, and a whole number like `10**39` too. The reviewer ran 17 edge values through Python on 3.11, 3.12 and 3.13 and through Newtonsoft on .NET 8, and both agree on every one. For whole numbers just under the float limit, Python refuses some that Unity reads as the float maximum, so Python is only ever stricter.
+- **The smoke test's `use_sim_time` check looks past a stale ros2 daemon.** After the code was approved, `ros2-build` failed on 60cd5be, a commit with only this review in it, in run 47654762899. For scout, `ros2 param get` answered "Node not found" through the daemon for 90 s for `robot_state_publisher`, the EKF, the collision monitor and the global costmap. In the same log those nodes ran and reached active. The lifecycle checks have asked again with `--no-daemon` on that answer since PR 96, but the `use_sim_time` check didn't. In 4d023fd both share one helper, `ask_node`, in `smoke_lib.sh`, and the failure report prints the parameter both ways. The reviewer checked in ros2cli's `lyrical` source that `ros2 param get` takes `--no-daemon` and writes "Node not found" to stderr, as `ros2 lifecycle get` does.
 - **The docstrings no longer count wrong.** The lidar docstring said Unity lets a NaN or infinite rate through. It now lists the ways our check is stricter than Unity's without a count, since there are more than five. The ToF docstring says Unity reads every number param but `zones` as a 64-bit double.
 
 ## Changes since the previous review
 
 - The dotnet Core tests go from 291 to 303: 6 lidar cases that each check the message names the sensor, and 6 bumper tests. `test_profile.py` goes from 144 to 149. Planted bugs in the lidar finite-rate test, the bumper infinity test and the Python float check fail 1, 1 and 3 tests.
-- Tests on 0b0f5a1 in CI (run 47653963391): all 6 jobs passed. 401 Python tests passed and 3 skipped, 86 tool tests passed and 5 skipped, 303 dotnet Core tests and 15 Bridge tests passed, the compile check had 0 warnings and 0 errors, and 6 coupon tests passed in the `cad` job. The ROS 2 build job ran 408 tests with 2 skipped and 0 failures, then passed bringup in 243 s. gdb started the EKF 2 times on each of the 4 profiles, and no crash warning was printed.
+- `test_smoke_lib.py` goes from 35 to 37 tests. Putting back the old `use_sim_time` line fails 1 of them.
+- Tests on 4d023fd in CI (run 47655781037): all 6 jobs passed. 401 Python tests passed and 3 skipped, 88 tool tests passed and 5 skipped, 303 dotnet Core tests and 15 Bridge tests passed, the compile check had 0 warnings and 0 errors, and 6 coupon tests passed in the `cad` job. The ROS 2 build job ran 408 tests with 2 skipped and 0 failures, then passed bringup in 228 s. gdb started the EKF 2 times on each of the 4 profiles, and no crash warning was printed.
+- The `aic3` account re-ran the failed run 47654762899 at 13:31, and attempt 2 passed. Neither this session nor its reviewer started it.
 - CI caught one bug on the way. On 5b77aa7, `python-tests` failed in job 146091655163 because `struct.pack("f", 1e39)` rounds to infinity on Python 3.11 and 3.12, which CI runs, and raises `OverflowError` on 3.13, which we ran locally. a34a45b handles both, and the failure reproduced under `uv run --python 3.12` first.
-- Review: one review and two re-reviews, 6 findings, all fixed in this PR.
+- Review: one review and three re-reviews, 7 findings. F1 to F5 are fixed in this PR's code, and F6 in this review.
   - F1 (issue, non-blocking): Unity refused a float-overflowing `range_max` that `--check` accepted. Fixed in 5b77aa7 and a34a45b.
   - F2 (issue, non-blocking): "five ways" undercounted for the lidar. Fixed in 5b77aa7.
   - F3 (nitpick): the lidar errors and tests didn't name the sensor. Fixed in 5b77aa7.
   - F4 (issue, non-blocking): on Python 3.13, a whole number above about 3.4e38 crashed `--check` with `struct.error`. Fixed in 0b0f5a1.
   - F5 (nitpick): the ToF docstring said every value is a double, but `zones` is an int. Fixed in 0b0f5a1.
+  - F6 (issue, non-blocking): this review was written on 0b0f5a1 and didn't cover 4d023fd. Fixed here.
   - F1 from the PR 103 review, the "as for the lidar" wording, is fixed here too.
 
 ## Risks
 
 - **CI runs Python 3.12 in `python-tests` and 3.14.4 in the `ros:lyrical-ros-base` container.** F4 showed `struct` behaves differently from 3.13 on, and only the 3.12 job caught the 3.12 behavior. We tested 3.11 to 3.13 locally, and the 3.14 job passed on 0b0f5a1.
+- **The ros2 daemon missed running nodes again**, after runs 47622374684 and 47654762899. Each smoke check that looks up a node now asks again without the daemon. `ros2 topic info` and `ros2 action list` don't look up a node, so they don't need to, and they passed in the failed run.
 - **`BumperTwin` and `LidarTwin` themselves only run in Unity.** The compile check builds them, and the logic they call is tested with dotnet.
 - **No EKF crash has been caught under gdb yet.**
 - **The `bt_navigator` hang fix from PR 98 isn't proven by repeat CI runs yet.** The smoke test passed on all 4 profiles again.
