@@ -58,16 +58,6 @@ public class StaleCommandFilterTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new StaleCommandFilter(0));
 }
 
-public class CommandVerdictTests
-{
-    [Theory]
-    [InlineData(CommandVerdict.Use, false)]
-    [InlineData(CommandVerdict.UseZeroStamp, false)]
-    [InlineData(CommandVerdict.DropTooOld, true)]
-    [InlineData(CommandVerdict.DropFromFuture, true)]
-    public void OnlyDropsDrop(CommandVerdict verdict, bool drops) => Assert.Equal(drops, verdict.Drops());
-}
-
 public class SkidSteerTests
 {
     readonly SkidSteer drive = new SkidSteer(track: 0.2, wheelRadius: 0.05, maxSpeed: 0.6, maxYawRate: 2.0);

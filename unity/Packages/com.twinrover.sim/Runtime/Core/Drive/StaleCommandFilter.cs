@@ -8,13 +8,6 @@ namespace TwinRover.Sim.Core.Drive
 {
     public enum CommandVerdict { Use, UseZeroStamp, DropTooOld, DropFromFuture }
 
-    public static class CommandVerdicts
-    {
-        /// <summary>True when the drive ignores the command. A zero stamp still drives.</summary>
-        public static bool Drops(this CommandVerdict verdict) =>
-            verdict == CommandVerdict.DropTooOld || verdict == CommandVerdict.DropFromFuture;
-    }
-
     public sealed class StaleCommandFilter
     {
         /// <summary>A stamp this far in the future means the clocks disagree.</summary>

@@ -80,7 +80,7 @@ namespace TwinRover.Sim.Bridge
             else throw Unsupported(typeof(T));
         }
 
-        static TwistStampedMsg FromRos(RosMessageTypes.Geometry.TwistStampedMsg m) => new TwistStampedMsg
+        internal static TwistStampedMsg FromRos(RosMessageTypes.Geometry.TwistStampedMsg m) => new TwistStampedMsg
         {
             Header = new Header { Stamp = FromRosTime(m.header.stamp), FrameId = m.header.frame_id },
             Linear = new Vector3d(m.twist.linear.x, m.twist.linear.y, m.twist.linear.z),

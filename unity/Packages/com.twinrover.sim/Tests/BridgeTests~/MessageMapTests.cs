@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using TwinRover.Sim.Bridge;
 using TwinRover.Sim.Core;
+using Unity.Robotics.ROSTCPConnector.MessageGeneration;
 using Xunit;
 using Ros = RosMessageTypes;
 
@@ -36,7 +37,10 @@ public class MessageMapTests
         foreach (var t in types)
         {
             var core = (IRosMessage)Activator.CreateInstance(t);
-            Assert.Equal(core.RosType, MessageMap.ToRos(core).RosMessageName);
+            var ros = MessageMap.ToRos(core);
+            Assert.Equal(core.RosType, ros.RosMessageName);
+            // The connector throws on a null string, so a default message must serialize.
+            new MessageSerializer().SerializeMessage(ros);
         }
     }
 
@@ -147,6 +151,19 @@ public class MessageMapTests
         Assert.Equal(core.Position, m.position);
         Assert.Equal(core.Velocity, m.velocity);
         Assert.Equal(core.Effort, m.effort);
+    }
+
+    [Fact]
+    public void TwistStampedFromRos()
+    {
+        var ros = new Ros.Geometry.TwistStampedMsg(
+            new Ros.Std.HeaderMsg(new Ros.BuiltinInterfaces.TimeMsg(12, 345), "frame_a"),
+            new Ros.Geometry.TwistMsg(new Ros.Geometry.Vector3Msg(1, 2, 3), new Ros.Geometry.Vector3Msg(4, 5, 6)));
+        var core = MessageMap.FromRos(ros);
+        Assert.Equal(new RosTime(12, 345), core.Header.Stamp);
+        Assert.Equal("frame_a", core.Header.FrameId);
+        Assert.Equal(new double[] { 1, 2, 3 }, new[] { core.Linear.X, core.Linear.Y, core.Linear.Z });
+        Assert.Equal(new double[] { 4, 5, 6 }, new[] { core.Angular.X, core.Angular.Y, core.Angular.Z });
     }
 
     [Theory]
