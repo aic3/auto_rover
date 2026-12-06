@@ -56,6 +56,24 @@ def test_dumps_is_stable():
     ({"obstacles": [{"shape": {}, "x": 1, "y": 1}]}, "shape must be 'box' or 'cylinder', got {}"),
     ({"goals": [{"x": 1, "y": 1, "yaw": 0}, [3, 1, 0]]}, r"goal 1 must be an object, got \[3, 1, 0\]"),
     ({"goals": "home"}, "goals must be a list"),
+    # Field values, not just their presence.
+    ({"format": True}, "format must be 1, got True"),
+    ({"format": 1.0}, "format must be 1, got 1.0"),
+    ({"goals": [{"x": "1", "y": 1, "yaw": 0}]}, "goal 0: x must be a finite number, got '1'"),
+    ({"start": {"x": 0.6, "y": 1.5, "yaw": float("inf")}}, "start: yaw must be a finite number"),
+    ({"start": {"x": 0.6, "y": None, "yaw": 0}}, "start: y must be a finite number, got None"),
+    ({"walls": [{"x0": 0, "y0": 0, "x1": 4, "y1": True, "thickness": 0.1, "height": 0.5}]}, "wall 0: y1 must be a finite number"),
+    ({"walls": [{"x0": 0, "y0": 0, "x1": 4, "y1": 0, "thickness": 0, "height": 0.5}]}, "wall 0: thickness must be a number above 0, got 0"),
+    ({"obstacles": [{"shape": "cylinder", "x": 1, "y": 1, "radius": -0.1, "height": 0.3}]}, "obstacle 0: radius must be a number above 0"),
+    ({"obstacles": [{"shape": "cylinder", "x": 1, "y": 1, "radius": 0.1, "height": "0.3"}]}, "obstacle 0: height must be a number above 0"),
+    ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": [0.4, 0.3]}]}, r"obstacle 0: size must be \[x, y, z\]"),
+    ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": [0.4, 0, 0.6]}]}, r"obstacle 0: size must be \[x, y, z\]"),
+    ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": 0.4}]}, r"obstacle 0: size must be \[x, y, z\]"),
+    ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": [0.4, 0.3, 0.6, 0.1]}]}, r"obstacle 0: size must be \[x, y, z\]"),
+    ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": [True, 0.3, 0.6]}]}, r"obstacle 0: size must be \[x, y, z\]"),
+    ({"obstacles": [{"shape": "cylinder", "x": 1, "y": 1, "radius": float("inf"), "height": 0.3}]}, "obstacle 0: radius must be a number above 0"),
+    ({"walls": [{"x0": 0, "y0": 0, "x1": 4, "y1": 0, "thickness": True, "height": 0.5}]}, "wall 0: thickness must be a number above 0"),
+    ({"obstacles": [{"shape": "box", "x": [1], "y": 1, "yaw": 0, "size": [0.4, 0.3, 0.6]}]}, "obstacle 0: x must be a finite number"),
 ])
 def test_validation_names_the_problem(change, message):
     with pytest.raises(crs.CourseError, match=message):
@@ -72,6 +90,13 @@ def test_a_bad_entry_is_reported_once():
     with pytest.raises(crs.CourseError) as error:
         crs.validate(open_room(goals=[7]))
     assert str(error.value).count("goal 0") == 1
+
+
+def test_good_obstacles_pass():
+    crs.validate(open_room(obstacles=[
+        {"shape": "box", "x": 1, "y": 1, "yaw": -0.5, "size": [0.4, 0.3, 0.6]},
+        {"shape": "cylinder", "x": 2, "y": 2, "radius": 0.15, "height": 0.6},
+    ]))
 
 
 def test_load_rejects_a_bad_file(tmp_path):

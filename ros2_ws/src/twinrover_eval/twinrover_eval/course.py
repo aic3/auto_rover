@@ -68,6 +68,27 @@ def _number(value):
         return False
 
 
+# Sizes in meters must be above 0. Every other field is a position or a yaw.
+SIZES = ("thickness", "height", "radius")
+
+
+def _check_fields(label, entry, keys, errors):
+    """Report each missing key in `entry`, and each value of the wrong type or range."""
+    for key in keys:
+        if key not in entry:
+            errors.append(f"{label}: missing '{key}'")
+            continue
+        value = entry[key]
+        if key == "size":
+            if not (isinstance(value, list) and len(value) == 3 and all(_number(v) and v > 0 for v in value)):
+                errors.append(f"{label}: size must be [x, y, z] in meters, each above 0, got {value!r}")
+        elif key in SIZES:
+            if not (_number(value) and value > 0):
+                errors.append(f"{label}: {key} must be a number above 0, got {value!r}")
+        elif not _number(value):
+            errors.append(f"{label}: {key} must be a finite number, got {value!r}")
+
+
 def _entries(course, key, errors):
     """The list under `key`, keeping only the entries that are objects."""
     value = course.get(key, [])
@@ -91,8 +112,11 @@ def validate(course, source="course"):
     for key in ("format", "name", "bounds", "walls", "obstacles", "start", "goals"):
         if key not in course:
             errors.append(f"missing '{key}'")
-    if course.get("format") != FORMAT:
-        errors.append(f"format must be {FORMAT}, got {course.get('format')!r}")
+    # True == 1 and 1.0 == 1 in Python, so check the type too. Unity's Course.cs
+    # also refuses a format that isn't a JSON integer.
+    fmt = course.get("format")
+    if type(fmt) is not int or fmt != FORMAT:
+        errors.append(f"format must be {FORMAT}, got {fmt!r}")
     bounds = course.get("bounds", {})
     if not isinstance(bounds, dict):
         errors.append(f"bounds must be an object, got {bounds!r}")
@@ -109,13 +133,15 @@ def validate(course, source="course"):
         if need is None:
             errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {shape!r}")
             continue
-        errors += [f"obstacle {i}: missing '{k}'" for k in need if k not in obstacle]
+        _check_fields(f"obstacle {i}", obstacle, need, errors)
     for i, wall in _entries(course, "walls", errors):
-        errors += [f"wall {i}: missing '{k}'" for k in ("x0", "y0", "x1", "y1", "thickness", "height") if k not in wall]
+        _check_fields(f"wall {i}", wall, ("x0", "y0", "x1", "y1", "thickness", "height"), errors)
     goals = _entries(course, "goals", errors)
     for label, pose in [("start", course.get("start"))] + [(f"goal {i}", g) for i, g in goals]:
         if not isinstance(pose, dict) or any(k not in pose for k in ("x", "y", "yaw")):
             errors.append(f"{label} needs x, y and yaw")
+        else:
+            _check_fields(label, pose, ("x", "y", "yaw"), errors)
     if not course.get("goals"):
         errors.append("needs at least one goal")
     if errors:
