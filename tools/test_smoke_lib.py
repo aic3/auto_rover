@@ -197,6 +197,10 @@ def test_crash_report_prints_a_long_report_and_skips_other_nodes(tmp_path):
     ("gdb -batch --args", "[gdb-3] gdb is running ekf_node\n[gdb-7] gdb is running ekf_node\n", 0,
      "ok  chassis.yaml: gdb started the EKF 2 times\n"),
     ("gdb -batch --args", "[ekf_node-3] [INFO] [ekf_filter_node]: Activating\n", 1, ""),
+    # Launch's death line quotes gdb's command line, echo included. It isn't
+    # gdb's own output, so it doesn't count.
+    ("gdb -batch --args", "[ERROR] [gdb-3]: process has died [pid 42, exit code -9, cmd 'gdb -q -batch "
+     "-ex echo gdb is running ekf_node\\n -ex run --args /opt/ekf_node']\n", 1, ""),
 ])
 def test_gdb_check_needs_gdbs_first_line_when_the_prefix_is_set(tmp_path, prefix, log_text, code, out):
     log = tmp_path / "launch.log"
@@ -206,3 +210,18 @@ def test_gdb_check_needs_gdbs_first_line_when_the_prefix_is_set(tmp_path, prefix
     assert result.stdout == out
     if code:
         assert "gdb's first line isn't in the launch log" in result.stderr
+
+
+def test_crash_report_stops_at_the_respawned_process(tmp_path):
+    # A respawn keeps the process's tag, so the new EKF's log isn't part of the report.
+    log = tmp_path / "launch.log"
+    log.write_text("[gdb-3] gdb is running ekf_node\n"
+                   '[gdb-3] Thread 1 "ekf_node" received signal SIGSEGV, Segmentation fault.\n'
+                   "[gdb-3] #0  0x00007f00 in robot_localization::Ekf::predict ()\n"
+                   "[gdb-3] gdb is running ekf_node\n"
+                   "[gdb-3] [INFO] [ekf_filter_node]: Activating\n")
+    result = run(tmp_path, "crash_report", profile="chassis.yaml", log=str(log))
+    assert result.returncode == 0, result.stderr
+    assert "Ekf::predict" in result.stdout
+    assert "Activating" not in result.stdout
+    assert result.stdout.count("gdb is running") == 0
