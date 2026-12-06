@@ -144,6 +144,11 @@ jobs:
         timeout-minutes: 10
         run: |
           source install/setup.bash
+          # ekf_node has segfaulted twice in this step without a backtrace.
+          # Allow core files, and print where the kernel sends them, so we
+          # know whether the next crash can leave one we can read.
+          ulimit -c unlimited
+          echo "core_pattern: $(cat /proc/sys/kernel/core_pattern)"
           share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
           # twinrover_v1 also starts Nav2 on the wall clock, and scout starts
           # Nav2 on a stand-in sim clock. Their checks include the plain ones.
