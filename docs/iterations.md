@@ -28,7 +28,7 @@ flowchart TB
 | 4 Voice, remote, shell | P07, P08, P14–P17, P21, P23 | Mic array, I2S amp + speaker, LED strip | Text-injected voice, spatial audio | about $60 |
 | 5 Learned policy | None | None | Domain randomization, training, held-out worlds | $0 |
 | 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $600 per rover |
-| 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | Membrane vent, ToF cover windows, sealed connectors | Terrain worlds, sun-degraded ToF | about $50, plus an enclosed printer for ASA |
+| 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | Membrane vent, ToF cover windows, sealed connectors, TPU 95A filament | Terrain worlds, sun-degraded ToF | about $70 with the TPU, plus an enclosure for the MK3 for ASA |
 
 A complete v1 rover costs roughly $660 across iterations 1–4 and 7. The GNSS add-on (about $250, described at the end of this page) brings that to about $910. Prices are estimates, so check current listings.
 
@@ -133,7 +133,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 
 ## Iteration 7 — Outdoor
 
-- [ ] Enclosed printer; ASA tolerance coupon
+- [ ] Enclosure for the MK3; ASA and TPU tolerance coupons
 - [ ] Reprint exposed parts in ASA; print P03 gasket, P13 glands, P22 seal, P10 hood
 - [ ] Outdoor overlay without GNSS: slam_toolbox outdoor map, local EKF, lower speed limits, IMU tilt limits; `twinrover_v1_outdoor.yaml`
 - [ ] Unity terrain worlds with walls and fences in lidar range; sun-degraded ToF
