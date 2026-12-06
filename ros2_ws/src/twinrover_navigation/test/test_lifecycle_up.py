@@ -268,3 +268,49 @@ def test_says_once_when_the_node_refuses_a_transition(tmp_path):
     assert result.stdout.count(
         "ros2 lifecycle set /rover_1/slam_toolbox configure failed: Transitioning failed") == 1
     assert "did not reach active in 3 s (last state: unconfigured [1])" in result.stderr
+
+
+def stepping_fake(tmp_path, refuse):
+    """A ros2 that steps one node through configure and activate. refuse(n, transition)
+    is bash that's true when `set` call n (counting from 1) should be refused
+    with the stderr line in $why."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    state = tmp_path / "state"
+    state.write_text("unconfigured")
+    sets = tmp_path / "sets"
+    sets.write_text("")
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f"""#!/bin/bash
+case "$2" in
+  get) echo "$(cat {state}) [1]" ;;
+  set)
+    echo x >> {sets}
+    n=$(wc -l < {sets})
+    if {refuse}; then echo "$why" >&2; exit 0; fi
+    [ "$4" = configure ] && echo inactive > {state} || echo active > {state} ;;
+esac
+exit 0
+""")
+    ros2.chmod(0o755)
+    return {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "4"}
+
+
+def test_says_which_transition_was_refused(tmp_path):
+    # The first configure is refused, the second works, then every activate is
+    # refused. Both refusals are reported, though they share a message.
+    env = stepping_fake(tmp_path, '{ why="Transitioning failed"; [ "$n" -eq 1 ] || [ "$4" = activate ]; }')
+    result, _ = run(env)
+    assert result.returncode == 1
+    assert result.stdout.count("set /rover_1/slam_toolbox configure failed: Transitioning failed") == 1
+    assert result.stdout.count("set /rover_1/slam_toolbox activate failed: Transitioning failed") == 1
+
+
+def test_says_when_the_change_state_call_raises(tmp_path):
+    # ros2cli's `set` also exits 0 when the service call ends in an exception.
+    env = stepping_fake(tmp_path, '{ why="Exception while calling service of node \'/rover_1/slam_toolbox\': boom"; '
+                                  '[ "$n" -eq 1 ]; }')
+    result, _ = run(env)
+    assert result.returncode == 0, result.stderr
+    assert "set /rover_1/slam_toolbox configure failed: Exception while calling service of node" in result.stdout
+    assert "is active" in result.stdout

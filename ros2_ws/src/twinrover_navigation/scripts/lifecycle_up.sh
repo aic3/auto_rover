@@ -54,19 +54,21 @@ lifecycle() {
     fi
   fi
   # Say why a call failed, once each time the call or its reason changes.
-  # A `set` the node refuses still exits 0, with "Transitioning failed" on
+  # A `set` still exits 0 when the node refuses ("Transitioning failed") or
+  # the service call raises ("Exception while calling service"), with that on
   # stderr. We report it here, and the next `get` shows the state it left.
   error="$(head -n 1 "$errors")"
   failed="$rc"
   [ "$rc" -ne 124 ] || error="no answer in 5 s"
-  if [ "$1" = set ] && grep -q "Transitioning failed" "$errors"; then
-    error="Transitioning failed"
+  if [ "$1" = set ] && [ "$rc" -eq 0 ] &&
+      grep -q -e "Transitioning failed" -e "Exception while calling service" "$errors"; then
+    error="$(grep -m 1 -e "Transitioning failed" -e "Exception while calling service" "$errors")"
     failed=1
   fi
-  if [ "$failed" -ne 0 ] && [ "$1 $2: $error" != "$last_error" ]; then
+  if [ "$failed" -ne 0 ] && [ "$1 $2 ${3:-}: $error" != "$last_error" ]; then
     echo "$node: ros2 lifecycle $1 $2 ${3:+$3 }failed: ${error:-exit code $rc}"
   fi
-  [ "$failed" -eq 0 ] || last_error="$1 $2: $error"
+  [ "$failed" -eq 0 ] || last_error="$1 $2 ${3:-}: $error"
   return "$rc"
 }
 
