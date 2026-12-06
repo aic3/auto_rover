@@ -2,7 +2,7 @@
 
 A printed hole comes out smaller than drawn, and a printed tab comes out wider, by an amount that depends on the printer, the material and the slicer settings. We measure that once per printer and material with these coupons, record it in the robot profile under `materials.tolerances`, and the part CAD reads it from there (cad/README.md: "Dimensions come from the profile").
 
-Print them in iteration 0, before any real part. Reprint them when you change the printer, the nozzle, the filament brand or the slicer profile.
+Print them in iteration 0, before any real part. For now only the PLA coupon is needed, since every part prints in PLA ([ADR 0009](../../docs/adr/0009-pla-for-every-part-for-now.md)). Print the TPU one when the TPU tires come. Reprint them when you change the printer, the nozzle, the filament brand or the slicer profile.
 
 ## Print
 

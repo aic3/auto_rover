@@ -1,6 +1,6 @@
 # 0002. PLA for iterations 0–6, ASA for outdoor
 
-- **Status:** Accepted
+- **Status:** Accepted. Superseded by [0009](0009-pla-for-every-part-for-now.md) for the TPU parts, which print in PLA for now
 - **Date:** 2026-11-28
 
 ## Context

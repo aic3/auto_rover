@@ -9,6 +9,7 @@ iteration: 7
 
 materials:
   rigid: ASA
+  flexible: TPU95A             # the seals need it (ADR 0009)
 
 sensors:
   tof_left:

@@ -38,7 +38,7 @@ drive:
 
 materials:
   rigid: PLA                   # PLA for iterations 0-6, ASA for iteration 7
-  flexible: TPU95A
+  flexible: PLA                # PLA for now, TPU95A later (ADR 0009); the parts that flex print in it
   # Per-material fits, in mm, measured with cad/coupons (procedure in its README).
   # null until a coupon is printed and measured on our printer.
   tolerances:
