@@ -10,9 +10,9 @@
 lifecycle_state() {
   local info errors
   errors="$(mktemp)"
-  info="$(timeout 10 ros2 lifecycle get "$1" 2>"$errors" || true)"
+  info="$(timeout -k 2 10 ros2 lifecycle get "$1" 2>"$errors" || true)"
   if grep -q "Node not found" "$errors"; then
-    info="$(timeout 10 ros2 lifecycle get "$1" --no-daemon 2>/dev/null || true)"
+    info="$(timeout -k 2 10 ros2 lifecycle get "$1" --no-daemon 2>/dev/null || true)"
   fi
   rm -f "$errors"
   printf '%s\n' "$info"
@@ -40,12 +40,12 @@ check_ok() {
     return
   fi
   if [ "$2" = sim_time ]; then
-    info="$(timeout 10 ros2 param get "$1" use_sim_time 2>/dev/null || true)"
+    info="$(timeout -k 2 10 ros2 param get "$1" use_sim_time 2>/dev/null || true)"
     grep -Eq 'value is: True' <<<"$info"
     return
   fi
   if [ "$2" = action ]; then
-    info="$(timeout 10 ros2 action list 2>/dev/null || true)"
+    info="$(timeout -k 2 10 ros2 action list 2>/dev/null || true)"
     grep -Fxq "$1" <<<"$info"
     return
   fi
@@ -55,7 +55,7 @@ check_ok() {
     TwistStamped) pattern='Type: geometry_msgs/msg/TwistStamped$' ;;
     *) echo "unknown check: $2" >&2; return 1 ;;
   esac
-  info="$(timeout 10 ros2 topic info "$1" 2>/dev/null || true)"
+  info="$(timeout -k 2 10 ros2 topic info "$1" 2>/dev/null || true)"
   grep -Eq "^[[:space:]]*$pattern" <<<"$info"
 }
 
@@ -90,24 +90,24 @@ report() {
       *) echo "  $name needs a $what" >&2 ;;
     esac
   done
-  echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
+  echo "--- topics ---" >&2; timeout -k 2 10 ros2 topic list >&2 || true
   case " ${missing[*]} " in
-    *"|action "*) echo "--- actions ---" >&2; timeout 10 ros2 action list >&2 || true ;;
+    *"|action "*) echo "--- actions ---" >&2; timeout -k 2 10 ros2 action list >&2 || true ;;
   esac
   for check in "${missing[@]}"; do
     name="${check%%|*}" what="${check#*|}"
     case "$what" in
       active|configured)
         # Both ways, so a log shows whether the daemon's graph disagrees with a fresh look.
-        echo "--- ros2 lifecycle get $name --no-daemon ---" >&2; timeout 10 ros2 lifecycle get "$name" --no-daemon >&2 || true
-        echo "--- ros2 lifecycle get $name, through the daemon ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true ;;
+        echo "--- ros2 lifecycle get $name --no-daemon ---" >&2; timeout -k 2 10 ros2 lifecycle get "$name" --no-daemon >&2 || true
+        echo "--- ros2 lifecycle get $name, through the daemon ---" >&2; timeout -k 2 10 ros2 lifecycle get "$name" >&2 || true ;;
       sim_time)
-        echo "--- ros2 param get $name use_sim_time ---" >&2; timeout 10 ros2 param get "$name" use_sim_time >&2 || true ;;
+        echo "--- ros2 param get $name use_sim_time ---" >&2; timeout -k 2 10 ros2 param get "$name" use_sim_time >&2 || true ;;
       action)
         # An action isn't a topic, so `ros2 topic info` would only say it's unknown.
-        echo "--- ros2 action info $name ---" >&2; timeout 10 ros2 action info "$name" >&2 || true ;;
+        echo "--- ros2 action info $name ---" >&2; timeout -k 2 10 ros2 action info "$name" >&2 || true ;;
       *)
-        echo "--- ros2 topic info $name ---" >&2; timeout 10 ros2 topic info "$name" >&2 || true ;;
+        echo "--- ros2 topic info $name ---" >&2; timeout -k 2 10 ros2 topic info "$name" >&2 || true ;;
     esac
   done
   echo "--- launch log ---" >&2; cat "$log" >&2
