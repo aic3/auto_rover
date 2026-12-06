@@ -21,6 +21,10 @@
 # variants/scout.yaml. It needs no sim or hardware: joint_state_publisher
 # stands in for the wheel joints.
 set -euo pipefail
+# check_ok, wait_for and report live in smoke_lib.sh, so tools/test_smoke_lib.py
+# can test them against a fake ros2.
+# shellcheck source=smoke_lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/smoke_lib.sh"
 
 profile="${1:-twinrover_v1.yaml}"
 case "$profile" in
@@ -87,47 +91,7 @@ trap stop_launch EXIT
 # cmd_vel/nav or e_stop shows that the EKF or twist_mux loaded its config
 # file, and the cmd_vel_mux type shows that twist_mux follows the contract.
 # The collision monitor reads cmd_vel_mux and publishes cmd_vel once it's
-# configured, also as TwistStamped.
-# Each check is "<name>|<what>". For a topic, <what> is publisher, subscriber
-# or TwistStamped (the exact message type). For a lifecycle node, it is active: a
-# configured but inactive collision monitor has its topics yet drops every
-# command. configured accepts inactive too, for bt_navigator, which waits on
-# the planner and so on TF.
-# action checks that an action server exists.
-# Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
-# whenever grep exits early and ros2 gets SIGPIPE.
-check_ok() {
-  local info pattern
-  if [ "$2" = active ]; then
-    info="$(timeout 10 ros2 lifecycle get "$1" 2>/dev/null || true)"
-    grep -Eq '^active' <<<"$info"
-    return
-  fi
-  if [ "$2" = configured ]; then
-    info="$(timeout 10 ros2 lifecycle get "$1" 2>/dev/null || true)"
-    grep -Eq '^(inactive|activating|active)' <<<"$info"
-    return
-  fi
-  if [ "$2" = sim_time ]; then
-    info="$(timeout 10 ros2 param get "$1" use_sim_time 2>/dev/null || true)"
-    grep -Eq 'value is: True' <<<"$info"
-    return
-  fi
-  if [ "$2" = action ]; then
-    info="$(timeout 10 ros2 action list 2>/dev/null || true)"
-    grep -Fxq "$1" <<<"$info"
-    return
-  fi
-  case "$2" in
-    publisher) pattern='Publisher count:[[:space:]]*[1-9]' ;;
-    subscriber) pattern='Subscription count:[[:space:]]*[1-9]' ;;
-    TwistStamped) pattern='Type: geometry_msgs/msg/TwistStamped$' ;;
-    *) echo "unknown check: $2" >&2; return 1 ;;
-  esac
-  info="$(timeout 10 ros2 topic info "$1" 2>/dev/null || true)"
-  grep -Eq "^[[:space:]]*$pattern" <<<"$info"
-}
-
+# configured, also as TwistStamped. smoke_lib.sh lists every kind of check.
 checks=(
   "/$namespace/robot_description|publisher"
   "/$namespace/joint_states|publisher"
@@ -181,58 +145,6 @@ if [ "$sim_time" = true ]; then
   )
   [ "$navigation" = false ] || checks+=("/$namespace/global_costmap/global_costmap|sim_time")
 fi
-# Run the given checks until they all pass or 90 s go by, leaving any that
-# never passed in `missing`. Each pass re-runs only the checks still missing.
-# A check can take up to 10 s when a service doesn't answer, so the loop stops
-# at a deadline instead of after a count of passes.
-wait_for() {
-  local deadline=$((SECONDS + 90)) check still
-  missing=("$@")
-  while :; do
-    still=()
-    for check in "${missing[@]}"; do
-      check_ok "${check%%|*}" "${check#*|}" || still+=("$check")
-    done
-    missing=("${still[@]}")
-    [ "${#missing[@]}" -eq 0 ] && return 0
-    [ "$SECONDS" -lt "$deadline" ] || return 1
-    sleep 1
-  done
-}
-
-report() {
-  echo "FAIL  $profile:" >&2
-  for check in "${missing[@]}"; do
-    name="${check%%|*}" what="${check#*|}"
-    case "$what" in
-      active|configured) echo "  $name is not $what" >&2 ;;
-      action) echo "  $name is not an action server" >&2 ;;
-      sim_time) echo "  $name doesn't have use_sim_time set" >&2 ;;
-      *) echo "  $name needs a $what" >&2 ;;
-    esac
-  done
-  echo "--- topics ---" >&2; timeout 10 ros2 topic list >&2 || true
-  case " ${missing[*]} " in
-    *"|action "*) echo "--- actions ---" >&2; timeout 10 ros2 action list >&2 || true ;;
-  esac
-  for check in "${missing[@]}"; do
-    name="${check%%|*}"
-    if [ "${check#*|}" = active ] || [ "${check#*|}" = configured ]; then
-      echo "--- ros2 lifecycle get $name ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true
-    elif [ "${check#*|}" = sim_time ]; then
-      echo "--- ros2 param get $name use_sim_time ---" >&2; timeout 10 ros2 param get "$name" use_sim_time >&2 || true
-    elif [ "${check#*|}" = action ]; then
-      # An action isn't a topic, so `ros2 topic info` would only say it's unknown.
-      echo "--- ros2 action info $name ---" >&2; timeout 10 ros2 action info "$name" >&2 || true
-    else
-      echo "--- ros2 topic info $name ---" >&2; timeout 10 ros2 topic info "$name" >&2 || true
-    fi
-  done
-  echo "--- launch log ---" >&2; cat "$log" >&2
-  [ "$sim_time" = false ] || { echo "--- stand-in clock log ---" >&2; cat "$clock_log" >&2; }
-  exit 1
-}
-
 wait_for "${checks[@]}" || report
 echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
 

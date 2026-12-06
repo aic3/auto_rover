@@ -1,0 +1,123 @@
+"""Tests for ros2_ws/scripts/smoke_lib.sh, the check helpers smoke_bringup.sh sources.
+
+CI's bringup only calls report() when a check fails, so a green run never
+shows its output. These tests source the helpers in bash with a fake ros2 on
+PATH that answers from canned files, so they need only bash.
+"""
+
+import os
+import pathlib
+import subprocess
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LIB = ROOT / "ros2_ws" / "scripts" / "smoke_lib.sh"
+
+# The fake ros2 prints the file named after its arguments, with "/" and " "
+# turned into "_", and prints nothing if there's no such file.
+FAKE_ROS2 = """#!/bin/bash
+f="$FAKE_ROS2_DIR/$(printf %s "$*" | tr '/ ' '__')"
+[ -f "$f" ] && cat "$f"
+exit 0
+"""
+
+
+def run(tmp_path, script, answers=None, **env):
+    """Source smoke_lib.sh under `set -euo pipefail`, then run `script`."""
+    bin_dir = tmp_path / "bin"
+    answer_dir = tmp_path / "answers"
+    bin_dir.mkdir(exist_ok=True)
+    answer_dir.mkdir(exist_ok=True)
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(FAKE_ROS2)
+    ros2.chmod(0o755)
+    for args, text in (answers or {}).items():
+        (answer_dir / args.replace("/", "_").replace(" ", "_")).write_text(text)
+    full_env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                "FAKE_ROS2_DIR": str(answer_dir), **env}
+    return subprocess.run(["bash", "-c", f'set -euo pipefail; source "{LIB}"; {script}'],
+                          env=full_env, capture_output=True, text=True, timeout=30)
+
+
+TOPIC = "Type: geometry_msgs/msg/TwistStamped\nPublisher count: {}\nSubscription count: {}\n"
+
+
+@pytest.mark.parametrize("name, what, args, answer, passes", [
+    ("/r/ekf", "active", "lifecycle get /r/ekf", "active [3]\n", True),
+    ("/r/ekf", "active", "lifecycle get /r/ekf", "inactive [2]\n", False),
+    ("/r/bt", "configured", "lifecycle get /r/bt", "inactive [2]\n", True),
+    ("/r/bt", "configured", "lifecycle get /r/bt", "unconfigured [1]\n", False),
+    ("/r/ekf", "sim_time", "param get /r/ekf use_sim_time", "Boolean value is: True\n", True),
+    ("/r/ekf", "sim_time", "param get /r/ekf use_sim_time", "Boolean value is: False\n", False),
+    ("/r/navigate_to_pose", "action", "action list", "/r/follow_path\n/r/navigate_to_pose\n", True),
+    # The whole line must match, so a prefix of another action doesn't count.
+    ("/r/navigate", "action", "action list", "/r/navigate_to_pose\n", False),
+    ("/r/cmd_vel", "publisher", "topic info /r/cmd_vel", TOPIC.format(1, 0), True),
+    ("/r/cmd_vel", "publisher", "topic info /r/cmd_vel", TOPIC.format(0, 2), False),
+    ("/r/cmd_vel", "subscriber", "topic info /r/cmd_vel", TOPIC.format(0, 2), True),
+    ("/r/cmd_vel", "subscriber", "topic info /r/cmd_vel", TOPIC.format(1, 0), False),
+    ("/r/cmd_vel", "TwistStamped", "topic info /r/cmd_vel", TOPIC.format(1, 0), True),
+    ("/r/cmd_vel", "TwistStamped", "topic info /r/cmd_vel", "Type: geometry_msgs/msg/Twist\n", False),
+    # No answer at all, as when the node or topic doesn't exist.
+    ("/r/ekf", "active", "lifecycle get /r/other", "active [3]\n", False),
+])
+def test_check_ok(tmp_path, name, what, args, answer, passes):
+    result = run(tmp_path, f'if check_ok "{name}" "{what}"; then echo pass; else echo fail; fi', {args: answer})
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == ("pass" if passes else "fail")
+
+
+def test_check_ok_refuses_an_unknown_kind(tmp_path):
+    result = run(tmp_path, 'if check_ok /r/x listener; then echo pass; else echo fail; fi')
+    assert result.stdout.strip() == "fail"
+    assert "unknown check: listener" in result.stderr
+
+
+def test_wait_for_returns_once_every_check_passes(tmp_path):
+    answers = {"lifecycle get /r/ekf": "active [3]\n", "topic info /r/cmd_vel": TOPIC.format(1, 0)}
+    result = run(tmp_path, 'wait_for "/r/ekf|active" "/r/cmd_vel|publisher"; echo "left ${#missing[@]}"', answers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "left 0"
+
+
+def test_wait_for_leaves_the_failing_checks_in_missing(tmp_path):
+    answers = {"lifecycle get /r/ekf": "active [3]\n"}
+    script = 'if wait_for "/r/ekf|active" "/r/cmd_vel|publisher"; then echo ok; else echo "missing ${missing[*]}"; fi'
+    result = run(tmp_path, script, answers, SMOKE_WAIT_S="0")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "missing /r/cmd_vel|publisher"
+
+
+def report(tmp_path, missing):
+    (tmp_path / "launch.log").write_text("launch log text\n")
+    checks = " ".join(f'"{m}"' for m in missing)
+    script = (f'profile=test.yaml log="{tmp_path / "launch.log"}" sim_time=false clock_log=/dev/null; '
+              f'missing=({checks}); report')
+    return run(tmp_path, script)
+
+
+def test_report_shows_action_details_for_a_missing_action(tmp_path):
+    result = report(tmp_path, ["/r/bt|configured", "/r/follow_path|action", "/r/navigate_to_pose|action"])
+    assert result.returncode == 1
+    err = result.stderr
+    assert "FAIL  test.yaml:" in err
+    assert "/r/follow_path is not an action server" in err
+    assert "/r/bt is not configured" in err
+    assert err.count("--- actions ---") == 1
+    assert "--- ros2 action info /r/follow_path ---" in err
+    assert "--- ros2 action info /r/navigate_to_pose ---" in err
+    assert "--- ros2 lifecycle get /r/bt ---" in err
+    assert "ros2 topic info" not in err
+    assert err.rstrip().endswith("launch log text")
+
+
+def test_report_shows_topic_details_without_an_action_list(tmp_path):
+    result = report(tmp_path, ["/r/cmd_vel|publisher", "/r/ekf|sim_time"])
+    assert result.returncode == 1
+    err = result.stderr
+    assert "/r/cmd_vel needs a publisher" in err
+    assert "/r/ekf doesn't have use_sim_time set" in err
+    assert "--- ros2 topic info /r/cmd_vel ---" in err
+    assert "--- ros2 param get /r/ekf use_sim_time ---" in err
+    assert "--- actions ---" not in err
