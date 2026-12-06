@@ -78,6 +78,7 @@ after="${3:-}"
 limit="${LIFECYCLE_UP_TIMEOUT:-120}"
 deadline=$((SECONDS + limit))
 waiting=""
+seen=""
 while [ "$SECONDS" -lt "$deadline" ]; do
   if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
     echo "$node: process $pid exited, so this run stops"
@@ -85,6 +86,11 @@ while [ "$SECONDS" -lt "$deadline" ]; do
   fi
   lifecycle get "$node"
   state="$out"
+  # Say each new state once, so a log that stops shows how far the node got.
+  if [ -n "$state" ] && [ "${state%% *}" != "${seen%% *}" ]; then
+    case "$state" in active*) ;; *) echo "$node is ${state%% *}" ;; esac
+    seen="$state"
+  fi
   case "$state" in
     active*) echo "$node is active"; exit 0 ;;
     unconfigured*) lifecycle set "$node" configure ;;

@@ -160,6 +160,18 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
      "sensor 'lidar' params.range_min must be a number of meters at or above 0, got nan"),
     (lambda d: d["sensors"]["lidar"]["params"].update(range_min="0.02"),
      r"sensor 'lidar' params.range_min must be a number of meters at or above 0, got '0.02' \(text, not a number\)"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(rate_hz=0), "sensor 'lidar' params.rate_hz must be a number of hertz above 0, got 0"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(rate_hz="10"),
+     r"sensor 'lidar' params.rate_hz must be a number of hertz above 0, got '10' \(text, not a number\)"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(rate_hz=None), "sensor 'lidar' params.rate_hz must be a number of hertz above 0, got None"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan=1),
+     "sensor 'lidar' params.samples_per_scan must be a whole number of at least 2, got 1"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan=450.0),
+     "sensor 'lidar' params.samples_per_scan must be a whole number of at least 2, got 450.0"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan=True),
+     "sensor 'lidar' params.samples_per_scan must be a whole number of at least 2, got True"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan="450"),
+     r"sensor 'lidar' params.samples_per_scan must be a whole number of at least 2, got '450' \(text, not a number\)"),
     (lambda d: d["sensors"]["lidar"]["params"].update(range_min=True),
      "sensor 'lidar' params.range_min must be a number of meters at or above 0, got True"),
     (lambda d: d["sensors"]["lidar"]["params"].update(range_max=float("inf")),
@@ -389,3 +401,12 @@ def test_unity_takes_one_profiles_directory(tmp_path, capsys):
     with pytest.raises(SystemExit):
         prof.main([str(tmp_path / "profiles"), str(tmp_path / "profiles"), "--unity", str(tmp_path / "out")])
     assert "--unity takes one profiles directory" in capsys.readouterr().err
+
+
+def test_a_lidar_may_leave_out_its_rate_and_samples(tmp_path):
+    # Unity's LidarScan uses 10 Hz and 450 samples when they're missing.
+    data = minimal()
+    data["sensors"]["lidar"]["params"].update(rate_hz=10, samples_per_scan=2)
+    assert prof.load_profile(write(tmp_path, "a.yaml", data))["sensors"]["lidar"]["params"]["samples_per_scan"] == 2
+    data["sensors"]["lidar"]["params"] = {"range_min": 0.02, "range_max": 12.0}
+    assert prof.load_profile(write(tmp_path, "b.yaml", data))["sensors"]["lidar"]["params"] == {"range_min": 0.02, "range_max": 12.0}

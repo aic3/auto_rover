@@ -314,3 +314,19 @@ def test_says_when_the_change_state_call_raises(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "set /rover_1/slam_toolbox configure failed: Exception while calling service of node" in result.stdout
     assert "is active" in result.stdout
+
+
+def test_says_each_new_state_once(tmp_path):
+    # If the script stalls, the last state it printed shows how far it got.
+    result, _ = run({**fake_ros2(tmp_path, "inactive"), "LIFECYCLE_UP_TIMEOUT": "3"})
+    assert result.returncode == 1
+    assert result.stdout.count("/rover_1/slam_toolbox is inactive") == 1
+
+
+def test_says_each_state_on_the_way_to_active(tmp_path):
+    env, _ = daemon_fake(tmp_path)
+    result, _ = run(env)
+    assert result.returncode == 0, result.stderr
+    lines = [line for line in result.stdout.splitlines() if line.startswith("/rover_1/slam_toolbox is ")]
+    assert lines == ["/rover_1/slam_toolbox is unconfigured", "/rover_1/slam_toolbox is inactive",
+                     "/rover_1/slam_toolbox is active"]
