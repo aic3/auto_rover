@@ -98,7 +98,13 @@ namespace UnityEngine
 
     [Flags] public enum HideFlags { None = 0, HideInHierarchy = 1, HideInInspector = 2, DontSaveInEditor = 4, NotEditable = 8 }
 
-    public struct ArticulationDrive { public float stiffness, damping, forceLimit, target, targetVelocity; }
+    public enum ArticulationDriveType { Force, Acceleration, Target, Velocity }
+
+    public struct ArticulationDrive
+    {
+        public float stiffness, damping, forceLimit, target, targetVelocity;
+        public ArticulationDriveType driveType;
+    }
 
     public enum ArticulationJointType { FixedJoint, PrismaticJoint, RevoluteJoint, SphericalJoint }
 
@@ -112,12 +118,18 @@ namespace UnityEngine
     {
         public ArticulationDrive xDrive { get; set; }
         public ArticulationReducedSpace jointPosition { get; set; }
+        public ArticulationReducedSpace jointVelocity { get; set; }
+        public ArticulationReducedSpace driveForce { get; set; }
+        public float sleepThreshold { get; set; }
+        public int solverIterations { get; set; }
+        public int solverVelocityIterations { get; set; }
         public ArticulationJointType jointType { get; set; }
         public bool isRoot => false;
         public void TeleportRoot(Vector3 position, Quaternion rotation) { }
     }
 
-    public class Collider : Component { }
+    public class Collider : Component { public bool enabled { get; set; } }
+    public class SphereCollider : Collider { public float radius { get; set; } }
     public class CapsuleCollider : Collider { }
     public class MeshCollider : Collider { public bool convex { get; set; } }
 
