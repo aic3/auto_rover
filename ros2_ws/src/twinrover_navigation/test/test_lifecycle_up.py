@@ -153,7 +153,10 @@ esac
 exit 0
 """)
     ros2.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "2"}
+    # 1 s passes, as in that CI run. With 0.1 s ones, the loop's own next get
+    # often sees active first, and the read after the loop goes untested.
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "2",
+           "LIFECYCLE_UP_POLL_S": "1"}
     result, _ = run(env)
     assert result.returncode == 0, result.stderr
     assert "is active" in result.stdout
@@ -377,15 +380,46 @@ exit 0
     assert elapsed < 20
 
 
-@pytest.mark.parametrize("poll, most", [(None, 5), ("0.1", 40)], ids=["default-1s", "0.1s"])
-def test_polls_at_the_set_interval(tmp_path, monkeypatch, poll, most):
-    # A node that stays inactive is read once per pass, for 3 s.
-    if poll is None:
-        monkeypatch.delenv("LIFECYCLE_UP_POLL_S")
-    env = fake_ros2(tmp_path, "inactive")
-    log = tmp_path / "bin" / "ros2"
-    log.write_text(f'#!/bin/bash\n[ "$2" = get ] && {{ echo x >> {tmp_path}/gets; echo "inactive [2]"; }}\nexit 0\n')
-    result, _ = run({**env, "LIFECYCLE_UP_TIMEOUT": "3"})
-    assert result.returncode == 1
-    gets = len((tmp_path / "gets").read_text().splitlines())
-    assert (10 if poll else 2) <= gets <= most
+def count_gets(tmp_path, poll, after=False):
+    """Runs the script for 3 s against nodes that stay inactive, and returns
+    how many times it read the state of the node it polls each pass. With
+    after, that's the node it waits for, which it reads 4 times slower."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gets = tmp_path / "gets"
+    gets.write_text("")
+    watched = "/rover_1/planner_server" if after else "/rover_1/slam_toolbox"
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f'#!/bin/bash\n[ "$2" = get ] || exit 0\n[ "$3" = {watched} ] && echo x >> {gets}\n'
+                    'echo "inactive [2]"\n')
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "3"}
+    env.pop("LIFECYCLE_UP_POLL_S")
+    if poll is not None:
+        env["LIFECYCLE_UP_POLL_S"] = poll
+    if after:
+        # The wait has no limit, so the watched process ends the run instead.
+        # A thread reaps it as it exits, since kill -0 still finds a zombie.
+        watcher = subprocess.Popen(["sleep", "3"])
+        threading.Thread(target=watcher.wait, daemon=True).start()
+        result = subprocess.run(["bash", str(SCRIPT), "/rover_1/bt_navigator", str(watcher.pid), "/rover_1/planner_server"],
+                                env=env, capture_output=True, text=True, timeout=20)
+    else:
+        result, _ = run(env)
+    return result, len(gets.read_text().splitlines())
+
+
+# Each pass takes the poll interval plus the fake ros2 calls. Under heavy CPU
+# load a 0.1 s pass took about 0.3 s, so the lower bounds leave room for that.
+@pytest.mark.parametrize("poll, after, fewest, most", [
+    (None, False, 2, 5),     # 1 s apart by default
+    ("0.1", False, 6, 31),
+    ("0.1", True, 4, 9),     # 0.4 s apart while it waits
+    ("abc", False, 2, 5),    # not a number, so 1 s
+    ("1s", False, 2, 5),
+], ids=["default-1s", "0.1s", "0.1s-waiting", "abc", "1s-text"])
+def test_polls_at_the_set_interval(tmp_path, poll, after, fewest, most):
+    result, gets = count_gets(tmp_path, poll, after)
+    assert fewest <= gets <= most, result.stdout
+    if poll in ("abc", "1s"):
+        assert f"LIFECYCLE_UP_POLL_S={poll} isn't a number of seconds" in result.stdout

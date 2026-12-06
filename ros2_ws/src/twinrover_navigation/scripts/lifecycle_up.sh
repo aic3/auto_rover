@@ -81,6 +81,9 @@ pid="${2:-}"
 after="${3:-}"
 limit="${LIFECYCLE_UP_TIMEOUT:-120}"
 poll="${LIFECYCLE_UP_POLL_S:-1}"
+# Anything but a plain number would make every sleep fail, so the loop would
+# run with no pause at all.
+case "$poll" in ""|*[!0-9.]*|*.*.*|.) echo "$node: LIFECYCLE_UP_POLL_S=$poll isn't a number of seconds, so passes are 1 s apart"; poll=1 ;; esac
 slow_poll="$(awk -v p="$poll" 'BEGIN { print 4 * p }')"
 deadline=$((SECONDS + limit))
 waiting=""
