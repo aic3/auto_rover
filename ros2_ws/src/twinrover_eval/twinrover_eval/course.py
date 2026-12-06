@@ -24,6 +24,7 @@ so the gate runner sends goals converted with `to_start_frame`.
 
 import json
 import math
+import reprlib
 from collections import deque
 
 FORMAT = 1
@@ -86,6 +87,18 @@ def _number(value):
         return False
 
 
+# Messages show a value the file holds through _brief, which stops 3 levels
+# down and cuts long values. A plain repr of 100,000 nested lists, which
+# Python 3.14's json.load parses, overflows the stack.
+_REPR = reprlib.Repr()
+_REPR.maxlevel, _REPR.maxlist, _REPR.maxdict = 3, 6, 6
+_REPR.maxstring = _REPR.maxlong = _REPR.maxother = 40
+
+
+def _brief(value):
+    return _REPR.repr(value)
+
+
 def _show(value):
     """A number for a message, in full. An int above 1e15 shows as a float, so 10**308 is 1e+308."""
     return repr(float(value)) if isinstance(value, int) and abs(value) > 1e15 else repr(value)
@@ -104,12 +117,12 @@ def _check_fields(label, entry, keys, errors):
         value = entry[key]
         if key == "size":
             if not (isinstance(value, list) and len(value) == 3 and all(_number(v) and v > 0 for v in value)):
-                errors.append(f"{label}: size must be [x, y, z] in meters, each above 0, got {value!r}")
+                errors.append(f"{label}: size must be [x, y, z] in meters, each above 0, got {_brief(value)}")
         elif key in SIZES:
             if not (_number(value) and value > 0):
-                errors.append(f"{label}: {key} must be a number above 0, got {value!r}")
+                errors.append(f"{label}: {key} must be a number above 0, got {_brief(value)}")
         elif not _number(value):
-            errors.append(f"{label}: {key} must be a finite number, got {value!r}")
+            errors.append(f"{label}: {key} must be a finite number, got {_brief(value)}")
 
 
 def _check_inside(label, point, good_bounds, errors, keys=None):
@@ -128,7 +141,7 @@ def _entries(course, key, errors):
     """The list under `key`, keeping only the entries that are objects."""
     value = course.get(key, [])
     if not isinstance(value, list):
-        errors.append(f"{key} must be a list, got {value!r}")
+        errors.append(f"{key} must be a list, got {_brief(value)}")
         return []
     label = {"walls": "wall", "obstacles": "obstacle", "goals": "goal"}[key]
     kept = []
@@ -136,13 +149,13 @@ def _entries(course, key, errors):
         if isinstance(entry, dict):
             kept.append((i, entry))
         else:
-            errors.append(f"{label} {i} must be an object, got {entry!r}")
+            errors.append(f"{label} {i} must be an object, got {_brief(entry)}")
     return kept
 
 
 def validate(course, source="course"):
     if not isinstance(course, dict):
-        raise CourseError(f"{source}:\n  - a course must be an object, got {course!r}")
+        raise CourseError(f"{source}:\n  - a course must be an object, got {_brief(course)}")
     errors = []
     for key in ("format", "name", "bounds", "walls", "obstacles", "start", "goals"):
         if key not in course:
@@ -151,14 +164,14 @@ def validate(course, source="course"):
     # also refuses a format that isn't a JSON integer.
     fmt = course.get("format")
     if type(fmt) is not int or fmt != FORMAT:
-        errors.append(f"format must be {FORMAT}, got {fmt!r}")
+        errors.append(f"format must be {FORMAT}, got {_brief(fmt)}")
     # Unity's Course.cs needs a non-empty string, and generate uses it as a file name.
     name = course.get("name")
     if "name" in course and not (isinstance(name, str) and name):
-        errors.append(f"name must be a non-empty string, got {name!r}")
+        errors.append(f"name must be a non-empty string, got {_brief(name)}")
     bounds = course.get("bounds", {})
     if not isinstance(bounds, dict):
-        errors.append(f"bounds must be an object, got {bounds!r}")
+        errors.append(f"bounds must be an object, got {_brief(bounds)}")
         bounds = {}
     good_bounds = {}
     for axis in ("x", "y"):
@@ -182,7 +195,7 @@ def validate(course, source="course"):
         # Only a string can name a shape. A list or object can't be a dict key.
         need = SHAPE_KEYS.get(shape) if isinstance(shape, str) else None
         if need is None:
-            errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {shape!r}")
+            errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {_brief(shape)}")
             continue
         _check_fields(f"obstacle {i}", obstacle, need, errors)
     for i, wall in _entries(course, "walls", errors):

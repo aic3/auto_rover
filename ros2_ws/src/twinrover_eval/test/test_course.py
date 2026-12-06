@@ -181,6 +181,32 @@ def test_there_are_shared_course_cases_of_each_kind():
     assert all(s.startswith(("good_", "bad_", "syntax_")) for s in stems), stems
 
 
+def _deep(levels):
+    outer = inner = []
+    for _ in range(levels):
+        inner.append([])
+        inner = inner[0]
+    return outer
+
+
+@pytest.mark.parametrize("where", ["course", "bounds", "walls entry", "goal x"])
+def test_a_deeply_nested_value_is_reported_without_overflowing(where):
+    # Python 3.14's json.load parses 100,000 levels, so validate gets them.
+    # Printing the whole value in the message used to overflow the stack.
+    deep = _deep(100000)
+    course = {"course": lambda: deep, "bounds": lambda: open_room(bounds=deep),
+              "walls entry": lambda: open_room(walls=[deep]),
+              "goal x": lambda: open_room(goals=[{"x": deep, "y": 1, "yaw": 0}])}[where]()
+    with pytest.raises(crs.CourseError, match=r"\[\[\[\[\.\.\.\]\]\]\]"):
+        crs.validate(course)
+
+
+def test_a_long_value_is_shortened_in_the_message():
+    with pytest.raises(crs.CourseError) as error:
+        crs.validate(open_room(name=10**400))
+    assert len(str(error.value)) < 200
+
+
 def test_load_reports_very_deep_nesting_as_a_course_error(tmp_path):
     path = tmp_path / "deep.json"
     path.write_text("[" * 100000 + "]" * 100000)
