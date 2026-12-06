@@ -11,6 +11,7 @@ Usage:
     python -m twinrover_description.profile --list DIR              # buildable profiles, one per line
     python -m twinrover_description.profile PROFILE.yaml --get namespace   # one resolved value
     python -m twinrover_description.profile DIR --unity OUT_DIR     # every buildable profile as JSON for Unity
+    python -m twinrover_description.profile DIR --cad OUT_DIR       # every buildable profile as OpenSCAD params
 """
 
 import argparse
@@ -19,6 +20,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import struct
 import sys
 
@@ -416,6 +418,110 @@ def _is_generated(path):
     return isinstance(data, dict) and "profile_path" in data
 
 
+# Where the part CAD reads its shared numbers: include <../../params/<name>.scad>.
+CAD_PARAMS = "cad/params"
+CAD_HEADER = "// Generated from the robot profile by twinrover_description.profile --cad. Don't edit.\n"
+_SCAD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+
+
+def _scad_number(value):
+    """A number as OpenSCAD text, rounded to 4 decimals so 0.05 m reads 50, not 50.00000000000001."""
+    text = f"{round(value, 4):.4f}".rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text
+
+
+def _scad_value(value):
+    if value is None:
+        return "undef"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return _scad_number(value)
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(_scad_value(v) for v in value) + "]"
+    return json.dumps(str(value))
+
+
+def _scad_name(*parts):
+    name = "_".join(str(p) for p in parts)
+    if not _SCAD_NAME.match(name):
+        raise ProfileError(f"{name!r} can't be an OpenSCAD variable name")
+    return name
+
+
+def cad_params(profile, relative):
+    """OpenSCAD source with the numbers the part CAD shares with the URDF and Unity.
+
+    Lengths are in millimeters and angles in degrees, as OpenSCAD draws them. A
+    tolerance that hasn't been measured yet is undef, so a part must say what it
+    falls back to.
+    """
+    m = lambda v: 1000 * v   # meters to millimeters
+    g = profile["geometry"]
+    lines = [CAD_HEADER.rstrip("\n"), f"// Source: {relative}. Lengths in mm, angles in degrees.", ""]
+
+    def put(name, value, note=""):
+        lines.append(f"{name} = {_scad_value(value)};" + (f"  // {note}" if note else ""))
+
+    put("profile_name", profile["name"])
+    put("environment", profile["environment"])
+    lines.append("")
+    lines.append("// Geometry. base_link sits on the axle plane, centered between the wheels.")
+    put("wheel_radius", m(g["wheel_radius"]))
+    put("wheel_width", m(g["wheel_width"]))
+    put("wheelbase", m(g["wheelbase"]), "front-to-rear axle distance")
+    put("track", m(g["track"]), "left-to-right wheel center distance")
+    put("ground_clearance", m(g["ground_clearance"]))
+    put("lid_thickness", m(g["lid_thickness"]))
+    put("tub", [m(g["tub"][k]) for k in ("length", "width", "height")], "[length, width, height]")
+    put("shell", [m(g["shell"][k]) for k in ("length", "width", "height")], "[length, width, height]")
+    put("shell_z_bottom", m(g["shell"]["z_bottom"]), "from the ground")
+    lines.append("")
+    materials = profile.get("materials") or {}
+    lines.append("// Materials, and the fits measured with cad/coupons (undef until measured).")
+    put("rigid_material", materials.get("rigid"))
+    put("flexible_material", materials.get("flexible"))
+    for material, fits in sorted((materials.get("tolerances") or {}).items()):
+        for key, value in sorted((fits or {}).items()):
+            if value is not None and not _finite(value):
+                raise ProfileError(f"materials.tolerances.{material}.{key} must be a finite number of mm or null, got {value!r}")
+            put(_scad_name("tol", material, key), value)
+    lines.append("")
+    lines.append("// Sensor poses in base_link: xyz in mm, rpy in degrees.")
+    for name, sensor in sorted(profile["sensors"].items()):
+        put(_scad_name("sensor", name, "enabled"), name in profile["enabled_sensors"])
+        put(_scad_name("sensor", name, "xyz"), [m(v) for v in sensor["xyz"]])
+        put(_scad_name("sensor", name, "rpy"), [math.degrees(v) for v in sensor["rpy"]])
+    return "\n".join(lines) + "\n"
+
+
+def cad_profiles(directory):
+    """{file name: OpenSCAD text} for every buildable profile."""
+    out, sources = {}, {}
+    for relative in buildable_profiles(directory):
+        profile = load_profile(pathlib.Path(directory) / relative)
+        name = f"{profile['name']}.scad"
+        if name in out:
+            raise ProfileError(f"{relative} and {sources[name]} are both named {profile['name']!r}")
+        out[name], sources[name] = cad_params(profile, relative), relative
+    return out
+
+
+def write_cad_params(directory, out_dir):
+    """Write every profile's params into out_dir, and delete params we wrote for profiles that no longer exist.
+
+    Only files that start with our header are deleted, so a part's own .scad is safe.
+    """
+    out = pathlib.Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    params = cad_profiles(directory)
+    for stale in out.glob("*.scad"):
+        if stale.name not in params and stale.read_text(encoding="utf-8").startswith(CAD_HEADER):
+            stale.unlink()
+    for name, text in params.items():
+        (out / name).write_text(text, encoding="utf-8")
+
+
 def write_resolved(path, out_path):
     profile = load_profile(path)
     with open(out_path, "w", encoding="utf-8") as handle:
@@ -444,6 +550,8 @@ def main(argv=None):
     parser.add_argument("--get", metavar="KEY", help="print one top-level value of the resolved profile")
     parser.add_argument("--unity", metavar="DIR", help=f"write every buildable profile in the directory given as "
                                                        f"JSON into DIR (the repo's is {UNITY_PROFILES})")
+    parser.add_argument("--cad", metavar="DIR", help=f"write every buildable profile in the directory given as "
+                                                     f"OpenSCAD params into DIR (the repo's is {CAD_PARAMS})")
     args = parser.parse_args(argv)
 
     if args.list:
@@ -456,6 +564,12 @@ def main(argv=None):
         if len(args.profiles) != 1 or not os.path.isdir(args.profiles[0]):
             parser.error("--unity takes one profiles directory, e.g. profiles")
         write_unity_profiles(args.profiles[0], args.unity)
+        return 0
+
+    if args.cad:
+        if len(args.profiles) != 1 or not os.path.isdir(args.profiles[0]):
+            parser.error("--cad takes one profiles directory, e.g. profiles")
+        write_cad_params(args.profiles[0], args.cad)
         return 0
 
     if args.check:

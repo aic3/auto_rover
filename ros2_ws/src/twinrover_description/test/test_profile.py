@@ -520,3 +520,67 @@ def test_tof_and_imu_params_must_be_a_mapping(tmp_path):
     data["sensors"]["tof"]["enabled"] = False
     with pytest.raises(prof.ProfileError, match="sensor 'tof' params must be a mapping, got 8"):
         prof.load_profile(write(tmp_path, "a.yaml", data))
+
+
+# --- OpenSCAD params for the part CAD ------------------------------------------
+
+
+def test_committed_cad_params_are_current():
+    repo = PROFILES.parents[3]
+    committed = repo / prof.CAD_PARAMS
+    expected = prof.cad_profiles(PROFILES)
+    found = {p.name for p in committed.glob("*.scad")}
+    regenerate = (f"regenerate with: cd ros2_ws/src/twinrover_description && "
+                  f"PYTHONPATH=. python3 -m twinrover_description.profile profiles --cad ../../../{prof.CAD_PARAMS}")
+    assert found == set(expected), regenerate
+    for name, text in expected.items():
+        assert (committed / name).read_text(encoding="utf-8") == text, f"{name} is stale; {regenerate}"
+
+
+def test_cad_params_are_in_millimeters_and_degrees(tmp_path):
+    data = minimal()
+    data["sensors"]["lidar"]["rpy"] = [0, 0, 0.5 * 3.141592653589793]
+    text = prof.cad_profiles(write(tmp_path, "p.yaml", data).parent)["test.scad"]
+    assert "wheel_radius = 50;" in text   # 0.05 m, not 50.00000000000001
+    assert "track = 200;" in text
+    assert "tub = [190, 160, 50];" in text
+    assert "sensor_lidar_xyz = [0, 0, 100];" in text
+    assert "sensor_lidar_rpy = [0, 0, 90];" in text
+    assert "sensor_lidar_enabled = true;" in text
+
+
+def test_unmeasured_tolerances_are_undef_and_measured_ones_are_numbers(tmp_path):
+    data = minimal(materials={"rigid": "PLA", "tolerances": {"PLA": {"hole_offset": 0.2, "insert_bore": None}}})
+    text = prof.cad_profiles(write(tmp_path, "p.yaml", data).parent)["test.scad"]
+    assert "tol_PLA_hole_offset = 0.2;" in text
+    assert "tol_PLA_insert_bore = undef;" in text
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), "0.2", True])
+def test_a_tolerance_must_be_a_finite_number_or_null(tmp_path, value):
+    data = minimal(materials={"tolerances": {"PLA": {"hole_offset": value}}})
+    with pytest.raises(prof.ProfileError, match="materials.tolerances.PLA.hole_offset must be a finite number"):
+        prof.cad_profiles(write(tmp_path, "p.yaml", data).parent)
+
+
+def test_a_name_openscad_cant_read_is_refused(tmp_path):
+    data = minimal(materials={"tolerances": {"PETG-CF": {"hole_offset": 0.2}}})
+    with pytest.raises(prof.ProfileError, match="'tol_PETG-CF_hole_offset' can't be an OpenSCAD variable name"):
+        prof.cad_profiles(write(tmp_path, "p.yaml", data).parent)
+
+
+def test_writing_cad_params_removes_only_stale_generated_ones(tmp_path):
+    write(tmp_path / "profiles", "a.yaml", minimal(name="a"))
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "renamed_away.scad").write_text(prof.CAD_HEADER + "x = 1;\n")
+    (out / "mine.scad").write_text("// a hand-written file: must survive\n")
+    prof.write_cad_params(tmp_path / "profiles", out)
+    assert sorted(p.name for p in out.iterdir()) == ["a.scad", "mine.scad"]
+
+
+def test_cad_takes_one_profiles_directory(tmp_path, capsys):
+    write(tmp_path / "profiles", "a.yaml", minimal(name="a"))
+    with pytest.raises(SystemExit):
+        prof.main([str(tmp_path / "profiles"), str(tmp_path / "profiles"), "--cad", str(tmp_path / "out")])
+    assert "--cad takes one profiles directory" in capsys.readouterr().err

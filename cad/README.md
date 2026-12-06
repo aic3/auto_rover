@@ -29,6 +29,21 @@ cad/
 - **Joints are interfaces.** Joints A–K in [docs/parts.md](../docs/parts.md) are the contract between parts. Change one side of a joint only together with the other.
 - **Weigh every printed part** and update `mass` in the profile, so the simulation matches the real rover.
 
+## Shared numbers
+
+`cad/params/<profile>.scad` holds the numbers a part shares with the URDF and the Unity twin: wheel size, wheelbase, track, tub and shell size, sensor poses, and the fits measured with the coupons. Lengths are in mm and angles in degrees. A fit that hasn't been measured yet is `undef`, so each part says what it falls back to. A part reads them with:
+
+```openscad
+include <../../../params/twinrover_v1.scad>
+```
+
+After you change a profile, regenerate them. `test_profile.py` fails until you do.
+
+```bash
+cd ros2_ws/src/twinrover_description
+PYTHONPATH=. python3 -m twinrover_description.profile profiles --cad ../../../cad/params
+```
+
 ## Big binary files
 
 Exports (STL, 3MF, STEP) can grow large. If the repo gets heavy, move `cad/**/export/` to Git LFS. The `.gitattributes` entry is ready but commented out.

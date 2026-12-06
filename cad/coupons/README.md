@@ -36,7 +36,7 @@ Let the coupons cool for an hour first. Use a 3.0 mm drill bit (smooth end first
 | Slots (top row) | Push the loose tab end first into each slot | `latch_clearance`: the label of the narrowest slot the tab enters by hand |
 | TPU key slots | Press the loose PLA lug down into each slot of the TPU strip. Each slot is the gap between two tire keys that a hub lug fills (joint D) | `key_clearance`: the label of the slot that grips the lug firmly but lets you press it in with your thumb. If two qualify, take the smaller. It may be negative, which means the TPU is stretched over the lug |
 
-Write the numbers in mm into `ros2_ws/src/twinrover_description/profiles/base.yaml`, regenerate the Unity profiles (see `unity/README.md`), and note the printer, nozzle, filament and slicer profile in the commit message. If no feature fits, for example every hole is too tight, or the first step already fits, the right value lies past the end of the row. Shift that row's steps in the `.scad` file and print again.
+Write the numbers in mm into `ros2_ws/src/twinrover_description/profiles/base.yaml`, regenerate the Unity profiles (see `unity/README.md`) and the CAD params (see `cad/README.md`), and note the printer, nozzle, filament and slicer profile in the commit message. If no feature fits, for example every hole is too tight, or the first step already fits, the right value lies past the end of the row. Shift that row's steps in the `.scad` file and print again.
 
 For example, a PLA coupon where the `+20` hole, the `+10` bore, the `+30` slot and the `-10` key slot fit gives:
 
