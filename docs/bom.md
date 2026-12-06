@@ -4,7 +4,7 @@ Prices are approximate estimates in USD unless a source is linked; check current
 
 | Item | Qty | Approx. cost | Iteration | Note |
 | --- | --- | --- | --- | --- |
-| PLA + TPU 95A filament | ~1 kg + 0.25 kg | 35 | 0–1 | Coupons, chassis, tires |
+| PLA filament | ~1.5 kg | 35 | 0–1 | Coupons, chassis and tires. Every part prints in PLA for now ([ADR 0009](adr/0009-pla-for-every-part-for-now.md)); 0.25 kg of TPU 95A comes later for the tires |
 | M3 screws, ~40 heat-set inserts, captive nuts | 1 set | 15 | 1 | |
 | ESP32-S3 dev board | 1 | 15 | 1 | |
 | 12 V gearmotors with Hall encoders (JGA25-370 class) | 4 | 60 | 1 | |

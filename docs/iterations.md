@@ -22,9 +22,9 @@ flowchart TB
 | Iteration | Print (PLA unless noted) | Buy | Sim and twin work | Added cost, approx. |
 | --- | --- | --- | --- | --- |
 | 0 Sim first | Tolerance coupons | Nothing; PC with Unity and ROS 2 | World, URDF, sensor twins, CI | about $20 filament |
-| 1 Rolling chassis | P01, P02, P04, P05, P18, P19; P06 tires in TPU | ESP32-S3, 4 gearmotors + encoders, 2 drivers, IMU, 3S pack + charger, power board, RC receiver, e-stop | System ID; load into twins | about $250 |
+| 1 Rolling chassis | P01, P02, P04, P05, P18, P19; P06 tires | ESP32-S3, 4 gearmotors + encoders, 2 drivers, IMU, 3S pack + charger, power board, RC receiver, e-stop | System ID; load into twins | about $250 |
 | 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $215 |
-| 3 Near-field safety | P12 bezels; P11 bumper in TPU | 2 × VL53L5CX, 2 microswitches | ToF twin tuned; Hybrid mode | about $70 |
+| 3 Near-field safety | P12 bezels; P11 bumper | 2 × VL53L5CX, 2 microswitches | ToF twin tuned; Hybrid mode | about $70 |
 | 4 Voice, remote, shell | P07, P08, P14–P17, P21, P23 | Mic array, I2S amp + speaker, LED strip | Text-injected voice, spatial audio | about $60 |
 | 5 Learned policy | None | None | Domain randomization, training, held-out worlds | $0 |
 | 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $600 per rover |
@@ -40,7 +40,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - In iteration 1, log motor-pod temperature on a long run. If pods soften or creep, reprint P04 in PETG.
 - Motor pods carry load through ribs and slots, never clamp preload, because PLA creeps.
 - Heat-set inserts go in at a lower iron temperature than in ASA; test on the coupon.
-- Tires and bumper are TPU from the start; seals wait for iteration 7.
+- Tires and bumper print in PLA too for now, so one printer and one filament cover everything ([ADR 0009](adr/0009-pla-for-every-part-for-now.md)). TPU versions come later, and seals wait for iteration 7.
 - One CAD model, two materials: per-material tolerance offsets live in the profile.
 
 ---
@@ -59,7 +59,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [x] Gate scoring and a gate runner node, unit-tested without ROS (`twinrover_eval`)
 - [ ] First gate run: the gate runner drives Nav2 through every iteration-0 course in the sim
 - [ ] Nav2 + slam_toolbox + EKF running against the sim
-- [ ] Print tolerance coupons in PLA and TPU; record offsets in the profile
+- [ ] Print the PLA tolerance coupon; record offsets in the profile (the TPU coupon waits for TPU tires)
 - [ ] CI: profile check, URDF render, prose check, Python tests, ROS 2 build and bringup smoke test (done); headless Unity smoke test (when the project exists)
 
 **Gate:** Nav2 finishes the seeded sim courses with no collisions.
@@ -68,7 +68,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 
 **Goal:** a drivable rover with trustworthy odometry and safety.
 
-- [ ] CAD and print P01 tub, P02 lid, P04 pods, P05 hubs, P18–P19; P06 tires in TPU
+- [ ] CAD and print P01 tub, P02 lid, P04 pods, P05 hubs, P18–P19 and P06 tires, all in PLA
 - [ ] Firmware: motor PID, encoders, IMU, RC receiver, e-stop, watchdog, micro-ROS
 - [ ] `twinrover_base` package: micro-ROS agent, joint_states, battery
 - [ ] Measure command latency over Wi-Fi and set the stale-command limit `drive.cmd_max_age_s` in the profile (proposed 0.3 s, [ADR 0007](adr/0007-stamped-velocity-commands.md))

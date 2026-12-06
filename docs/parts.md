@@ -7,7 +7,8 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 - **IDs are permanent.** A new part takes the next free number (P24 is next). A retired part stays in the table, marked retired. Never reuse an ID.
 - **Revisions are letters** (rA, rB). Bump the revision when fit or a joint changes, and note it in the CHANGELOG.
 - **Joints are interfaces.** Change both sides of a joint together; a new joint takes the next free letter (L is next).
-- **Material** listed is the outdoor (iteration 7) material. Iterations 0–6 print every rigid part in PLA; TPU parts stay TPU.
+- **Material** listed is the target material. Until we switch, every part prints in PLA on the Prusa i3 MK3, TPU parts included ([ADR 0009](adr/0009-pla-for-every-part-for-now.md)). The print note says what a PLA print of a TPU part does differently.
+- **Every part fits the MK3's build volume,** 250 × 210 × 210 mm. Put the long side along X.
 
 ## Parts
 
@@ -18,16 +19,16 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P03 | Lid gasket | TPU 95A | 1 | A | rA | It 7 | Flat, 100% infill |
 | P04 | Motor pod, nests in hub | ASA | 4 | C K | rA | It 1 | Ribs along layers; fender slot on top |
 | P05 | Dished wheel hub | ASA | 4 | D | rA | It 1 | Dish up; ream D-bore; set-screw insert |
-| P06 | Tire, Ø 100 × 36 lug tread | TPU 95A | 4 | D | rA | It 1 | No supports; drive keys inside |
+| P06 | Tire, Ø 100 × 36 lug tread | TPU 95A | 4 | D | rA | It 1 | No supports; drive keys inside. In PLA: a rigid ring, keys at `latch_clearance`, two grooves for O-rings if it slips |
 | P07 | Shell, 205 × 176 × 32 mm | ASA | 1 | E F | rA | It 4 | Top face on a textured plate |
 | P08 | Fender | ASA, charcoal | 4 | K | rA | It 4 | Arc flat; snap arm in plane |
 | P09 | Lidar mast | ASA | 1 | F G | rA | It 2 | Key tab down |
 | P10 | Rain hood + 3 pillars | ASA | 1 | G | rA | It 7 | Dome up; pillars printed flat |
-| P11 | Front bumper | TPU 95A | 1 | H | rA | It 3 | Flexure tabs in plane |
+| P11 | Front bumper | TPU 95A | 1 | H | rA | It 3 | Flexure tabs in plane. In PLA: thinner, longer flexures for the 2 mm switch travel |
 | P12 | ToF bezel | ASA | 2 | tub pocket | rA | It 3 | Holds sensor and cover window; lower one tilted |
 | P13 | Cable gland body + cap | ASA + TPU ring | 4 | B | rA | It 7 | Threads printed vertical |
 | P14 | Speaker box | ASA | 1 | J | rA | It 4 | Sealed box, fires at flank grille |
-| P15 | Mic pod | ASA + TPU | 1 + 4 | J | rA | It 4 | Under top mic holes; TPU isolators |
+| P15 | Mic pod | ASA + TPU | 1 + 4 | J | rA | It 4 | Under top mic holes; TPU isolators. In PLA: foam pads in place of the isolators |
 | P16 | GNSS antenna mount | ASA | 1 | J | rA | Add-on | Optional: print it only with the GNSS add-on. The antenna sees the sky through the 2 mm shell |
 | P17 | E-stop body + collar | ASA, red cap | 1 | J | rA | It 1 | Collar seals at the shell |
 | P18 | Battery tray | PETG | 1 | tub floor | rA | It 1 | Sized to the 3S pack |
@@ -46,10 +47,10 @@ Screws only clamp: ribs, keys and slots carry the load, so plastic threads never
 | A | P02 lid ↔ P01 tub | TPU gasket in a groove inside the screw line | 10 × M3 × 12, heat-set inserts |
 | B | P13 gland ↔ P01 tub | Printed coarse thread into a boss; cap squeezes TPU ring on the cable | none |
 | C | P04 pod ↔ P01 tub | Ribs into tub slots carry load; pod nests inside the dished hub | 16 × M3 × 16, inserts |
-| D | P05 hub ↔ shaft, P06 tire ↔ hub | D-bore + set screw; hub lugs engage keys in the tire; side ring retains it | 4 × M3 set screws, inserts |
+| D | P05 hub ↔ shaft, P06 tire ↔ hub | D-bore + set screw; hub lugs engage keys in the tire; side ring retains it. A PLA tire slides on with `latch_clearance` and the ring holds it | 4 × M3 set screws, inserts |
 | E | P07 shell ↔ P02 lid | Quarter-turn latches, two locating pins, TPU edge seal on the tub wall below the lid seam | none |
 | F | P09 mast ↔ P02 lid, through P07 collar | Key tab fixes lidar zero to the URDF; collar never touches the mast | 3 × M3 × 12; 4 × M2.5 for the lidar |
 | G | P10 hood ↔ P09 mast | Three slim pillars snap in; their scan angles are masked | none |
-| H | P11 bumper ↔ P01 tub | TPU flexure tabs in slots press sealed microswitches | 2 microswitches |
+| H | P11 bumper ↔ P01 tub | Flexure tabs in slots press sealed microswitches. TPU or PLA tabs fit the same slots | 2 microswitches |
 | J | P14–P17 ↔ P02 lid grid | Common base pattern on the 10 mm M3 grid | M3 + captive nuts |
 | K | P08 fender ↔ P04 pod | Snap arm into pod slot; keeps tire clearance constant | none |
