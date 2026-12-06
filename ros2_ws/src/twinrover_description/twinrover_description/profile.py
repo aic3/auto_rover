@@ -253,10 +253,13 @@ def _mapping(value, key, errors):
 
 def _float32_positive_finite(value):
     """True if a 32-bit float keeps ``value`` finite and above 0."""
+    # Too big for a float, Python 3.13 raises OverflowError, and 3.12 and
+    # older round to infinity. Unity rounds to infinity too.
     try:
-        return struct.unpack("f", struct.pack("f", value))[0] > 0
+        rounded = struct.unpack("f", struct.pack("f", value))[0]
     except OverflowError:
         return False
+    return math.isfinite(rounded) and rounded > 0
 
 
 def _finite(value):
