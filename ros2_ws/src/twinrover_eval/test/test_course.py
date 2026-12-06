@@ -58,6 +58,7 @@ def test_dumps_is_stable():
     ({"goals": "home"}, "goals must be a list"),
     # Field values, not just their presence.
     ({"format": True}, "format must be 1, got True"),
+    ({"format": 1.0}, "format must be 1, got 1.0"),
     ({"goals": [{"x": "1", "y": 1, "yaw": 0}]}, "goal 0: x must be a finite number, got '1'"),
     ({"start": {"x": 0.6, "y": 1.5, "yaw": float("inf")}}, "start: yaw must be a finite number"),
     ({"start": {"x": 0.6, "y": None, "yaw": 0}}, "start: y must be a finite number, got None"),
@@ -68,6 +69,10 @@ def test_dumps_is_stable():
     ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": [0.4, 0.3]}]}, r"obstacle 0: size must be \[x, y, z\]"),
     ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": [0.4, 0, 0.6]}]}, r"obstacle 0: size must be \[x, y, z\]"),
     ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": 0.4}]}, r"obstacle 0: size must be \[x, y, z\]"),
+    ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": [0.4, 0.3, 0.6, 0.1]}]}, r"obstacle 0: size must be \[x, y, z\]"),
+    ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0, "size": [True, 0.3, 0.6]}]}, r"obstacle 0: size must be \[x, y, z\]"),
+    ({"obstacles": [{"shape": "cylinder", "x": 1, "y": 1, "radius": float("inf"), "height": 0.3}]}, "obstacle 0: radius must be a number above 0"),
+    ({"walls": [{"x0": 0, "y0": 0, "x1": 4, "y1": 0, "thickness": True, "height": 0.5}]}, "wall 0: thickness must be a number above 0"),
     ({"obstacles": [{"shape": "box", "x": [1], "y": 1, "yaw": 0, "size": [0.4, 0.3, 0.6]}]}, "obstacle 0: x must be a finite number"),
 ])
 def test_validation_names_the_problem(change, message):

@@ -112,9 +112,11 @@ def validate(course, source="course"):
     for key in ("format", "name", "bounds", "walls", "obstacles", "start", "goals"):
         if key not in course:
             errors.append(f"missing '{key}'")
-    # True == 1 in Python, so check the type as well.
-    if course.get("format") != FORMAT or isinstance(course.get("format"), bool):
-        errors.append(f"format must be {FORMAT}, got {course.get('format')!r}")
+    # True == 1 and 1.0 == 1 in Python, so check the type too. Unity's Course.cs
+    # also refuses a format that isn't a JSON integer.
+    fmt = course.get("format")
+    if type(fmt) is not int or fmt != FORMAT:
+        errors.append(f"format must be {FORMAT}, got {fmt!r}")
     bounds = course.get("bounds", {})
     if not isinstance(bounds, dict):
         errors.append(f"bounds must be an object, got {bounds!r}")
