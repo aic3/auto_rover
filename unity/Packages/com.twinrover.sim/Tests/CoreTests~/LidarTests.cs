@@ -49,6 +49,11 @@ public class LidarTests
     [InlineData("{\"rate_hz\": 0}")]
     [InlineData("{\"range_min\": -0.1}")]
     [InlineData("{\"range_min\": 12.0, \"range_max\": 12.0}")]
+    [InlineData("{\"rate_hz\": NaN}")]
+    [InlineData("{\"rate_hz\": Infinity}")]
+    [InlineData("{\"range_min\": NaN}")]
+    [InlineData("{\"range_max\": Infinity}")]
+    [InlineData("{\"range_max\": NaN}")]
     public void BadParamsAreRejected(string json) =>
         Assert.Throws<ProfileException>(() => LidarSettings.FromSpec(new SensorSpec { Type = "lidar_2d", Params = JObject.Parse(json) }));
 

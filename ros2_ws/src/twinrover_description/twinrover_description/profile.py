@@ -43,8 +43,8 @@ KNOWN_SENSOR_TYPES = ("lidar_2d", "tof_imager", "imu", "contact", "gnss", "micro
 MAX_LIDAR_SAMPLES = 10000
 # Params Unity reads for these sensor types, each with its unit. Each may be
 # left out, and Unity then uses its default. TofSettings, ImuSettings and
-# BumperTwin in the Unity package refuse a value that isn't a finite number
-# above 0.
+# BumperSettings in the Unity package refuse a value that isn't a finite
+# number above 0.
 OPTIONAL_PARAMS = {
     "tof_imager": (("range_max", "meters"), ("rate_hz", "hertz")),
     "contact": (("rate_hz", "hertz"),),
@@ -154,10 +154,12 @@ def _check_positive(section, key, where, unit, errors):
 
 def _check_lidar_params(name, sensor, errors):
     """twinrover_navigation copies range_min and range_max into slam_toolbox
-    as they are, in meters. Unity's LidarScan needs 0 <= range_min < range_max,
-    and checks rate_hz and samples_per_scan too. We're stricter than Unity:
-    it reads null as the default, 450.0 as 450, and lets a NaN or infinite
-    rate through, and we refuse all of those."""
+    as they are, in meters. Unity's LidarSettings needs 0 <= range_min <
+    range_max with range_max finite, a finite rate_hz above 0, and at least 2
+    samples_per_scan. We're stricter than Unity in five ways. Unity reads a
+    null as the default, 450.0 as 450, text such as "10" as the number, and
+    true as 1.0 for a float param. And it never reads a disabled sensor's
+    params, which we check anyway. We refuse all of those."""
     where = f"sensor '{name}' params"
     before = len(errors)
     params = _mapping(sensor.get("params"), where, errors)
@@ -171,8 +173,9 @@ def _check_lidar_params(name, sensor, errors):
     _check_positive(params, "range_max", where, "meters", errors)
     if len(errors) == before and params["range_max"] <= low:
         errors.append(f"{where}.range_max must be above range_min, got {params['range_max']!r} and {low!r}")
-    # Unity's LidarScan reads these two with defaults of 10 Hz and 450 when
-    # they're missing, and refuses a scan rate at or below 0 or fewer than 2 samples.
+    # Unity's LidarSettings reads these two with defaults of 10 Hz and 450 when
+    # they're missing, and refuses a scan rate that isn't a finite number above
+    # 0, or fewer than 2 samples.
     if "rate_hz" in params:
         _check_positive(params, "rate_hz", where, "hertz", errors)
     samples = params.get("samples_per_scan")
@@ -184,8 +187,9 @@ def _check_lidar_params(name, sensor, errors):
 
 def _check_optional_params(name, sensor, errors):
     """Check the ToF, IMU and bumper params Unity reads, when they're given.
-    Unity's TofSettings, ImuSettings and BumperTwin make the same checks, but
-    we're stricter in five ways, as we are for the lidar. Unity reads a null
+    Unity's TofSettings, ImuSettings and BumperSettings make the same checks.
+    Like the lidar check, we're stricter than Unity, here in the same five
+    ways, with 8.0 for zones where the lidar has 450.0. Unity reads a null
     as the default, 8.0 as 8 zones, text such as "0.02" as the number, and
     true as 1.0 for a float param. And it never reads a disabled sensor's
     params, which we check anyway. We refuse all of those."""

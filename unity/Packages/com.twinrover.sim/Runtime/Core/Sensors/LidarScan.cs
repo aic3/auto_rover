@@ -34,10 +34,16 @@ namespace TwinRover.Sim.Core.Sensors
                     throw new ProfileException("masked_angles_deg: each entry is [from, to] in degrees");
                 s.Masked.Add((arc[0], arc[1]));
             }
-            if (s.Samples < 2 || s.RateHz <= 0 || s.RangeMin < 0 || s.RangeMax <= s.RangeMin)
-                throw new ProfileException("lidar params: need samples_per_scan >= 2, rate_hz > 0 and 0 <= range_min < range_max");
+            // Written so a NaN fails each test. LidarTwin's PeriodicSchedule would
+            // refuse a NaN or infinite rate too, but without naming the sensor.
+            if (s.Samples < 2 || !Finite(s.RateHz) || !(s.RateHz > 0) || !(s.RangeMin >= 0) ||
+                !Finite(s.RangeMax) || !(s.RangeMax > s.RangeMin))
+                throw new ProfileException($"sensors.{spec.Name}.params: a lidar needs samples_per_scan >= 2, " +
+                                           "a finite rate_hz above 0, and 0 <= range_min < range_max with range_max finite");
             return s;
         }
+
+        static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
     }
 
     public sealed class LidarScan
