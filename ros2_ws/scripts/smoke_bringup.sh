@@ -207,6 +207,17 @@ if ! grep -Eq '^[[:space:]]*sec: 4242$' "$echo_log" || ! grep -Eq '^frame_id: ba
 fi
 echo "ok  $profile: a command's header reaches cmd_vel unchanged"
 
+# lifecycle_up.sh brings the EKF back after a crash too. Kill it once and
+# check that it's active again.
+killed=$SECONDS
+if ! pkill -KILL -f "__node:=ekf_filter_node"; then
+  missing=("/$namespace/ekf_filter_node|active")
+  echo "no ekf_filter_node process to kill" >&2
+  report
+fi
+sleep 3
+wait_for "/$namespace/ekf_filter_node|active" || report
+echo "ok  $profile: the EKF came back $((SECONDS - killed)) s after a crash"
 # lifecycle_up.sh brings the collision monitor back after a crash. Kill it
 # once and check that it's active again.
 killed=$SECONDS
