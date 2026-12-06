@@ -22,7 +22,7 @@
 
 ## Risks
 
-- **`mass` and other sections aren't shape-checked.** `validate()` only requires that `mass` exists. Nothing reads it yet outside the URDF, where xacro would fail with its own error.
+- **`mass` and other sections aren't shape-checked.** `validate()` only requires that `mass` exists. The URDF's xacro files and Unity's `RobotProfile` read it, so a badly shaped `mass` would get past `--check` and fail later in one of them. We haven't tried what error each gives.
 
 ## Blocked on the owner
 
