@@ -9,7 +9,9 @@
 # bond to a lifecycle manager yet (slam_toolbox#921). The others could, but a
 # Nav2 lifecycle manager sends each transition once and waits for the reply,
 # so one lost reply leaves that node and every node after it short of active.
-# Every call here has a 5 s timeout. Right after a respawn, the dead process's
+# Every call here has a 5 s timeout, then a KILL 2 s later: rclpy catches
+# SIGTERM and only shuts its own context down, so a CLI blocked elsewhere
+# outlives a plain TERM. Right after a respawn, the dead process's
 # change_state service can stay in the ROS graph until its lease runs out, and
 # a reply can also be lost while DDS discovery catches up, so we retry instead
 # of waiting. Stops when process PID exits (its replacement gets its own run),
@@ -43,10 +45,10 @@ direct_note=""
 # so the notes below are only printed once.
 lifecycle() {
   local rc error failed
-  out="$(timeout 5 ros2 lifecycle "$@" 2>"$errors")"
+  out="$(timeout -k 2 5 ros2 lifecycle "$@" 2>"$errors")"
   rc=$?
   if grep -q "Node not found" "$errors"; then
-    out="$(timeout 5 ros2 lifecycle "$@" --no-daemon 2>"$errors")"
+    out="$(timeout -k 2 5 ros2 lifecycle "$@" --no-daemon 2>"$errors")"
     rc=$?
     if [ "$rc" -eq 0 ] && [ -z "$direct_note" ]; then
       echo "$node: the ros2 daemon didn't list $2, but a direct lookup found it"
@@ -59,7 +61,8 @@ lifecycle() {
   # stderr. We report it here, and the next `get` shows the state it left.
   error="$(head -n 1 "$errors")"
   failed="$rc"
-  [ "$rc" -ne 124 ] || error="no answer in 5 s"
+  # timeout exits 124, or 137 when it needed the KILL.
+  [ "$rc" -ne 124 ] && [ "$rc" -ne 137 ] || error="no answer in 5 s"
   if [ "$1" = set ] && [ "$rc" -eq 0 ] &&
       grep -q -e "Transitioning failed" -e "Exception while calling service" "$errors"; then
     error="$(grep -m 1 -e "Transitioning failed" -e "Exception while calling service" "$errors")"

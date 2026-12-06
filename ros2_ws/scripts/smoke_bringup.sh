@@ -169,7 +169,7 @@ fi
 # once, after every node above is up, because a missing topic would pass at
 # once and wait_for would never look again. The list must hold our own tf, so
 # a list call that times out can't pass.
-topics="$(timeout 10 ros2 topic list 2>/dev/null || true)"
+topics="$(timeout -k 2 10 ros2 topic list 2>/dev/null || true)"
 # Another rover's /<its namespace>/tf is fine, so only the global topics and
 # topics nested under our own namespace count as stray.
 stray="$(grep -E "^/tf(_static)?\$|^/$namespace/.+/tf(_static)?\$" <<<"$topics" || true)"
@@ -181,7 +181,7 @@ fi
 if [ -n "$stray" ]; then
   echo "FAIL  $profile: global or nested TF topics, so a node is missing the TF remaps (ADR 0006):" >&2
   for topic in $stray; do
-    echo "--- ros2 topic info -v $topic ---" >&2; timeout 10 ros2 topic info -v "$topic" >&2 || true
+    echo "--- ros2 topic info -v $topic ---" >&2; timeout -k 2 10 ros2 topic info -v "$topic" >&2 || true
   done
   echo "--- topics ---" >&2; echo "$topics" >&2
   exit 1
@@ -193,10 +193,10 @@ echo "ok  $profile: TF only on /$namespace/tf and /$namespace/tf_static"
 # With no scan, the collision monitor sends a stop, but it still copies the
 # header. The stamp is fixed so the check doesn't depend on either clock.
 echo_log="$(mktemp)"
-timeout 30 ros2 topic echo --once "/$namespace/cmd_vel" --field header >"$echo_log" 2>&1 &
+timeout -k 2 30 ros2 topic echo --once "/$namespace/cmd_vel" --field header >"$echo_log" 2>&1 &
 echo_pid=$!
 sleep 3
-timeout 20 ros2 topic pub --times 30 --rate 10 "/$namespace/cmd_vel/teleop" geometry_msgs/msg/TwistStamped \
+timeout -k 2 20 ros2 topic pub --times 30 --rate 10 "/$namespace/cmd_vel/teleop" geometry_msgs/msg/TwistStamped \
   "{header: {stamp: {sec: 4242, nanosec: 7}, frame_id: base_footprint}}" >/dev/null 2>&1 || true
 wait "$echo_pid" || true
 if ! grep -Eq '^[[:space:]]*sec: 4242$' "$echo_log" || ! grep -Eq '^frame_id: base_footprint$' "$echo_log"; then

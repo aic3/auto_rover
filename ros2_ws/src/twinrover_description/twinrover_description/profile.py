@@ -37,10 +37,10 @@ REQUIRED_MASSES = ("body", "wheel")
 
 # Sensor types the URDF knows how to draw. Add a type here and a macro in
 # urdf/sensors/sensor_frames.xacro together.
+KNOWN_SENSOR_TYPES = ("lidar_2d", "tof_imager", "imu", "contact", "gnss", "microphone", "speaker", "camera")
 # The LD19 gives about 450 samples per scan. Unity casts one ray per sample
 # each scan, and reads the count as a 32-bit int.
 MAX_LIDAR_SAMPLES = 10000
-KNOWN_SENSOR_TYPES = ("lidar_2d", "tof_imager", "imu", "contact", "gnss", "microphone", "speaker", "camera")
 
 
 class ProfileError(ValueError):
