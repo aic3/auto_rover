@@ -29,6 +29,13 @@ from collections import deque
 FORMAT = 1
 RESOLUTION = 0.05      # m per grid cell for clearance checks
 MARGIN = 0.05          # m of extra clearance on top of the robot radius
+# The most a course's bounds may span on each axis, in meters. ClearanceGrid
+# checks every wall and obstacle for each 5 cm cell, and generate builds two
+# grids per course. Measured for check_clearance on one room with 4 walls and
+# 10 posts: 0.2 s at 10 m, 5.1 s at 50 m, and 22.3 s with 656 MB at 100 m.
+# The generator makes at most 10 m. To raise this a lot, limit the cell count
+# (nx * ny) instead.
+MAX_SPAN = 100.0
 SHAPE_KEYS = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}
 
 
@@ -68,6 +75,39 @@ def _number(value):
         return False
 
 
+# Sizes in meters must be above 0. Every other field is a position or a yaw.
+SIZES = ("thickness", "height", "radius")
+
+
+def _check_fields(label, entry, keys, errors):
+    """Report each missing key in `entry`, and each value of the wrong type or range."""
+    for key in keys:
+        if key not in entry:
+            errors.append(f"{label}: missing '{key}'")
+            continue
+        value = entry[key]
+        if key == "size":
+            if not (isinstance(value, list) and len(value) == 3 and all(_number(v) and v > 0 for v in value)):
+                errors.append(f"{label}: size must be [x, y, z] in meters, each above 0, got {value!r}")
+        elif key in SIZES:
+            if not (_number(value) and value > 0):
+                errors.append(f"{label}: {key} must be a number above 0, got {value!r}")
+        elif not _number(value):
+            errors.append(f"{label}: {key} must be a finite number, got {value!r}")
+
+
+def _check_inside(label, point, good_bounds, errors, keys=None):
+    """Report a point outside the bounds, edges included.
+
+    Call it only once the point's fields are numbers, and pass only the bounds
+    that passed their own checks, so one problem gives one message.
+    """
+    for axis, (lo, hi) in good_bounds.items():
+        if not lo <= point[axis] <= hi:
+            key = (keys or {}).get(axis, axis)
+            errors.append(f"{label}: {key} = {point[axis]:g} is outside bounds.{axis} [{lo:g}, {hi:g}]")
+
+
 def _entries(course, key, errors):
     """The list under `key`, keeping only the entries that are objects."""
     value = course.get(key, [])
@@ -91,17 +131,36 @@ def validate(course, source="course"):
     for key in ("format", "name", "bounds", "walls", "obstacles", "start", "goals"):
         if key not in course:
             errors.append(f"missing '{key}'")
-    if course.get("format") != FORMAT:
-        errors.append(f"format must be {FORMAT}, got {course.get('format')!r}")
+    # True == 1 and 1.0 == 1 in Python, so check the type too. Unity's Course.cs
+    # also refuses a format that isn't a JSON integer.
+    fmt = course.get("format")
+    if type(fmt) is not int or fmt != FORMAT:
+        errors.append(f"format must be {FORMAT}, got {fmt!r}")
+    # Unity's Course.cs needs a non-empty string, and generate uses it as a file name.
+    name = course.get("name")
+    if "name" in course and not (isinstance(name, str) and name):
+        errors.append(f"name must be a non-empty string, got {name!r}")
     bounds = course.get("bounds", {})
     if not isinstance(bounds, dict):
         errors.append(f"bounds must be an object, got {bounds!r}")
         bounds = {}
+    good_bounds = {}
     for axis in ("x", "y"):
         lo_hi = bounds.get(axis)
         if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)
                 and lo_hi[0] < lo_hi[1]):
             errors.append(f"bounds.{axis} must be [min, max] with min < max")
+        # Compare the exact span: rounding two big ints to floats first can lose
+        # their difference. Convert only to print it, since two huge ints can
+        # differ by more than a float holds.
+        elif (span := lo_hi[1] - lo_hi[0]) > MAX_SPAN:
+            try:
+                shown = f"{float(span):g}"
+            except OverflowError:
+                shown = "inf"
+            errors.append(f"bounds.{axis} spans {shown} m, more than the {MAX_SPAN:g} m limit")
+        else:
+            good_bounds[axis] = lo_hi
     for i, obstacle in _entries(course, "obstacles", errors):
         shape = obstacle.get("shape")
         # Only a string can name a shape. A list or object can't be a dict key.
@@ -109,13 +168,23 @@ def validate(course, source="course"):
         if need is None:
             errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {shape!r}")
             continue
-        errors += [f"obstacle {i}: missing '{k}'" for k in need if k not in obstacle]
+        _check_fields(f"obstacle {i}", obstacle, need, errors)
     for i, wall in _entries(course, "walls", errors):
-        errors += [f"wall {i}: missing '{k}'" for k in ("x0", "y0", "x1", "y1", "thickness", "height") if k not in wall]
+        before = len(errors)
+        _check_fields(f"wall {i}", wall, ("x0", "y0", "x1", "y1", "thickness", "height"), errors)
+        if len(errors) == before:
+            for end in ("0", "1"):
+                _check_inside(f"wall {i}", {"x": wall["x" + end], "y": wall["y" + end]}, good_bounds, errors,
+                              keys={"x": "x" + end, "y": "y" + end})
     goals = _entries(course, "goals", errors)
     for label, pose in [("start", course.get("start"))] + [(f"goal {i}", g) for i, g in goals]:
         if not isinstance(pose, dict) or any(k not in pose for k in ("x", "y", "yaw")):
             errors.append(f"{label} needs x, y and yaw")
+        else:
+            before = len(errors)
+            _check_fields(label, pose, ("x", "y", "yaw"), errors)
+            if len(errors) == before:
+                _check_inside(label, pose, good_bounds, errors)
     if not course.get("goals"):
         errors.append("needs at least one goal")
     if errors:
