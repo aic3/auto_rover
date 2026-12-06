@@ -31,7 +31,7 @@ namespace TwinRover.Sim.Core.Sensors
             foreach (var arc in spec.Param("masked_angles_deg", new double[0][]))
             {
                 if (arc.Length != 2)
-                    throw new ProfileException("masked_angles_deg: each entry is [from, to] in degrees");
+                    throw new ProfileException($"sensors.{spec.Name}.params.masked_angles_deg: each entry is [from, to] in degrees");
                 s.Masked.Add((arc[0], arc[1]));
             }
             // Written so a NaN fails each test. LidarTwin's PeriodicSchedule would

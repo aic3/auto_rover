@@ -19,6 +19,7 @@ import json
 import math
 import os
 import pathlib
+import struct
 import sys
 
 import yaml
@@ -156,10 +157,15 @@ def _check_lidar_params(name, sensor, errors):
     """twinrover_navigation copies range_min and range_max into slam_toolbox
     as they are, in meters. Unity's LidarSettings needs 0 <= range_min <
     range_max with range_max finite, a finite rate_hz above 0, and at least 2
-    samples_per_scan. We're stricter than Unity in five ways. Unity reads a
-    null as the default, 450.0 as 450, text such as "10" as the number, and
-    true as 1.0 for a float param. And it never reads a disabled sensor's
-    params, which we check anyway. We refuse all of those."""
+    samples_per_scan. It reads the rate and ranges as 32-bit floats, so we
+    refuse a range_max or rate_hz that a float turns into infinity or 0.
+
+    We're stricter than Unity in other ways too. We need range_min and
+    range_max, where Unity falls back to 0.02 m and 12 m, and we cap
+    samples_per_scan at MAX_LIDAR_SAMPLES. Unity reads a null as the default,
+    450.0 as 450, text such as "10" as the number, and true as 1.0 for a float
+    param. And it never reads a disabled sensor's params, which we check
+    anyway. We refuse all of those."""
     where = f"sensor '{name}' params"
     before = len(errors)
     params = _mapping(sensor.get("params"), where, errors)
@@ -178,6 +184,11 @@ def _check_lidar_params(name, sensor, errors):
     # 0, or fewer than 2 samples.
     if "rate_hz" in params:
         _check_positive(params, "rate_hz", where, "hertz", errors)
+    for key, unit in (("range_max", "meters"), ("rate_hz", "hertz")):
+        value = params.get(key)
+        if _positive_finite(value) and not _float32_positive_finite(value):
+            errors.append(f"{where}.{key} must fit a 32-bit float, from about 1.4e-45 to 3.4e38 {unit}, "
+                          f"since Unity reads it as one, got {value!r}")
     samples = params.get("samples_per_scan")
     # true counts as 1, so the ">= 2" refuses it too.
     if "samples_per_scan" in params and not (isinstance(samples, int) and 2 <= samples <= MAX_LIDAR_SAMPLES):
@@ -187,12 +198,12 @@ def _check_lidar_params(name, sensor, errors):
 
 def _check_optional_params(name, sensor, errors):
     """Check the ToF, IMU and bumper params Unity reads, when they're given.
-    Unity's TofSettings, ImuSettings and BumperSettings make the same checks.
-    Like the lidar check, we're stricter than Unity, here in the same five
-    ways, with 8.0 for zones where the lidar has 450.0. Unity reads a null
-    as the default, 8.0 as 8 zones, text such as "0.02" as the number, and
-    true as 1.0 for a float param. And it never reads a disabled sensor's
-    params, which we check anyway. We refuse all of those."""
+    Unity's TofSettings, ImuSettings and BumperSettings make the same checks,
+    reading each value as a 64-bit double. We're stricter than Unity in five
+    ways. Unity reads a null as the default, 8.0 as 8 zones, text such as
+    "0.02" as the number, and true as 1.0 for a float param. And it never
+    reads a disabled sensor's params, which we check anyway. We refuse all of
+    those."""
     where = f"sensor '{name}' params"
     params = _mapping(sensor.get("params"), where, errors)
     for key, unit in OPTIONAL_PARAMS[sensor["type"]]:
@@ -238,6 +249,14 @@ def _mapping(value, key, errors):
         errors.append(f"{key} must be a mapping, got {value!r}")
         return {}
     return value
+
+
+def _float32_positive_finite(value):
+    """True if a 32-bit float keeps ``value`` finite and above 0."""
+    try:
+        return struct.unpack("f", struct.pack("f", value))[0] > 0
+    except OverflowError:
+        return False
 
 
 def _finite(value):

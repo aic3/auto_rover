@@ -54,16 +54,23 @@ public class LidarTests
     [InlineData("{\"range_min\": NaN}")]
     [InlineData("{\"range_max\": Infinity}")]
     [InlineData("{\"range_max\": NaN}")]
-    public void BadParamsAreRejected(string json) =>
-        Assert.Throws<ProfileException>(() => LidarSettings.FromSpec(new SensorSpec { Type = "lidar_2d", Params = JObject.Parse(json) }));
+    [InlineData("{\"range_max\": 1e39}")]   // a float reads it as infinity
+    public void BadParamsAreRejectedNamingTheSensor(string json)
+    {
+        var spec = new SensorSpec { Name = "lidar", Type = "lidar_2d", Params = JObject.Parse(json) };
+        var e = Assert.Throws<ProfileException>(() => LidarSettings.FromSpec(spec));
+        Assert.StartsWith("sensors.lidar.params", e.Message);
+    }
 
     [Fact]
     public void MaskedArcsAreReadAsDegreePairs()
     {
         var spec = new SensorSpec { Type = "lidar_2d", Params = JObject.Parse("{\"masked_angles_deg\": [[170, -170], [40, 50]]}") };
         Assert.Equal(new[] { (170.0, -170.0), (40.0, 50.0) }, LidarSettings.FromSpec(spec).Masked);
+        spec.Name = "lidar";
         spec.Params = JObject.Parse("{\"masked_angles_deg\": [[10]]}");
-        Assert.Throws<ProfileException>(() => LidarSettings.FromSpec(spec));
+        var e = Assert.Throws<ProfileException>(() => LidarSettings.FromSpec(spec));
+        Assert.StartsWith("sensors.lidar.params.masked_angles_deg:", e.Message);
     }
 
     [Fact]
