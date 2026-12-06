@@ -104,10 +104,11 @@ def validate(profile, source="profile"):
                 errors.append(f"sensor '{name}' missing '{key}'")
         if sensor.get("type") not in KNOWN_SENSOR_TYPES:
             errors.append(f"sensor '{name}' has unknown type {sensor.get('type')!r}; known: {KNOWN_SENSOR_TYPES}")
+        # In meters and radians. sensor_frames.xacro writes them into the URDF as they are.
         for key in ("xyz", "rpy"):
             value = sensor.get(key)
-            if value is not None and (not isinstance(value, list) or len(value) != 3):
-                errors.append(f"sensor '{name}' {key} must be a list of 3 numbers")
+            if key in sensor and not (isinstance(value, list) and len(value) == 3 and all(map(_finite, value))):
+                errors.append(f"sensor '{name}' {key} must be a list of 3 finite numbers, got {value!r}")
     # Unity's encoder twin rounds each wheel angle down to whole counts. A gear
     # ratio can make the count fractional, so any finite number above 0 is fine.
     # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()
@@ -153,18 +154,22 @@ def _mapping(value, key, errors):
     return value
 
 
-def _positive_finite(value):
-    # bool is an int in Python, but "true" counts per rev is a typo, not 1.
+def _finite(value):
+    # bool is an int in Python, but true is a typo here, not 1.
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return False
     try:
-        return math.isfinite(value) and value > 0
+        return math.isfinite(value)
     except OverflowError:
         # An int too big for a float, which is above about 1.8e308. Unity
         # refuses it too: it reads up to 380 digits as infinity, which
         # EncoderSettings.Problem() rejects, and refuses a longer one as too
         # large to parse.
         return False
+
+
+def _positive_finite(value):
+    return _finite(value) and value > 0
 
 
 def load_profile(path):
