@@ -110,15 +110,17 @@ def validate(profile, source="profile"):
             value = sensor.get(key)
             if key in sensor and not (isinstance(value, list) and len(value) == 3 and all(map(_finite, value))):
                 errors.append(f"sensor '{name}' {key} must be a list of 3 finite numbers, got {value!r}{_text_hint(value)}")
-    # Unity's encoder twin rounds each wheel angle down to whole counts. A gear
-    # ratio can make the count fractional, so any finite number above 0 is fine.
-    # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()
-    # in the Unity package checks the same rule.
+        if sensor.get("type") == "lidar_2d":
+            _check_lidar_range(name, sensor, errors)
     drive = _mapping(profile.get("drive"), "drive", errors)
     # twinrover_navigation caps Nav2's speeds at these, and Unity's SkidSteer
     # refuses a value that isn't above 0 and finite.
     for key, unit in DRIVE_LIMITS:
         _check_positive(drive, key, "drive", unit, errors)
+    # Unity's encoder twin rounds each wheel angle down to whole counts. A gear
+    # ratio can make the count fractional, so any finite number above 0 is fine.
+    # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()
+    # in the Unity package checks the same rule.
     counts = drive.get("encoder_counts_per_wheel_rev")
     if counts is not None and not _positive_finite(counts):
         errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{_text_hint(counts)}")
@@ -131,6 +133,24 @@ def _check_positive(section, key, where, unit, errors):
         errors.append(f"{where} missing '{key}'")
     elif not _positive_finite(section[key]):
         errors.append(f"{where}.{key} must be a number of {unit} above 0, got {section[key]!r}{_text_hint(section[key])}")
+
+
+def _check_lidar_range(name, sensor, errors):
+    """twinrover_navigation copies range_min and range_max into slam_toolbox
+    as they are, in meters. Unity's LidarScan needs 0 <= range_min < range_max."""
+    where = f"sensor '{name}' params"
+    before = len(errors)
+    params = _mapping(sensor.get("params"), where, errors)
+    if len(errors) > before:
+        return
+    low = params.get("range_min")
+    if "range_min" not in params:
+        errors.append(f"{where} missing 'range_min'")
+    elif not (_finite(low) and low >= 0):
+        errors.append(f"{where}.range_min must be a number of meters at or above 0, got {low!r}{_text_hint(low)}")
+    _check_positive(params, "range_max", where, "meters", errors)
+    if len(errors) == before and params["range_max"] <= low:
+        errors.append(f"{where}.range_max must be above range_min, got {params['range_max']!r} and {low!r}")
 
 
 def _check_geometry_fits(g, errors):
