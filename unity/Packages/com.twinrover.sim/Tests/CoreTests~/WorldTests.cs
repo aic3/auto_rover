@@ -263,6 +263,8 @@ public class StrictJsonTests
         Assert.Null(StrictJson.Problem(new string('[', 64) + new string(']', 64)));
         Assert.StartsWith("nested more than 64 deep", StrictJson.Problem(new string('[', 65) + new string(']', 65)));
         Assert.StartsWith("nested more than 64 deep", StrictJson.Problem(new string('[', 100000)));
+        Assert.Null(StrictJson.Problem(string.Concat(Enumerable.Repeat("{\"a\": ", 63)) + "{}" + new string('}', 63)));
+        Assert.StartsWith("nested more than 64 deep", StrictJson.Problem(string.Concat(Enumerable.Repeat("{\"a\": ", 64)) + "{}" + new string('}', 64)));
         // Depth goes back down when a list or object closes.
         Assert.Null(StrictJson.Problem("[" + string.Join(",", Enumerable.Repeat(new string('[', 63) + new string(']', 63), 3)) + "]"));
     }

@@ -197,7 +197,9 @@ def test_a_deeply_nested_value_is_reported_without_overflowing(where):
     course = {"course": lambda: deep, "bounds": lambda: open_room(bounds=deep),
               "walls entry": lambda: open_room(walls=[deep]),
               "goal x": lambda: open_room(goals=[{"x": deep, "y": 1, "yaw": 0}])}[where]()
-    with pytest.raises(crs.CourseError, match=r"\[\[\[\[\.\.\.\]\]\]\]"):
+    # A whole course that isn't an object is named by its type.
+    shown = "got list" if where == "course" else r"\[\[\[\[\.\.\.\]\]\]\]"
+    with pytest.raises(crs.CourseError, match=shown):
         crs.validate(course)
 
 
@@ -205,6 +207,20 @@ def test_a_long_value_is_shortened_in_the_message():
     with pytest.raises(crs.CourseError) as error:
         crs.validate(open_room(name=10**400))
     assert len(str(error.value)) < 200
+
+
+@pytest.mark.parametrize("levels, refused", [(62, False), (63, True)])
+def test_load_counts_objects_toward_the_nesting_limit(tmp_path, levels, refused):
+    # The course is level 1, and "extra" holds levels + 1 nested objects, so
+    # 62 reaches depth 64 and 63 reaches 65.
+    room = json.dumps(open_room())
+    path = tmp_path / "objects.json"
+    path.write_text(room[:-1] + ', "extra": ' + '{"a": ' * levels + "{}" + "}" * levels + "}")
+    if refused:
+        with pytest.raises(crs.CourseError, match="nested more than 64 deep"):
+            crs.load(path)
+    else:
+        crs.load(path)
 
 
 def test_load_reports_very_deep_nesting_as_a_course_error(tmp_path):

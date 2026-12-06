@@ -1,8 +1,8 @@
 # Shared course cases
 
-Both course readers run every file here: `course.load` in `test_course.py`, and Unity's `Course.FromJson` in `Tests/CoreTests~/WorldTests.cs`. So if one reader changes a limit or starts accepting a case, CI fails.
+Both course readers run every file here: `course.load` in `test_course.py`, and Unity's `Course.FromUtf8` on the raw bytes in `Tests/CoreTests~/WorldTests.cs`. So if one reader changes a limit or starts accepting a case, CI fails.
 
-- `good_*.json` must load in both. `good_on_the_limits.json` sits on the 1000 m and 100 m limits, with poses on the bounds' edges.
+- `good_*.json` must load in both. `good_on_the_limits.json` sits on the 1000 m and 100 m limits, with poses on the bounds' edges, and `good_nested_64_deep.json` on the nesting limit.
 - `bad_*.json` is valid JSON that both readers refuse for its values.
 - `syntax_*.json` isn't UTF-8 JSON as `course.load` reads it, with at most one BOM. Both readers refuse it before looking at the values. Unity's test reads each file as bytes, as `WorldBuilder` does.
 

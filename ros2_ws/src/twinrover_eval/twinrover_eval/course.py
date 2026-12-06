@@ -41,6 +41,10 @@ MAX_SPAN = 100.0
 # floats, and far from the origin they are too coarse for 5 cm cells: a 6 m room
 # at x = 1e20 reads as blocked. The generator puts every course in [0, 10] m.
 MAX_COORD = 1000.0
+# The deepest a course file may nest lists and objects, the course itself
+# counting as 1. Same as StrictJson.MaxDepth in Unity, which is Newtonsoft's
+# limit. Python's json can parse far deeper, and how deep depends on the stack.
+MAX_DEPTH = 64
 SHAPE_KEYS = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}
 
 
@@ -51,7 +55,7 @@ class CourseError(ValueError):
 # --- reading and writing -----------------------------------------------------
 
 def load(path):
-    # utf-8-sig drops a BOM, as Unity's File.ReadAllText and TextAsset.text do.
+    # utf-8-sig drops one BOM and json refuses a second, as Unity's Course.FromUtf8 does.
     with open(path, encoding="utf-8-sig") as handle:
         try:
             course = json.load(handle)
@@ -60,8 +64,22 @@ def load(path):
         # json's recursion.
         except (ValueError, RecursionError) as error:
             raise CourseError(f"{path}: not valid JSON: {error}") from None
+    if _too_deep(course):
+        raise CourseError(f"{path}: not valid JSON: nested more than {MAX_DEPTH} deep")
     validate(course, source=str(path))
     return course
+
+
+def _too_deep(value):
+    """True if lists and objects nest more than MAX_DEPTH deep. No recursion, so any depth is safe."""
+    stack = [(value, 1)]
+    while stack:
+        node, depth = stack.pop()
+        if isinstance(node, (list, dict)):
+            if depth > MAX_DEPTH:
+                return True
+            stack.extend((child, depth + 1) for child in (node.values() if isinstance(node, dict) else node))
+    return False
 
 
 def dumps(course):
@@ -155,7 +173,7 @@ def _entries(course, key, errors):
 
 def validate(course, source="course"):
     if not isinstance(course, dict):
-        raise CourseError(f"{source}:\n  - a course must be an object, got {_brief(course)}")
+        raise CourseError(f"{source}:\n  - a course must be an object, got {type(course).__name__}")
     errors = []
     for key in ("format", "name", "bounds", "walls", "obstacles", "start", "goals"):
         if key not in course:
