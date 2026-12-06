@@ -24,7 +24,9 @@ def asmdefs(package):
     Also returns the problems with asmdefs the check can't vouch for. An
     asmdef anywhere but Runtime/<folder>/ would compile inside another
     project, with that project's references, or not at all. Engine-free code
-    goes in the one asmdef in Runtime/Core, which Tests/Core~ builds.
+    goes in the one asmdef in Runtime/Core, which Tests/Core~ builds. An
+    .asmref is a problem too, because the check builds each folder with its
+    own asmdef and doesn't follow it.
     """
     runtime = package / "Runtime"
     found, misplaced = {}, []
@@ -41,7 +43,7 @@ def asmdefs(package):
     # An .asmref puts its folder in another assembly in Unity, but here the
     # folder would still compile with the project around it.
     for path in sorted(runtime.rglob("*.asmref")):
-        misplaced.append(f"{path.relative_to(package)}: the compile check doesn't follow .asmref files")
+        misplaced.append(f"{path.relative_to(package)}: the compile check doesn't follow .asmref files, so give this code its own asmdef in Runtime/<folder>")
     return found, misplaced
 
 
@@ -125,7 +127,8 @@ def test_a_misplaced_asmdef_is_found(tmp_path):
         "Runtime/Math/A.Math.asmdef" + engine_free_problem,
         "Runtime/Robot/Inner/A.Robot.Inner.asmdef: the compile check takes one asmdef per Runtime/<folder>",
         "Runtime/Robot/Pure/A.Robot.Pure.asmdef" + engine_free_problem,
-        "Runtime/Robot/Shared/Core.asmref: the compile check doesn't follow .asmref files",
+        "Runtime/Robot/Shared/Core.asmref: the compile check doesn't follow .asmref files, "
+        "so give this code its own asmdef in Runtime/<folder>",
     ]
 
 

@@ -122,6 +122,35 @@ namespace TwinRover.Sim.Core
         public byte[] Status = Array.Empty<byte>();
     }
 
+    /// <summary>
+    /// nav_msgs/Odometry, from the encoder twin on wheel/odom. The pose is in
+    /// Header.FrameId and the twist in ChildFrameId. Covariances are row-major
+    /// 6x6, over x, y, z, roll, pitch and yaw.
+    /// </summary>
+    public sealed class OdometryMsg : IRosMessage
+    {
+        public string RosType => "nav_msgs/Odometry";
+        public Header Header;
+        public string ChildFrameId;
+        public Vector3d Position;
+        public Quaterniond Orientation = Quaterniond.Identity;
+        public double[] PoseCovariance = new double[36];
+        public Vector3d Linear;
+        public Vector3d Angular;
+        public double[] TwistCovariance = new double[36];
+    }
+
+    /// <summary>sensor_msgs/JointState, from the encoder twin on joint_states. Positions in rad, velocities in rad/s.</summary>
+    public sealed class JointStateMsg : IRosMessage
+    {
+        public string RosType => "sensor_msgs/JointState";
+        public Header Header;
+        public string[] Name = Array.Empty<string>();
+        public double[] Position = Array.Empty<double>();
+        public double[] Velocity = Array.Empty<double>();
+        public double[] Effort = Array.Empty<double>();
+    }
+
     /// <summary>std_msgs/Bool, as the bumper twin publishes on bumper.</summary>
     public sealed class BoolMsg : IRosMessage
     {
