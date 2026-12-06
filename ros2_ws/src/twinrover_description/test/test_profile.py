@@ -151,6 +151,12 @@ def test_encoder_counts_may_be_null_or_fractional(tmp_path, counts):
     assert prof.load_profile(write(tmp_path, "p.yaml", data))["drive"]["encoder_counts_per_wheel_rev"] == counts
 
 
+def test_a_null_sensors_section_loads_as_empty(tmp_path):
+    loaded = prof.load_profile(write(tmp_path, "p.yaml", minimal(sensors=None)))
+    assert loaded["sensors"] == {}
+    assert loaded["enabled_sensors"] == []
+
+
 def test_top_level_must_be_a_mapping(tmp_path):
     path = tmp_path / "list.yaml"
     path.write_text("- 1\n- 2\n")

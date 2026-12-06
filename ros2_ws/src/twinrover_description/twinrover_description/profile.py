@@ -122,8 +122,10 @@ def _positive_finite(value):
     try:
         return math.isfinite(value) and value > 0
     except OverflowError:
-        # An int too big for a float. Unity's JSON reader refuses it too, as
-        # too large to parse.
+        # An int too big for a float, which is 310 digits or more. Unity
+        # refuses it too: it reads up to 380 digits as infinity, which
+        # EncoderSettings.Problem() rejects, and refuses a longer one as too
+        # large to parse.
         return False
 
 
@@ -131,7 +133,8 @@ def load_profile(path):
     """Return the resolved, validated profile at ``path``."""
     profile = _load(path, [])
     validate(profile, source=path)
-    sensors = profile["sensors"]
+    # validate() reads a null section as empty, so store it that way.
+    sensors = profile["sensors"] = profile.get("sensors") or {}
     profile["enabled_sensors"] = sorted(name for name, s in sensors.items() if s.get("enabled", True))
     profile["profile_path"] = os.path.abspath(path)
     return profile
