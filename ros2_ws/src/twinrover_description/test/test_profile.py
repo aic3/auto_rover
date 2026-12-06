@@ -129,7 +129,10 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": float("inf")}), "got inf"),
     (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": float("nan")}), "got nan"),
     (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": True}), "got True"),
-    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": "1440"}), "got '1440'"),
+    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": "1.44e3"}), r"got '1\.44e3' \(text, not a number\)"),
+    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": 10 ** 400}), "encoder_counts_per_wheel_rev must be a number above 0"),
+    (lambda d: d.update(drive=1440), "drive must be a mapping, got 1440"),
+    (lambda d: d.update(drive=[1440]), r"drive must be a mapping, got \[1440\]"),
 ])
 def test_validation_names_the_problem(tmp_path, change, message):
     data = minimal()

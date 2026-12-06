@@ -90,17 +90,28 @@ def validate(profile, source="profile"):
     # ratio can make the count fractional, so any finite number above 0 is fine.
     # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()
     # in the Unity package checks the same rule.
-    counts = (profile.get("drive") or {}).get("encoder_counts_per_wheel_rev")
+    drive = profile.get("drive") or {}
+    if not isinstance(drive, dict):
+        errors.append(f"drive must be a mapping, got {drive!r}")
+        drive = {}
+    counts = drive.get("encoder_counts_per_wheel_rev")
     if counts is not None and not _positive_finite(counts):
-        errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}")
+        # YAML 1.1 reads 1.44e3 as text, since its exponent has no sign.
+        kind = " (text, not a number)" if isinstance(counts, str) else ""
+        errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{kind}")
     if errors:
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
 
 
 def _positive_finite(value):
     # bool is an int in Python, but "true" counts per rev is a typo, not 1.
-    return (isinstance(value, (int, float)) and not isinstance(value, bool)
-            and math.isfinite(value) and value > 0)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value) and value > 0
+    except OverflowError:
+        # An int too big for a float. Unity parses it as infinity and refuses it.
+        return False
 
 
 def load_profile(path):
