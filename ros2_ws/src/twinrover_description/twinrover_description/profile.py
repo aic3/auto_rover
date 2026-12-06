@@ -108,7 +108,7 @@ def validate(profile, source="profile"):
         for key in ("xyz", "rpy"):
             value = sensor.get(key)
             if key in sensor and not (isinstance(value, list) and len(value) == 3 and all(map(_finite, value))):
-                errors.append(f"sensor '{name}' {key} must be a list of 3 finite numbers, got {value!r}")
+                errors.append(f"sensor '{name}' {key} must be a list of 3 finite numbers, got {value!r}{_text_hint(value)}")
     # Unity's encoder twin rounds each wheel angle down to whole counts. A gear
     # ratio can make the count fractional, so any finite number above 0 is fine.
     # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()
@@ -116,9 +116,7 @@ def validate(profile, source="profile"):
     drive = _mapping(profile.get("drive"), "drive", errors)
     counts = drive.get("encoder_counts_per_wheel_rev")
     if counts is not None and not _positive_finite(counts):
-        # YAML 1.1 reads 1.44e3 as text, since its exponent has no sign.
-        kind = " (text, not a number)" if isinstance(counts, str) else ""
-        errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{kind}")
+        errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{_text_hint(counts)}")
     if errors:
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
 
@@ -140,6 +138,13 @@ def _check_geometry_fits(g, errors):
     # Wheels narrower than the track, or the left and right wheels overlap.
     if not g["track"] > g["wheel_width"]:
         errors.append(f"geometry.track ({g['track']!r}) must be above geometry.wheel_width ({g['wheel_width']!r})")
+
+
+def _text_hint(value):
+    """Point out text where a number belongs. YAML 1.1 reads 1.44e3 and 95e-3 as
+    text, since an exponent needs a dot in the mantissa and a sign to be a float."""
+    items = value if isinstance(value, list) else [value]
+    return " (text, not a number)" if any(isinstance(item, str) for item in items) else ""
 
 
 def _mapping(value, key, errors):

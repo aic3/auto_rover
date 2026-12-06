@@ -125,7 +125,7 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["sensors"]["lidar"].update(type="sonar"), "unknown type 'sonar'"),
     (lambda d: d["sensors"]["lidar"].update(xyz=[0, 0]), r"sensor 'lidar' xyz must be a list of 3 finite numbers, got \[0, 0\]"),
     (lambda d: d["sensors"]["lidar"].update(xyz=[0, 0, None]), r"sensor 'lidar' xyz must be a list of 3 finite numbers, got \[0, 0, None\]"),
-    (lambda d: d["sensors"]["lidar"].update(xyz=["0.07", 0, 0.1]), r"xyz must be a list of 3 finite numbers, got \['0.07', 0, 0.1\]"),
+    (lambda d: d["sensors"]["lidar"].update(xyz=["0.07", 0, 0.1]), r"xyz must be a list of 3 finite numbers, got \['0.07', 0, 0.1\] \(text, not a number\)"),
     (lambda d: d["sensors"]["lidar"].update(xyz=[0, 0, True]), r"xyz must be a list of 3 finite numbers, got \[0, 0, True\]"),
     (lambda d: d["sensors"]["lidar"].update(xyz=None), "sensor 'lidar' xyz must be a list of 3 finite numbers, got None"),
     (lambda d: d["sensors"]["lidar"].update(rpy=[0, 0, float("nan")]), r"sensor 'lidar' rpy must be a list of 3 finite numbers, got \[0, 0, nan\]"),
@@ -199,6 +199,13 @@ def test_a_box_that_isnt_a_mapping_gets_one_error(tmp_path):
         prof.load_profile(write(tmp_path, "p.yaml", data))
     assert "geometry.shell must be a mapping, got 0.2" in str(error.value)
     assert "geometry.shell missing" not in str(error.value)
+
+
+def test_a_yaml_exponent_without_a_dot_is_named_as_text(tmp_path):
+    path = tmp_path / "p.yaml"
+    path.write_text(yaml.safe_dump(minimal()).replace("- 0.1\n", "- 95e-3\n"))
+    with pytest.raises(prof.ProfileError, match=r"got \[0, 0, '95e-3'\] \(text, not a number\)"):
+        prof.load_profile(path)
 
 
 def test_sensor_poses_may_be_negative_or_zero(tmp_path):
