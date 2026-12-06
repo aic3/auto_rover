@@ -88,7 +88,7 @@ Each sensor has a published spec we copy into its Unity twin.
 
 ### Materials
 
-PLA for iterations 0–6, indoors; ASA for exposed parts in iteration 7; TPU for tires, bumper and seals throughout ([ADR 0002](adr/0002-pla-first-asa-for-outdoor.md)). Standard PLA softens around 55–65 °C ([JLC3DP](https://jlc3dp.com/blog/pla-temperature-resistance)), so PLA rovers stay indoors. PETG yellows and loses toughness under UV, while ASA holds up in direct sun ([QIDI](https://qidi3d.com/blogs/print-lab/asa-vs-petg-filament-direct-sunlight)).
+PLA for iterations 0–6, indoors; ASA for exposed parts in iteration 7 ([ADR 0002](adr/0002-pla-first-asa-for-outdoor.md)). Tires, bumper and seals are designed for TPU, but for now every part prints in PLA, tires and bumper included ([ADR 0009](adr/0009-pla-for-every-part-for-now.md)). Standard PLA softens around 55–65 °C ([JLC3DP](https://jlc3dp.com/blog/pla-temperature-resistance)), so PLA rovers stay indoors. PETG yellows and loses toughness under UV, while ASA holds up in direct sun ([QIDI](https://qidi3d.com/blogs/print-lab/asa-vs-petg-filament-direct-sunlight)).
 
 ## Indoor and outdoor
 
@@ -194,7 +194,7 @@ Safety: "stop" and "all rovers stop" are matched at the wake-word stage and act 
 
 **Sim-to-real.** Domain randomization from day one (friction, mass, motor strength, wheel radius, noise, latency), as surveyed in [Muratore et al.](https://arxiv.org/pdf/2111.00956). Noise on observations and actions. Measure first, then model. Fixed physics step and realistic acceleration caps. Nav2 is the baseline every policy must beat. Safety sits below any learned controller.
 
-**Printing.** Parametric CAD under version control, fed by the profile. Design for a 220 × 220 mm bed. Heat-set M3 inserts in every bolted joint. Orient parts so layers aren't loaded in tension. Print a tolerance coupon per printer and material. Weigh parts and update the profile.
+**Printing.** Parametric CAD under version control, fed by the profile. Design for the Prusa i3 MK3's 250 × 210 × 210 mm build volume. Heat-set M3 inserts in every bolted joint. Orient parts so layers aren't loaded in tension. Print a tolerance coupon per printer and material. Weigh parts and update the profile.
 
 **Data and software.** The contract is reviewed like an API and versioned. Every real run recorded with its metadata. Seeded scenes. CI validates profiles and the URDF on every pull request.
 

@@ -78,8 +78,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends openscad fonts-liberation
           pip install pyyaml pytest
           openscad --version   # fails the job here, not as skipped tests, if OpenSCAD is missing
-      - name: Render the tolerance coupons
-        run: PYTHONPATH=tools pytest -q -rs tools/test_coupons.py
+      - name: Render the tolerance coupons and load the CAD params
+        run: PYTHONPATH=tools pytest -q -rs tools/test_coupons.py tools/test_cad_params.py
 
   unity-core:
     # The Unity package's engine-free code (TwinRover.Sim.Core), built as Unity

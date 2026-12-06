@@ -36,7 +36,7 @@
   },
   "materials": {
     "rigid": "PLA",
-    "flexible": "TPU95A",
+    "flexible": "PLA",
     "tolerances": {
       "PLA": {
         "hole_offset": null,
