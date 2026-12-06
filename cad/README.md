@@ -27,6 +27,8 @@ cad/
 - **Material is in the export name**, because PLA and ASA prints use different tolerance offsets.
 - **Dimensions come from the profile.** Shared numbers (wheel radius, wheelbase, track, tub size, sensor poses) are read from the profile, so the CAD, URDF and Unity twin cannot drift apart. Generate `params/` with the profile tool; don't hand-edit it.
 - **Joints are interfaces.** Joints A–K in [docs/parts.md](../docs/parts.md) are the contract between parts. Change one side of a joint only together with the other.
+- **Every part fits the Prusa i3 MK3,** 250 × 210 × 210 mm ([ADR 0009](../docs/adr/0009-pla-for-every-part-for-now.md)). `tools/test_parts.py` renders each part in CI and checks it. Add a new part to its `PIECES` table.
+- **Shared joint geometry lives in `joints/`,** one file per joint, included by the parts on both sides. **Fits** come from `lib/fits.scad`, which reads the profile and falls back to placeholders until the coupon is measured.
 - **Weigh every printed part** and update `mass` in the profile, so the simulation matches the real rover.
 
 ## Shared numbers

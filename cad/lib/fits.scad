@@ -1,0 +1,29 @@
+// Fits for the rigid material, from the profile's materials.tolerances (measured
+// with cad/coupons). Until a fit is measured it's undef, and we use the
+// placeholder below. Placeholders are typical for a 0.4 mm nozzle in PLA, not
+// measured on our printer.
+//
+// Include the profile's params first, then this file.
+
+PLACEHOLDER_HOLE_OFFSET = 0.20;      // mm added to a hole's diameter
+PLACEHOLDER_INSERT_BORE = 4.10;      // mm, bore for a 4.0 mm M3 heat-set insert
+PLACEHOLDER_LATCH_CLEARANCE = 0.30;  // mm of total gap for a tab in a slot
+
+function _fit(value, placeholder) = is_undef(value) ? placeholder : value;
+
+hole_offset = rigid_material == "ASA" ? _fit(tol_ASA_hole_offset, PLACEHOLDER_HOLE_OFFSET)
+                                      : _fit(tol_PLA_hole_offset, PLACEHOLDER_HOLE_OFFSET);
+insert_bore = rigid_material == "ASA" ? _fit(tol_ASA_insert_bore, PLACEHOLDER_INSERT_BORE)
+                                      : _fit(tol_PLA_insert_bore, PLACEHOLDER_INSERT_BORE);
+latch_clearance = rigid_material == "ASA" ? _fit(tol_ASA_latch_clearance, PLACEHOLDER_LATCH_CLEARANCE)
+                                          : _fit(tol_PLA_latch_clearance, PLACEHOLDER_LATCH_CLEARANCE);
+// True while any fit above is a placeholder, so a part can say so.
+fits_are_placeholders = rigid_material == "ASA"
+    ? is_undef(tol_ASA_hole_offset) || is_undef(tol_ASA_insert_bore) || is_undef(tol_ASA_latch_clearance)
+    : is_undef(tol_PLA_hole_offset) || is_undef(tol_PLA_insert_bore) || is_undef(tol_PLA_latch_clearance);
+
+assert(rigid_material == "PLA" || rigid_material == "ASA", str("no fits for rigid material ", rigid_material));
+
+// M3 heat-set insert, 4.0 mm OD x 5.7 mm (cad/coupons/README.md).
+INSERT_DEPTH = 6.0;
+M3_CLEAR = 3.0;      // drawn M3 clearance hole, before hole_offset
