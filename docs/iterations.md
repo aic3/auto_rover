@@ -30,7 +30,7 @@ flowchart TB
 | 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $600 per rover |
 | 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | Membrane vent, ToF cover windows, sealed connectors | Terrain worlds, sun-degraded ToF | about $50, plus an enclosed printer for ASA |
 
-A complete v1 rover costs roughly $640 across iterations 1–4 and 7. The GNSS add-on (about $250, described at the end of this page) brings that to about $890. Prices are estimates; check current listings.
+A complete v1 rover costs roughly $660 across iterations 1–4 and 7. The GNSS add-on (about $250, described at the end of this page) brings that to about $910. Prices are estimates, so check current listings.
 
 ## Printing in PLA first
 

@@ -17,7 +17,7 @@ shell_z_bottom = 62;  // from the ground
 
 // Materials, and the fits measured with cad/coupons (undef until measured).
 rigid_material = "PLA";
-flexible_material = "TPU95A";
+flexible_material = "PLA";
 tol_ASA_hole_offset = undef;
 tol_ASA_insert_bore = undef;
 tol_ASA_latch_clearance = undef;

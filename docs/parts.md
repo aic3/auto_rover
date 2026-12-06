@@ -24,7 +24,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P08 | Fender | ASA, charcoal | 4 | K | rA | It 4 | Arc flat; snap arm in plane |
 | P09 | Lidar mast | ASA | 1 | F G | rA | It 2 | Key tab down |
 | P10 | Rain hood + 3 pillars | ASA | 1 | G | rA | It 7 | Dome up; pillars printed flat |
-| P11 | Front bumper | TPU 95A | 1 | H | rA | It 3 | Flexure tabs in plane. In PLA: thinner, longer flexures for the 2 mm switch travel |
+| P11 | Front bumper | TPU 95A | 1 | H | rA | It 3 | Flexure tabs in plane. In PLA: thinner, longer flexures for the switch travel (2 mm proposed) |
 | P12 | ToF bezel | ASA | 2 | tub pocket | rA | It 3 | Holds sensor and cover window; lower one tilted |
 | P13 | Cable gland body + cap | ASA + TPU ring | 4 | B | rA | It 7 | Threads printed vertical |
 | P14 | Speaker box | ASA | 1 | J | rA | It 4 | Sealed box, fires at flank grille |
