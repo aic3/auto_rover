@@ -419,7 +419,7 @@ def test_a_lidar_may_leave_out_its_rate_and_samples(tmp_path):
     assert prof.load_profile(write(tmp_path, "b.yaml", data))["sensors"]["lidar"]["params"] == {"range_min": 0.02, "range_max": 12.0}
 
 
-@pytest.mark.parametrize("key, value", [("range_max", 1e39), ("rate_hz", 1e39), ("rate_hz", 1e-50)])
+@pytest.mark.parametrize("key, value", [("range_max", 1e39), ("range_max", 10**39), ("rate_hz", 1e39), ("rate_hz", 1e-50)])
 def test_a_lidar_value_must_fit_a_32_bit_float(tmp_path, key, value):
     # Unity's LidarSettings reads these as floats: 1e39 becomes infinity and 1e-50 becomes 0.
     data = minimal()

@@ -199,11 +199,11 @@ def _check_lidar_params(name, sensor, errors):
 def _check_optional_params(name, sensor, errors):
     """Check the ToF, IMU and bumper params Unity reads, when they're given.
     Unity's TofSettings, ImuSettings and BumperSettings make the same checks,
-    reading each value as a 64-bit double. We're stricter than Unity in five
-    ways. Unity reads a null as the default, 8.0 as 8 zones, text such as
-    "0.02" as the number, and true as 1.0 for a float param. And it never
-    reads a disabled sensor's params, which we check anyway. We refuse all of
-    those."""
+    reading each number param but zones as a 64-bit double. We're stricter
+    than Unity in five ways. Unity reads a null as the default, 8.0 as 8
+    zones, text such as "0.02" as the number, and true as 1.0 for a float
+    param. And it never reads a disabled sensor's params, which we check
+    anyway. We refuse all of those."""
     where = f"sensor '{name}' params"
     params = _mapping(sensor.get("params"), where, errors)
     for key, unit in OPTIONAL_PARAMS[sensor["type"]]:
@@ -254,9 +254,11 @@ def _mapping(value, key, errors):
 def _float32_positive_finite(value):
     """True if a 32-bit float keeps ``value`` finite and above 0."""
     # Too big for a float, Python 3.13 raises OverflowError, and 3.12 and
-    # older round to infinity. Unity rounds to infinity too.
+    # older round to infinity. Unity rounds to infinity too. We pack float(value)
+    # because 3.13 raises struct.error for a whole number that big, and
+    # _finite() has already checked that float() can hold it.
     try:
-        rounded = struct.unpack("f", struct.pack("f", value))[0]
+        rounded = struct.unpack("f", struct.pack("f", float(value)))[0]
     except OverflowError:
         return False
     return math.isfinite(rounded) and rounded > 0
