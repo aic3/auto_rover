@@ -427,6 +427,8 @@ def with_tof_and_imu():
     data["sensors"]["imu"] = {"type": "imu", "parent": "base_link", "xyz": [0, 0, 0.01], "rpy": [0, 0, 0],
                               "params": {"rate_hz": 100, "gyro_noise_std": 0.005, "accel_noise_std": 0.05,
                                          "orientation_std": 0.02}}
+    data["sensors"]["bumper"] = {"type": "contact", "parent": "base_link", "xyz": [0.1, 0, 0], "rpy": [0, 0, 0],
+                                 "params": {"rate_hz": 20}}
     return data
 
 
@@ -436,15 +438,17 @@ def with_tof_and_imu():
     ("tof", "zones", True, r"params.zones must be 4 \(4x4\) or 8 \(8x8\), got True"),
     ("tof", "zones", None, r"params.zones must be 4 \(4x4\) or 8 \(8x8\), got None"),
     ("tof", "zones", "8", r"params.zones must be 4 \(4x4\) or 8 \(8x8\), got '8' \(text, not a number\)"),
-    ("tof", "fov_deg", 0, "params.fov_deg must be a number of degrees between 0 and 180, got 0"),
-    ("tof", "fov_deg", 180, "params.fov_deg must be a number of degrees between 0 and 180, got 180"),
-    ("tof", "fov_deg", float("nan"), "params.fov_deg must be a number of degrees between 0 and 180, got nan"),
-    ("tof", "fov_deg", True, "params.fov_deg must be a number of degrees between 0 and 180, got True"),
+    ("tof", "fov_deg", 0, "params.fov_deg must be a number of degrees above 0 and below 180, got 0"),
+    ("tof", "fov_deg", 180, "params.fov_deg must be a number of degrees above 0 and below 180, got 180"),
+    ("tof", "fov_deg", float("nan"), "params.fov_deg must be a number of degrees above 0 and below 180, got nan"),
+    ("tof", "fov_deg", True, "params.fov_deg must be a number of degrees above 0 and below 180, got True"),
     ("tof", "range_max", 0, "params.range_max must be a number of meters above 0, got 0"),
     ("tof", "range_max", float("inf"), "params.range_max must be a number of meters above 0, got inf"),
     ("tof", "rate_hz", -15, "params.rate_hz must be a number of hertz above 0, got -15"),
     ("tof", "rate_hz", None, "params.rate_hz must be a number of hertz above 0, got None"),
     ("imu", "rate_hz", 0, "params.rate_hz must be a number of hertz above 0, got 0"),
+    ("bumper", "rate_hz", 0, "params.rate_hz must be a number of hertz above 0, got 0"),
+    ("bumper", "rate_hz", float("inf"), "params.rate_hz must be a number of hertz above 0, got inf"),
     ("imu", "gyro_noise_std", 0, "params.gyro_noise_std must be a number of radians per second above 0, got 0"),
     ("imu", "accel_noise_std", float("nan"),
      "params.accel_noise_std must be a number of meters per second squared above 0, got nan"),
