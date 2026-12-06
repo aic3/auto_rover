@@ -81,6 +81,24 @@ def test_check_ok_asks_directly_when_the_daemon_misses_the_node(tmp_path, what):
     assert result.stdout.strip() == "pass"
 
 
+def test_the_sim_time_check_asks_directly_when_the_daemon_misses_the_node(tmp_path):
+    # CI run 47654762899: the daemon answered "Node not found" for running nodes.
+    answers = {"param get /r/ekf use_sim_time.err": "Node not found\n",
+               "param get /r/ekf use_sim_time --no-daemon": "Boolean value is: True\n"}
+    result = run(tmp_path, 'if check_ok /r/ekf sim_time; then echo pass; else echo fail; fi', answers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "pass"
+
+
+def test_the_sim_time_check_asks_directly_only_when_the_daemon_misses_the_node(tmp_path):
+    # The daemon found the node and it doesn't use sim time, so a direct answer can't overrule it.
+    answers = {"param get /r/ekf use_sim_time": "Boolean value is: False\n",
+               "param get /r/ekf use_sim_time --no-daemon": "Boolean value is: True\n"}
+    result = run(tmp_path, 'if check_ok /r/ekf sim_time; then echo pass; else echo fail; fi', answers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "fail"
+
+
 def test_check_ok_refuses_an_unknown_kind(tmp_path):
     result = run(tmp_path, 'if check_ok /r/x listener; then echo pass; else echo fail; fi')
     assert result.stdout.strip() == "fail"
@@ -138,7 +156,8 @@ def test_report_shows_topic_details_without_an_action_list(tmp_path):
     assert "/r/action_cmd needs a publisher" in err
     assert "/r/ekf doesn't have use_sim_time set" in err
     assert "--- ros2 topic info /r/action_cmd ---" in err
-    assert "--- ros2 param get /r/ekf use_sim_time ---" in err
+    assert "--- ros2 param get /r/ekf use_sim_time --no-daemon ---" in err
+    assert "--- ros2 param get /r/ekf use_sim_time, through the daemon ---" in err
     assert "--- actions ---" not in err
     assert err.rstrip().endswith("--- stand-in clock log ---\nclock log text")
 
