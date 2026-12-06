@@ -33,7 +33,7 @@
 ## Risks
 
 - **`drive.max_speed` and `drive.max_yaw_rate` aren't checked in Python.** Unity's `SkidSteer` refuses a bad value, but `twinrover_navigation/params.py` copies both into the Nav2 controller limits as they are.
-- **The sensor parameters past the pose aren't checked**, such as a lidar's range or a ToF imager's zone count. Neither `validate()` nor the Unity sensor twins in `Runtime/Core/Sensors` check them. Only the drive code, `SkidSteer` and `WheelOdometry`, checks its profile values.
+- **The sensor parameters past the pose aren't checked**, such as a lidar's range or a ToF imager's zone count. `validate()` doesn't check them. (Corrected in 0043: the Unity twins `LidarScan`, `TofGrid` and `ImuModel` do check theirs.)
 
 ## Blocked on the owner
 
