@@ -160,6 +160,10 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
      "sensor 'lidar' params.range_min must be a number of meters at or above 0, got nan"),
     (lambda d: d["sensors"]["lidar"]["params"].update(range_min="0.02"),
      r"sensor 'lidar' params.range_min must be a number of meters at or above 0, got '0.02' \(text, not a number\)"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_min=True),
+     "sensor 'lidar' params.range_min must be a number of meters at or above 0, got True"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_max=float("inf")),
+     "sensor 'lidar' params.range_max must be a number of meters above 0, got inf"),
     (lambda d: d["sensors"]["lidar"]["params"].update(range_max=0), "sensor 'lidar' params.range_max must be a number of meters above 0, got 0"),
     (lambda d: d["sensors"]["lidar"]["params"].update(range_max=float("nan")),
      "sensor 'lidar' params.range_max must be a number of meters above 0, got nan"),
@@ -246,6 +250,15 @@ def test_the_lidar_range_order_waits_for_both_values_to_pass(tmp_path):
         prof.load_profile(write(tmp_path, "p.yaml", data))
     assert "params.range_min must be a number" in str(error.value)
     assert "must be above range_min" not in str(error.value)
+
+
+def test_a_disabled_lidar_still_needs_a_valid_range(tmp_path):
+    # A profile can turn the lidar on later, and the range is checked the same.
+    data = minimal()
+    data["sensors"]["lidar"].update(enabled=False)
+    data["sensors"]["lidar"]["params"]["range_min"] = -0.02
+    with pytest.raises(prof.ProfileError, match="params.range_min must be a number of meters at or above 0, got -0.02"):
+        prof.load_profile(write(tmp_path, "p.yaml", data))
 
 
 def test_a_lidar_may_read_from_0_m(tmp_path):
