@@ -207,28 +207,22 @@ if ! grep -Eq '^[[:space:]]*sec: 4242$' "$echo_log" || ! grep -Eq '^frame_id: ba
 fi
 echo "ok  $profile: a command's header reaches cmd_vel unchanged"
 
-# lifecycle_up.sh brings the EKF back after a crash too. Kill it once and
-# check that it's active again.
+# lifecycle_up.sh brings the EKF and the collision monitor back after a
+# crash. Kill both at once and check that both are active again. Each pattern
+# ends at a space or the end of the command line, so a node whose name only
+# starts the same, such as a later ekf_filter_node_global, isn't killed.
 killed=$SECONDS
-if ! pkill -KILL -f "__node:=ekf_filter_node"; then
-  missing=("/$namespace/ekf_filter_node|active")
-  echo "no ekf_filter_node process to kill" >&2
-  report
-fi
+for node in ekf_filter_node collision_monitor; do
+  if ! pkill -KILL -f "__node:=$node( |\$)"; then
+    missing=("/$namespace/$node|active")
+    echo "no $node process to kill" >&2
+    report
+  fi
+done
 sleep 3
-wait_for "/$namespace/ekf_filter_node|active" || report
-echo "ok  $profile: the EKF came back $((SECONDS - killed)) s after a crash"
-# lifecycle_up.sh brings the collision monitor back after a crash. Kill it
-# once and check that it's active again.
-killed=$SECONDS
-if ! pkill -KILL -f "__node:=collision_monitor"; then
-  missing=("/$namespace/collision_monitor|active")
-  echo "no collision_monitor process to kill" >&2
-  report
-fi
-sleep 3
-wait_for "/$namespace/collision_monitor|active" || report
-echo "ok  $profile: the collision monitor came back $((SECONDS - killed)) s after a crash"
+wait_for "/$namespace/ekf_filter_node|active" "/$namespace/collision_monitor|active" || report
+echo "ok  $profile: the EKF and the collision monitor came back $((SECONDS - killed)) s after a crash"
+
 if [ "$navigation" = true ]; then
   # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
   # brings it back after a crash. Kill it once and check that it does.
