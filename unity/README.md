@@ -41,7 +41,7 @@ unity/
   ```
 - **One twin per sensor type**, matched to the `type` values in the profile. Adding a type means one new twin class.
 - **Coordinate conversion in one place:** Unity is y-up and left-handed, and ROS is z-up and right-handed. Convert with `Core/RosFrames.cs` and nowhere else. It treats angular velocity as an axial vector, so a Unity yaw rate flips sign, which ROS-TCP-Connector's `To<FLU>()` doesn't do.
-- **Commit `.meta` files.** Unity writes a `.meta` file with a GUID beside every asset, and asmdef references and scenes find assets by that GUID. A package used from a git URL ignores any asset without one. None are committed yet, because they need Unity to make them. The first commit from the Unity editor adds them, and from then on every new file gets its `.meta` in the same commit.
+- **Commit `.meta` files.** Unity writes a `.meta` file with a GUID beside every asset, and asmdef references and scenes find assets by that GUID. A package used from a git URL ignores any asset without one. The package's `.meta` files were first committed with the project, after the phase C run in issue #60. From now on, every new file gets its `.meta` in the same commit. `tools/test_unity_meta.py` fails on a missing or orphaned `.meta` and on a GUID used twice.
 - **Engine-free core.** Code that doesn't need UnityEngine goes in `Runtime/Core`, whose asmdef sets `noEngineReferences`. CI's `unity-core` job builds it as Unity would (netstandard2.1, C# 9) and runs its tests:
 
   ```bash
@@ -63,11 +63,11 @@ unity/
 
 ## Driving the twin in Unity
 
-Nobody has run `Runtime/Bridge`, `Runtime/Robot`, `Runtime/Sensors` and `Runtime/World` in Unity yet. CI compiles them against stubs ("Compile check" above), but only Unity shows whether they work. On the first try, work through this list and fix what it finds:
+CI compiles `Runtime/Bridge`, `Runtime/Robot`, `Runtime/Sensors` and `Runtime/World` against stubs ("Compile check" above), but only Unity shows whether they work. The owner's first run of this list, phase C in issue #60, passed on `main` at 8fdaf58 in Unity 6000.3.30f1. Run it again after a change to those folders:
 
 Start with the `twinrover_v1_chassis` profile (`variants/chassis.yaml`), which has the lidar off, so the drive steps don't depend on the lidar twin. With `twinrover_v1` and no scan, the collision monitor stops the rover ([ADR 0005](../docs/adr/0005-collision-monitor-without-a-lidar.md)). Step 7 switches to `twinrover_v1` for the lidar.
 
-1. Create a Unity 6 LTS project named `TwinRoverSim` under `unity/` (the repo doesn't have one yet). Add ROS-TCP-Connector (with `#v0.7.0` on its git URL, see Dependencies) and URDF Importer from their git URLs, then this package from disk. Set Robotics > ROS Settings > Protocol to ROS2. That adds the `ROS2` scripting define, which gives the connector's `HeaderMsg` and `TimeMsg` their ROS 2 fields. The console should show no compile errors.
+1. Open `unity/TwinRoverSim` in Unity 6000.3.30f1 or a later Unity 6. The project already has ROS-TCP-Connector v0.7.0, URDF Importer and this package (from disk) in `Packages/manifest.json`, and the `ROS2` scripting define that Robotics > ROS Settings > Protocol ROS2 adds. That define gives the connector's `HeaderMsg` and `TimeMsg` their ROS 2 fields. The console should show no compile errors. Steps 2 to 8 are already done in its two scenes. `Assets/Scenes/Chassis.unity` has `twinrover_v1_chassis` on a 20 × 20 m floor. `Assets/Scenes/Course.unity` has `twinrover_v1` with `SensorRig`, its colliders on the Ignore Raycast layer, and a `WorldBuilder` for `clutter_s1`. Redo the import after the URDF changes. CI's `profiles-and-urdf` job fails when `Assets/Urdf` no longer matches the profiles.
 2. Render the URDF from a resolved profile, from `ros2_ws/src/twinrover_description`:
    ```bash
    PYTHONPATH=. python3 -m twinrover_description.profile profiles/variants/chassis.yaml --out /tmp/chassis.yaml
@@ -93,4 +93,4 @@ Start with the `twinrover_v1_chassis` profile (`variants/chassis.yaml`), which h
    ```
    In `ros2 topic echo /rover_1/wheel/odom`, `pose.pose.position.x` should grow by about 1 m with `y` near 0, and `twist.twist.linear.x` should read about 0.1 while the rover moves. Each of the four `position` values in `ros2 topic echo /rover_1/joint_states` should grow by about 20 rad (1 m over the 0.05 m wheel radius). If they shrink by about 20, the encoder sign is wrong while the drive's is right, so report it and leave `wheelSign` alone, because it also sets the drive. If they grow by about 1150, Unity reports the joints in degrees. Report any other value far from 20 as you see it. Turn left in place: `twist.twist.angular.z` should be positive. With a course loaded, turn a full circle and compare the yaw in `wheel/odom` with `ground_truth/pose`. The difference is wheel slip, so note it for iteration 1.
 13. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
-14. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.
+14. Commit the `.meta` file Unity makes for any new file in the package, so every checkout gets the same GUIDs.
