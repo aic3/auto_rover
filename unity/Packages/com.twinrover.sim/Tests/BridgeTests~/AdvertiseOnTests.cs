@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Reflection;
 using TwinRover.Sim.Bridge;
 using TwinRover.Sim.Core;
@@ -20,22 +19,23 @@ public class AdvertiseOnTests
         public string RosType => "test_msgs/Unmapped";
     }
 
-    [Fact]
-    public void EveryCoreMessageRegistersTheConnectorTypeWithTheSameName()
+    // Two sets of values, so a line that passes a literal instead of depth or
+    // latch fails one of them.
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(1, false)]
+    public void EveryCoreMessageRegistersTheConnectorTypeWithTheSameName(int depth, bool latch)
     {
-        var types = typeof(IRosMessage).Assembly.GetTypes()
-            .Where(t => typeof(IRosMessage).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract).ToList();
-        Assert.Equal(9, types.Count);
-        foreach (var t in types)
+        foreach (var t in CoreMessages.Types)
         {
             var connection = new ROSConnection();
-            Advertise.MakeGenericMethod(t).Invoke(null, new object[] { connection, "/rover_1/topic", 5, true });
-            var (topic, type, depth, latch) = Assert.Single(connection.Registered);
+            Advertise.MakeGenericMethod(t).Invoke(null, new object[] { connection, "/rover_1/topic", depth, latch });
+            var (topic, type, registeredDepth, registeredLatch) = Assert.Single(connection.Registered);
             var expected = ((IRosMessage)Activator.CreateInstance(t)).RosType;
             Assert.Equal(expected, ((Message)Activator.CreateInstance(type)).RosMessageName);
             Assert.Equal("/rover_1/topic", topic);
-            Assert.Equal(5, depth);
-            Assert.True(latch);
+            Assert.Equal(depth, registeredDepth);
+            Assert.Equal(latch, registeredLatch);
         }
     }
 

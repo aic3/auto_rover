@@ -31,10 +31,7 @@ public class MessageMapTests
     [Fact]
     public void EveryCoreMessageHasAConnectorTypeWithTheSameName()
     {
-        var types = typeof(IRosMessage).Assembly.GetTypes()
-            .Where(t => typeof(IRosMessage).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract).ToList();
-        Assert.Equal(9, types.Count);
-        foreach (var t in types)
+        foreach (var t in CoreMessages.Types)
         {
             var core = (IRosMessage)Activator.CreateInstance(t);
             var ros = MessageMap.ToRos(core);
