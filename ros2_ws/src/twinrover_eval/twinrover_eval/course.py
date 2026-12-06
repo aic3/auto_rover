@@ -29,7 +29,13 @@ from collections import deque
 FORMAT = 1
 RESOLUTION = 0.05      # m per grid cell for clearance checks
 MARGIN = 0.05          # m of extra clearance on top of the robot radius
-MAX_SPAN = 100.0       # m, the most a course's bounds may span on each axis
+# The most a course's bounds may span on each axis, in meters. ClearanceGrid
+# checks every wall and obstacle for each 5 cm cell, and generate builds two
+# grids per course. Measured for check_clearance on one room with 4 walls and
+# 10 posts: 0.2 s at 10 m, 5.1 s at 50 m, and 22.3 s with 656 MB at 100 m.
+# The generator makes at most 10 m. To raise this a lot, limit the cell count
+# (nx * ny) instead.
+MAX_SPAN = 100.0
 SHAPE_KEYS = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}
 
 
@@ -90,6 +96,18 @@ def _check_fields(label, entry, keys, errors):
             errors.append(f"{label}: {key} must be a finite number, got {value!r}")
 
 
+def _check_inside(label, point, good_bounds, errors, keys=None):
+    """Report a point outside the bounds, edges included.
+
+    Call it only once the point's fields are numbers, and pass only the bounds
+    that passed their own checks, so one problem gives one message.
+    """
+    for axis, (lo, hi) in good_bounds.items():
+        if not lo <= point[axis] <= hi:
+            key = (keys or {}).get(axis, axis)
+            errors.append(f"{label}: {key} = {point[axis]:g} is outside bounds.{axis} [{lo:g}, {hi:g}]")
+
+
 def _entries(course, key, errors):
     """The list under `key`, keeping only the entries that are objects."""
     value = course.get(key, [])
@@ -132,10 +150,10 @@ def validate(course, source="course"):
         if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)
                 and lo_hi[0] < lo_hi[1]):
             errors.append(f"bounds.{axis} must be [min, max] with min < max")
-        elif lo_hi[1] - lo_hi[0] > MAX_SPAN:
-            # ClearanceGrid builds a cell every RESOLUTION meters, so a huge span
-            # would take too long or overflow.
-            errors.append(f"bounds.{axis} spans {lo_hi[1] - lo_hi[0]:g} m, more than the {MAX_SPAN:g} m limit")
+        # In floats, since two huge ints can differ by more than a float holds.
+        # That span becomes inf, which is over the limit too.
+        elif (span := float(lo_hi[1]) - float(lo_hi[0])) > MAX_SPAN:
+            errors.append(f"bounds.{axis} spans {span:g} m, more than the {MAX_SPAN:g} m limit")
         else:
             good_bounds[axis] = lo_hi
     for i, obstacle in _entries(course, "obstacles", errors):
@@ -147,7 +165,12 @@ def validate(course, source="course"):
             continue
         _check_fields(f"obstacle {i}", obstacle, need, errors)
     for i, wall in _entries(course, "walls", errors):
+        before = len(errors)
         _check_fields(f"wall {i}", wall, ("x0", "y0", "x1", "y1", "thickness", "height"), errors)
+        if len(errors) == before:
+            for end in ("0", "1"):
+                _check_inside(f"wall {i}", {"x": wall["x" + end], "y": wall["y" + end]}, good_bounds, errors,
+                              keys={"x": "x" + end, "y": "y" + end})
     goals = _entries(course, "goals", errors)
     for label, pose in [("start", course.get("start"))] + [(f"goal {i}", g) for i, g in goals]:
         if not isinstance(pose, dict) or any(k not in pose for k in ("x", "y", "yaw")):
@@ -155,10 +178,8 @@ def validate(course, source="course"):
         else:
             before = len(errors)
             _check_fields(label, pose, ("x", "y", "yaw"), errors)
-            # Only compare numbers with bounds that passed their own check.
-            for axis, (lo, hi) in good_bounds.items():
-                if len(errors) == before and not lo <= pose[axis] <= hi:
-                    errors.append(f"{label}: {axis} = {pose[axis]:g} is outside bounds.{axis} [{lo:g}, {hi:g}]")
+            if len(errors) == before:
+                _check_inside(label, pose, good_bounds, errors)
     if not course.get("goals"):
         errors.append("needs at least one goal")
     if errors:
