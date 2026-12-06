@@ -1,0 +1,81 @@
+name: unity
+
+# The headless Unity smoke test (issue #112, item 6). It opens
+# unity/TwinRoverSim in the batch-mode editor and runs its Play mode tests,
+# which load both scenes without ROS. It needs Unity 6000.3.30f1, about 10 min
+# and a Unity license, so it runs only when the Unity project, the package or
+# the courses change, and when started by hand.
+#
+# The license comes from three repo secrets, set as GameCI's activation guide
+# says for a Personal license: UNITY_LICENSE (the Unity_lic.ulf file),
+# UNITY_EMAIL and UNITY_PASSWORD. Without them, the job skips the test with a
+# warning, so forks and branches from before the secrets still pass.
+
+on:
+  push:
+    paths:
+      - "unity/**"
+      - "ros2_ws/src/twinrover_eval/courses/**"
+      - ".github/workflows/unity.yml"
+  pull_request:
+    paths:
+      - "unity/**"
+      - "ros2_ws/src/twinrover_eval/courses/**"
+      - ".github/workflows/unity.yml"
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    # Same rule as checks.yml: a branch in this repo runs on push, so its pull
+    # request doesn't run the same commit again.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: write   # unity-test-runner posts the results as a check
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Check for the Unity license
+        id: license
+        run: |
+          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No Unity license in this repo's secrets, so the smoke test was skipped (issue #112)"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.license.outputs.present == 'true'
+
+      # The Library folder holds Unity's imported assets. Without it, the first
+      # import takes several minutes.
+      - uses: actions/cache@v4
+        if: steps.license.outputs.present == 'true'
+        with:
+          path: unity/TwinRoverSim/Library
+          key: unity-library-${{ hashFiles('unity/TwinRoverSim/Packages/packages-lock.json', 'unity/TwinRoverSim/ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('unity/TwinRoverSim/Assets/**', 'unity/Packages/**') }}
+          restore-keys: |
+            unity-library-${{ hashFiles('unity/TwinRoverSim/Packages/packages-lock.json', 'unity/TwinRoverSim/ProjectSettings/ProjectVersion.txt') }}-
+
+      # Runs in the editor, not a player build, because WorldBuilder reads the
+      # course from ros2_ws relative to the project folder. The whole checkout
+      # is mounted, so that path and the package at unity/Packages resolve.
+      - name: Run the Play mode smoke test
+        if: steps.license.outputs.present == 'true'
+        uses: game-ci/unity-test-runner@v4
+        with:
+          projectPath: unity/TwinRoverSim
+          testMode: playmode
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Unity smoke test results
+          artifactsPath: unity-test-results
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.license.outputs.present == 'true'
+        with:
+          name: unity-test-results
+          path: unity-test-results
