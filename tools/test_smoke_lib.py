@@ -15,9 +15,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIB = ROOT / "ros2_ws" / "scripts" / "smoke_lib.sh"
 
 # The fake ros2 prints the file named after its arguments, with "/" and " "
-# turned into "_", and prints nothing if there's no such file.
+# turned into "_", and prints nothing if there's no such file. A key ending in
+# ".err" goes to stderr instead.
 FAKE_ROS2 = """#!/bin/bash
 f="$FAKE_ROS2_DIR/$(printf %s "$*" | tr '/ ' '__')"
+[ -f "$f.err" ] && cat "$f.err" >&2
 [ -f "$f" ] && cat "$f"
 exit 0
 """
@@ -62,11 +64,21 @@ TOPIC = "Type: geometry_msgs/msg/TwistStamped\nPublisher count: {}\nSubscription
     ("/r/cmd_vel", "TwistStamped", "topic info /r/cmd_vel", "Type: geometry_msgs/msg/Twist\n", False),
     # No answer at all, as when the node or topic doesn't exist.
     ("/r/ekf", "active", "lifecycle get /r/other", "active [3]\n", False),
+    # Only the daemon's answer counts when it lists the node.
+    ("/r/ekf", "active", "lifecycle get /r/ekf --no-daemon", "active [3]\n", False),
 ])
 def test_check_ok(tmp_path, name, what, args, answer, passes):
     result = run(tmp_path, f'if check_ok "{name}" "{what}"; then echo pass; else echo fail; fi', {args: answer})
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == ("pass" if passes else "fail")
+
+
+@pytest.mark.parametrize("what", ["active", "configured"])
+def test_check_ok_asks_directly_when_the_daemon_misses_the_node(tmp_path, what):
+    answers = {"lifecycle get /r/bt.err": "Node not found\n", "lifecycle get /r/bt --no-daemon": "active [3]\n"}
+    result = run(tmp_path, f'if check_ok /r/bt {what}; then echo pass; else echo fail; fi', answers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "pass"
 
 
 def test_check_ok_refuses_an_unknown_kind(tmp_path):
@@ -110,8 +122,9 @@ def test_report_shows_action_details_for_a_missing_action(tmp_path):
     assert err.count("--- actions ---") == 1
     assert "--- ros2 action info /r/follow_path ---" in err
     assert "--- ros2 action info /r/navigate_to_pose ---" in err
-    assert "--- ros2 lifecycle get /r/bt ---" in err
-    assert "--- ros2 lifecycle get /r/ekf ---" in err
+    assert "--- ros2 lifecycle get /r/bt --no-daemon ---" in err
+    assert "--- ros2 lifecycle get /r/bt, through the daemon ---" in err
+    assert "--- ros2 lifecycle get /r/ekf --no-daemon ---" in err
     assert "ros2 topic info" not in err
     assert err.rstrip().endswith("launch log text")
     assert "clock log" not in err
