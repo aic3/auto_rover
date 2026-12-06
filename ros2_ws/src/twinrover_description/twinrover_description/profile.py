@@ -78,8 +78,9 @@ def validate(profile, source="profile"):
     if profile.get("environment") not in ENVIRONMENTS:
         errors.append(f"environment must be one of {ENVIRONMENTS}")
     geometry = _mapping(profile.get("geometry"), "geometry", errors)
+    geometry_errors = len(errors)
     for key in REQUIRED_GEOMETRY:
-        _check_length(geometry, key, "geometry", errors)
+        _check_positive(geometry, key, "geometry", "meters", errors)
     for box, keys in REQUIRED_GEOMETRY_BOXES.items():
         if box not in geometry:
             errors.append(f"geometry missing '{box}'")
@@ -88,13 +89,12 @@ def validate(profile, source="profile"):
         sizes = _mapping(geometry[box], f"geometry.{box}", errors)
         if len(errors) == before:   # a null box still reports each missing size
             for key in keys:
-                _check_length(sizes, key, f"geometry.{box}", errors)
+                _check_positive(sizes, key, f"geometry.{box}", "meters", errors)
+    if len(errors) == geometry_errors:   # the fit checks need every value to be good
+        _check_geometry_fits(geometry, errors)
     mass = _mapping(profile.get("mass"), "mass", errors)
     for key in REQUIRED_MASSES:
-        if key not in mass:
-            errors.append(f"mass missing '{key}'")
-        elif not _positive_finite(mass[key]):
-            errors.append(f"mass.{key} must be a number of kilograms above 0, got {mass[key]!r}")
+        _check_positive(mass, key, "mass", "kilograms", errors)
     for name, sensor in _mapping(profile.get("sensors"), "sensors", errors).items():
         if not isinstance(sensor, dict):
             errors.append(f"sensor '{name}' must be a mapping, got {sensor!r}")
@@ -122,11 +122,23 @@ def validate(profile, source="profile"):
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
 
 
-def _check_length(section, key, where, errors):
+def _check_positive(section, key, where, unit, errors):
     if key not in section:
         errors.append(f"{where} missing '{key}'")
     elif not _positive_finite(section[key]):
-        errors.append(f"{where}.{key} must be a number of meters above 0, got {section[key]!r}")
+        errors.append(f"{where}.{key} must be a number of {unit} above 0, got {section[key]!r}")
+
+
+def _check_geometry_fits(g, errors):
+    """Checks between values that are each fine alone, so the URDF gets no negative sizes."""
+    # chassis.xacro sizes the body's collision box and inertia by shell top minus ground clearance.
+    top = g["shell"]["z_bottom"] + g["shell"]["height"]
+    if not top > g["ground_clearance"]:
+        errors.append(f"geometry.shell.z_bottom + geometry.shell.height ({top!r}) must be above "
+                      f"geometry.ground_clearance ({g['ground_clearance']!r})")
+    # Wheels narrower than the track, or the left and right wheels overlap.
+    if not g["track"] > g["wheel_width"]:
+        errors.append(f"geometry.track ({g['track']!r}) must be above geometry.wheel_width ({g['wheel_width']!r})")
 
 
 def _mapping(value, key, errors):

@@ -148,6 +148,11 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["geometry"].update(lid_thickness=float("inf")), "geometry.lid_thickness must be a number of meters above 0, got inf"),
     (lambda d: d["geometry"]["tub"].update(height=float("nan")), "geometry.tub.height must be a number of meters above 0, got nan"),
     (lambda d: d["geometry"]["shell"].update(z_bottom=True), "geometry.shell.z_bottom must be a number of meters above 0, got True"),
+    (lambda d: d["geometry"].update(ground_clearance=0.2),
+     r"geometry.shell.z_bottom \+ geometry.shell.height \(0.122\) must be above geometry.ground_clearance \(0.2\)"),
+    (lambda d: d["geometry"].update(ground_clearance=0.25, shell={"length": 0.2, "width": 0.17, "height": 0.125, "z_bottom": 0.125}),
+     r"geometry.shell.z_bottom \+ geometry.shell.height \(0.25\) must be above geometry.ground_clearance \(0.25\)"),
+    (lambda d: d["geometry"].update(track=0.036), r"geometry.track \(0.036\) must be above geometry.wheel_width \(0.036\)"),
     (lambda d: d.update(mass=2.6), "mass must be a mapping, got 2.6"),
     (lambda d: d.update(mass=None), "mass missing 'body'"),
     (lambda d: d["mass"].pop("wheel"), "mass missing 'wheel'"),
@@ -169,6 +174,15 @@ def test_validation_names_the_problem(tmp_path, change, message):
 def test_encoder_counts_may_be_null_or_fractional(tmp_path, counts):
     data = minimal(drive={"encoder_counts_per_wheel_rev": counts})
     assert prof.load_profile(write(tmp_path, "p.yaml", data))["drive"]["encoder_counts_per_wheel_rev"] == counts
+
+
+def test_the_fit_checks_wait_for_each_value_to_pass(tmp_path):
+    data = minimal()
+    data["geometry"]["shell"]["height"] = "0.06"
+    with pytest.raises(prof.ProfileError) as error:
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+    assert "geometry.shell.height must be a number of meters above 0" in str(error.value)
+    assert "must be above geometry.ground_clearance" not in str(error.value)
 
 
 def test_a_box_that_isnt_a_mapping_gets_one_error(tmp_path):
