@@ -45,11 +45,11 @@ check_ok() {
   grep -Eq "^[[:space:]]*$pattern" <<<"$info"
 }
 
-# Run the given checks until they all pass or SMOKE_WAIT_S seconds go by
-# (90 by default), leaving any that
-# never passed in `missing`. Each pass re-runs only the checks still missing.
-# A check can take up to 10 s when a service doesn't answer, so the loop stops
-# at a deadline instead of after a count of passes.
+# Run the given checks until they all pass or SMOKE_WAIT_S seconds go by (90
+# by default), leaving any that never passed in `missing`. Each pass re-runs
+# only the checks still missing. A check can take up to 10 s when a service
+# doesn't answer, so the loop stops at a deadline instead of after a count of
+# passes.
 wait_for() {
   local deadline=$((SECONDS + ${SMOKE_WAIT_S:-90})) check still
   missing=("$@")

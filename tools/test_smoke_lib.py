@@ -47,6 +47,7 @@ TOPIC = "Type: geometry_msgs/msg/TwistStamped\nPublisher count: {}\nSubscription
     ("/r/ekf", "active", "lifecycle get /r/ekf", "active [3]\n", True),
     ("/r/ekf", "active", "lifecycle get /r/ekf", "inactive [2]\n", False),
     ("/r/bt", "configured", "lifecycle get /r/bt", "inactive [2]\n", True),
+    ("/r/bt", "configured", "lifecycle get /r/bt", "activating [6]\n", True),
     ("/r/bt", "configured", "lifecycle get /r/bt", "unconfigured [1]\n", False),
     ("/r/ekf", "sim_time", "param get /r/ekf use_sim_time", "Boolean value is: True\n", True),
     ("/r/ekf", "sim_time", "param get /r/ekf use_sim_time", "Boolean value is: False\n", False),
@@ -89,16 +90,18 @@ def test_wait_for_leaves_the_failing_checks_in_missing(tmp_path):
     assert result.stdout.strip() == "missing /r/cmd_vel|publisher"
 
 
-def report(tmp_path, missing):
+def report(tmp_path, missing, sim_time=False):
     (tmp_path / "launch.log").write_text("launch log text\n")
+    (tmp_path / "clock.log").write_text("clock log text\n")
     checks = " ".join(f'"{m}"' for m in missing)
-    script = (f'profile=test.yaml log="{tmp_path / "launch.log"}" sim_time=false clock_log=/dev/null; '
-              f'missing=({checks}); report')
+    script = (f'profile=test.yaml log="{tmp_path / "launch.log"}" clock_log="{tmp_path / "clock.log"}" '
+              f'sim_time={"true" if sim_time else "false"}; missing=({checks}); report')
     return run(tmp_path, script)
 
 
 def test_report_shows_action_details_for_a_missing_action(tmp_path):
-    result = report(tmp_path, ["/r/bt|configured", "/r/follow_path|action", "/r/navigate_to_pose|action"])
+    result = report(tmp_path, ["/r/ekf|active", "/r/bt|configured", "/r/follow_path|action",
+                               "/r/navigate_to_pose|action"])
     assert result.returncode == 1
     err = result.stderr
     assert "FAIL  test.yaml:" in err
@@ -108,16 +111,20 @@ def test_report_shows_action_details_for_a_missing_action(tmp_path):
     assert "--- ros2 action info /r/follow_path ---" in err
     assert "--- ros2 action info /r/navigate_to_pose ---" in err
     assert "--- ros2 lifecycle get /r/bt ---" in err
+    assert "--- ros2 lifecycle get /r/ekf ---" in err
     assert "ros2 topic info" not in err
     assert err.rstrip().endswith("launch log text")
+    assert "clock log" not in err
 
 
 def test_report_shows_topic_details_without_an_action_list(tmp_path):
-    result = report(tmp_path, ["/r/cmd_vel|publisher", "/r/ekf|sim_time"])
+    # The topic name holds "action", so only the check kind can add the action list.
+    result = report(tmp_path, ["/r/action_cmd|publisher", "/r/ekf|sim_time"], sim_time=True)
     assert result.returncode == 1
     err = result.stderr
-    assert "/r/cmd_vel needs a publisher" in err
+    assert "/r/action_cmd needs a publisher" in err
     assert "/r/ekf doesn't have use_sim_time set" in err
-    assert "--- ros2 topic info /r/cmd_vel ---" in err
+    assert "--- ros2 topic info /r/action_cmd ---" in err
     assert "--- ros2 param get /r/ekf use_sim_time ---" in err
     assert "--- actions ---" not in err
+    assert err.rstrip().endswith("--- stand-in clock log ---\nclock log text")
