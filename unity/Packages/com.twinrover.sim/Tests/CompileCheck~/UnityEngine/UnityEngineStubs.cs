@@ -121,6 +121,8 @@ namespace UnityEngine
         public ArticulationReducedSpace jointVelocity { get; set; }
         public ArticulationReducedSpace driveForce { get; set; }
         public float sleepThreshold { get; set; }
+        public int solverIterations { get; set; }
+        public int solverVelocityIterations { get; set; }
         public ArticulationJointType jointType { get; set; }
         public bool isRoot => false;
         public void TeleportRoot(Vector3 position, Quaternion rotation) { }

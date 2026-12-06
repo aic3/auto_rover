@@ -21,11 +21,12 @@ namespace TwinRover.Sim.Robot
         // We raised the 1 N·m cap to 4 N·m after the owner's PR 85 run. It
         // made no measurable difference, and nor did 8 or 16 (PR 107 runs).
         // What held the rover back on straight runs was sleep and the wheel
-        // colliders, fixed in Init and MakeRound. Turning in place still
-        // stalls, with the wheels near 23 of 116 deg/s, whatever the damping
-        // and limit. We keep 4 N·m, which is a placeholder either way.
+        // colliders, and for turning in place the solver iterations, all set
+        // in Init. We keep 4 N·m, which is a placeholder either way.
         public const float Damping = 2.0f;       // N·m per rad/s
         public const float ForceLimit = 4.0f;    // N·m per wheel, a placeholder for the stall torque
+
+        public const int SolverIterations = 32, SolverVelocityIterations = 16;
 
         [Tooltip("Log each wheel's target, speed and driveForce once a second, to check the drive in a run (PR 107 review, F1)")]
         public bool logWheelDrive;
@@ -51,7 +52,20 @@ namespace TwinRover.Sim.Robot
             // In phase C that froze the wheels, so twinrover_v1 never started
             // at 0.1 m/s (PR 107 comment). A rover that gets commands at any
             // moment shouldn't sleep, so we turn it off for the whole rover.
-            foreach (var body in GetComponentsInChildren<ArticulationBody>()) body.sleepThreshold = 0;
+            //
+            // Unity's default 6 position and 1 velocity solver iterations were
+            // too few for four wheels scrubbing sideways. The rover couldn't
+            // turn in place, and the wheels ran 3 deg/s off target. With 32
+            // and 16 in the project settings, the chassis spun at 0.97 rad/s
+            // when told 1.0, and the offset was gone (PR 107 comment). PhysX
+            // takes an articulation's iterations from its root, so we set them
+            // on every body here rather than in the project settings.
+            foreach (var body in GetComponentsInChildren<ArticulationBody>())
+            {
+                body.sleepThreshold = 0;
+                body.solverIterations = SolverIterations;
+                body.solverVelocityIterations = SolverVelocityIterations;
+            }
             subscription = bridge.Subscribe<TwistStampedMsg>(RosNames.Resolve(profile.Namespace, "cmd_vel"), Qos.Default, OnCommand);
         }
 
