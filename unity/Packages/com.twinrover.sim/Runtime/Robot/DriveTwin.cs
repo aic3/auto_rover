@@ -51,13 +51,25 @@ namespace TwinRover.Sim.Robot
             command = new DriveCommand(SkidSteer.FromProfile(profile));
             foreach (var body in leftWheels) MakeVelocityDrive(body);
             foreach (var body in rightWheels) MakeVelocityDrive(body);
+            // PhysX puts a still articulation to sleep below Unity's default
+            // sleepThreshold of 0.005, and a new drive target doesn't wake it.
+            // In phase C that froze the wheels, so twinrover_v1 never started
+            // at 0.1 m/s (PR 107 comment). A rover that gets commands at any
+            // moment shouldn't sleep, so we turn it off for the whole rover.
+            foreach (var body in GetComponentsInChildren<ArticulationBody>()) body.sleepThreshold = 0;
             subscription = bridge.Subscribe<TwistStampedMsg>(RosNames.Resolve(profile.Namespace, "cmd_vel"), Qos.Default, OnCommand);
         }
 
-        // Stiffness 0 so nothing pulls the wheel back to an angle.
+        // Stiffness 0 so nothing pulls the wheel back to an angle. The drive
+        // type is set to Force so PhysX uses our damping and force limit.
+        // Unity's Target and Velocity types work out their own gains from the
+        // wheel's inertia, about 2e-4 kg·m², which would explain why the
+        // torque in phase C stayed at 0.03 to 0.12 N·m whatever damping and
+        // force limit we set (PR 107 comment).
         static void MakeVelocityDrive(ArticulationBody body)
         {
             var d = body.xDrive;
+            d.driveType = ArticulationDriveType.Force;
             d.stiffness = 0;
             d.target = 0;
             d.damping = Damping;
@@ -90,7 +102,7 @@ namespace TwinRover.Sim.Robot
             if (logWheelDrive && Time.time - lastWheelLogAt >= 1f)
             {
                 lastWheelLogAt = Time.time;
-                Debug.Log($"wheel drive at {SimClock.Now}: {WheelLine(leftWheels)} {WheelLine(rightWheels)}");
+                Debug.Log($"wheel drive at {SimClock.Now}, drive type {leftWheels[0].xDrive.driveType}: {WheelLine(leftWheels)} {WheelLine(rightWheels)}");
             }
         }
 

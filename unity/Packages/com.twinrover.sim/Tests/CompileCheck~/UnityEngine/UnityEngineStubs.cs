@@ -98,7 +98,13 @@ namespace UnityEngine
 
     [Flags] public enum HideFlags { None = 0, HideInHierarchy = 1, HideInInspector = 2, DontSaveInEditor = 4, NotEditable = 8 }
 
-    public struct ArticulationDrive { public float stiffness, damping, forceLimit, target, targetVelocity; }
+    public enum ArticulationDriveType { Force, Acceleration, Target, Velocity }
+
+    public struct ArticulationDrive
+    {
+        public float stiffness, damping, forceLimit, target, targetVelocity;
+        public ArticulationDriveType driveType;
+    }
 
     public enum ArticulationJointType { FixedJoint, PrismaticJoint, RevoluteJoint, SphericalJoint }
 
@@ -114,6 +120,7 @@ namespace UnityEngine
         public ArticulationReducedSpace jointPosition { get; set; }
         public ArticulationReducedSpace jointVelocity { get; set; }
         public ArticulationReducedSpace driveForce { get; set; }
+        public float sleepThreshold { get; set; }
         public ArticulationJointType jointType { get; set; }
         public bool isRoot => false;
         public void TeleportRoot(Vector3 position, Quaternion rotation) { }
