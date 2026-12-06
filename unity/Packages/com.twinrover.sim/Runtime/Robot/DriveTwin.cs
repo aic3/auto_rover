@@ -16,14 +16,21 @@ namespace TwinRover.Sim.Robot
         //
         // We first read damping as per deg/s and set 0.05. Phase C (issue #60)
         // showed it acts per rad/s: a wheel 116 deg/s (2 rad/s) off target got
-        // about 0.1 N·m, which can't scrub the tires sideways to turn in place.
-        // Turning in place needs about 0.3 N·m per wheel (3.2 kg, friction 0.6,
-        // wheels 0.12 m from the center, 0.05 m radius), and starting at
-        // 0.1 m/s needed more than 0.1 N·m. With 2 N·m per rad/s, a wheel
-        // reaches the cap at 0.5 rad/s (29 deg/s) off target, so the drive
-        // holds the commanded rate until the motor runs out of torque.
+        // about 0.1 N·m. At 2 N·m per rad/s, the same wheel asks for 4 N·m.
+        //
+        // The 1 N·m cap that went with it was still too low. On the owner's PC
+        // (PR 85 comment), the chassis profile couldn't turn in place at
+        // 1.0 rad/s, twinrover_v1 didn't start at 0.1 m/s, and 0.5 m/s reached
+        // 450 of 573 deg/s. We raise the cap to 4 N·m, so a wheel gets the full
+        // damping torque up to 2 rad/s (115 deg/s) off target.
+        //
+        // By our estimate even 1 N·m (20 N of push per wheel at the 0.05 m
+        // radius) is more than the tires can grip on a 3.2 kg rover at
+        // friction 0.6, so it should have turned. If 4 N·m still can't, the
+        // limit is somewhere else, such as the friction or shape of the wheel
+        // colliders the importer makes, and the next run should look there.
         public const float Damping = 2.0f;       // N·m per rad/s
-        public const float ForceLimit = 1.0f;    // N·m per wheel, a placeholder for the stall torque
+        public const float ForceLimit = 4.0f;    // N·m per wheel, a placeholder for the stall torque
 
         ArticulationBody[] leftWheels, rightWheels;
         float wheelSign = 1f;
