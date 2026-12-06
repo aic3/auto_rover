@@ -112,6 +112,8 @@ namespace UnityEngine
     {
         public ArticulationDrive xDrive { get; set; }
         public ArticulationReducedSpace jointPosition { get; set; }
+        public ArticulationReducedSpace jointVelocity { get; set; }
+        public ArticulationReducedSpace driveForce { get; set; }
         public ArticulationJointType jointType { get; set; }
         public bool isRoot => false;
         public void TeleportRoot(Vector3 position, Quaternion rotation) { }

@@ -32,7 +32,11 @@ namespace TwinRover.Sim.Robot
         public const float Damping = 2.0f;       // N·m per rad/s
         public const float ForceLimit = 4.0f;    // N·m per wheel, a placeholder for the stall torque
 
+        [Tooltip("Log each wheel's target, speed and drive torque once a second, to check the drive in a run (PR 107 review, F1)")]
+        public bool logWheelDrive;
+
         ArticulationBody[] leftWheels, rightWheels;
+        float lastWheelLogAt = float.NegativeInfinity;
         float wheelSign = 1f;
         DriveCommand command;
         System.IDisposable subscription;
@@ -83,6 +87,23 @@ namespace TwinRover.Sim.Robot
             var rates = command.WheelRates(SimClock.Now);
             SetRate(leftWheels, rates.Left);
             SetRate(rightWheels, rates.Right);
+            if (logWheelDrive && Time.time - lastWheelLogAt >= 1f)
+            {
+                lastWheelLogAt = Time.time;
+                Debug.Log($"wheel drive at {SimClock.Now}: {WheelLine(leftWheels)} {WheelLine(rightWheels)}");
+            }
+        }
+
+        // Target and speed in deg/s, torque in N·m, as Unity reports them.
+        static string WheelLine(ArticulationBody[] bodies)
+        {
+            var parts = new string[bodies.Length];
+            for (var i = 0; i < bodies.Length; i++)
+            {
+                var b = bodies[i];
+                parts[i] = $"{b.name} target {b.xDrive.targetVelocity:F0} speed {b.jointVelocity[0] * Mathf.Rad2Deg:F0} torque {b.driveForce[0]:F2}";
+            }
+            return string.Join(", ", parts);
         }
 
         void SetRate(ArticulationBody[] bodies, double radiansPerSecond)
