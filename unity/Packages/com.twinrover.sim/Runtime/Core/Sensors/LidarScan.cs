@@ -30,16 +30,18 @@ namespace TwinRover.Sim.Core.Sensors
             };
             foreach (var arc in spec.Param("masked_angles_deg", new double[0][]))
             {
-                if (arc.Length != 2)
-                    throw new ProfileException($"sensors.{spec.Name}.params.masked_angles_deg: each entry is [from, to] in degrees");
+                // A NaN or infinite angle wraps to NaN, so the arc would mask nothing.
+                if (arc.Length != 2 || !double.IsFinite(arc[0]) || !double.IsFinite(arc[1]))
+                    throw new ProfileException($"sensors.{spec.Name}.params.masked_angles_deg: each entry is [from, to] in finite degrees");
                 s.Masked.Add((arc[0], arc[1]));
             }
             // Written so a NaN fails each test. LidarTwin's PeriodicSchedule would
             // refuse a NaN or infinite rate too, but without naming the sensor.
             if (s.Samples < 2 || !Finite(s.RateHz) || !(s.RateHz > 0) || !(s.RangeMin >= 0) ||
-                !Finite(s.RangeMax) || !(s.RangeMax > s.RangeMin))
+                !Finite(s.RangeMax) || !(s.RangeMax > s.RangeMin) || !Finite(s.NoiseStd) || !(s.NoiseStd >= 0))
                 throw new ProfileException($"sensors.{spec.Name}.params: a lidar needs samples_per_scan >= 2, " +
-                                           "a finite rate_hz above 0, and 0 <= range_min < range_max with range_max finite");
+                                           "a finite rate_hz above 0, 0 <= range_min < range_max with range_max finite, " +
+                                           "and a finite noise_std at or above 0");
             return s;
         }
 
