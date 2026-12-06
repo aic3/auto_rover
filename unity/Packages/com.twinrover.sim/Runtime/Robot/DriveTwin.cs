@@ -72,10 +72,18 @@ namespace TwinRover.Sim.Robot
 
         // The importer gives each wheel a convex mesh collider, which is a
         // polygon in profile, not a circle. In phase C it held twinrover_v1
-        // still at 0.1 m/s and kept 0.5 m/s at 0.38 m/s. A sphere of the wheel
-        // radius rolls like the real tire: 0.1 m/s for 10 s went 0.976 m, and
-        // 0.5 m/s reached 0.497 m/s (PR 107 comment). It is wider than the
-        // tire, but the articulation doesn't collide a wheel with base_link.
+        // still at 0.1 m/s and kept the chassis at 0.38 m/s when told 0.5. A
+        // sphere of the wheel radius rolls like the real tire: twinrover_v1
+        // went 0.976 m in 10 s at 0.1 m/s, and the chassis reached 0.497 m/s
+        // (PR 107 comment). The articulation doesn't collide a wheel with
+        // base_link, its parent.
+        //
+        // The trade-off: the sphere is 0.1 m wide where the tire is 0.036 m,
+        // so the sim rover is 0.302 m wide at axle height against the
+        // 0.238 m footprint that Nav2 and the course clearance use. A wheel
+        // can touch a post the real rover would miss, and BumperTwin counts
+        // that. It only makes the gate stricter. Check it before the first
+        // gate run (PR 107 review, F2).
         static void MakeRound(ArticulationBody body, double radius)
         {
             foreach (var c in body.GetComponentsInChildren<Collider>()) c.enabled = false;

@@ -49,7 +49,8 @@
       <xacro:sensor_visual type="${type}"/>
       <!-- A token mass, since the sensors' real mass is in mass.body. Without an
            inertial, Unity's URDF Importer makes the link 1 kg with 1 kg·m² of
-           inertia, which added 5 kg to twinrover_v1 in phase C (PR 107). -->
+           inertia, which added 7 kg to twinrover_v1's 7 sensor links in phase C
+           (PR 107). -->
       <xacro:box_inertia m="0.01" x="0.02" y="0.02" z="0.02"/>
     </link>
     <joint name="${name}_joint" type="fixed">
