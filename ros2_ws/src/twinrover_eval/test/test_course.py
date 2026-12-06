@@ -39,10 +39,39 @@ def test_dumps_is_stable():
     ({"start": {"x": 0, "y": 0}}, "start needs x, y and yaw"),
     ({"obstacles": [{"shape": "cone", "x": 1, "y": 1}]}, "shape must be"),
     ({"obstacles": [{"shape": "box", "x": 1, "y": 1, "yaw": 0}]}, "missing 'size'"),
+    # Wrong shapes are reported, not raised as AttributeError or TypeError.
+    ({"bounds": [0, 4]}, "bounds must be an object"),
+    ({"bounds": {"x": ["0", 4], "y": [0, 3]}}, "bounds.x"),
+    ({"bounds": {"x": [0, True], "y": [0, 3]}}, "bounds.x"),
+    ({"bounds": {"x": [0, float("nan")], "y": [0, 3]}}, "bounds.x"),
+    # inf compares fine, so only the finite check catches it.
+    ({"bounds": {"x": [0, float("inf")], "y": [0, 3]}}, "bounds.x"),
+    # JSON reads a long digit string as an int too big for a float.
+    ({"bounds": {"x": [0, int("1" * 400)], "y": [0, 3]}}, "bounds.x"),
+    ({"bounds": {"x": [-int("1" * 400), 4], "y": [0, 3]}}, "bounds.x"),
+    ({"walls": {"x0": 0}}, "walls must be a list"),
+    ({"walls": [None]}, "wall 0 must be an object, got None"),
+    ({"obstacles": ["box"]}, "obstacle 0 must be an object, got 'box'"),
+    ({"obstacles": [{"shape": ["box"], "x": 1, "y": 1}]}, r"shape must be 'box' or 'cylinder', got \['box'\]"),
+    ({"obstacles": [{"shape": {}, "x": 1, "y": 1}]}, "shape must be 'box' or 'cylinder', got {}"),
+    ({"goals": [{"x": 1, "y": 1, "yaw": 0}, [3, 1, 0]]}, r"goal 1 must be an object, got \[3, 1, 0\]"),
+    ({"goals": "home"}, "goals must be a list"),
 ])
 def test_validation_names_the_problem(change, message):
     with pytest.raises(crs.CourseError, match=message):
         crs.validate(open_room(**change))
+
+
+@pytest.mark.parametrize("course", [[], None, "room"])
+def test_a_course_that_is_not_an_object_is_reported(course):
+    with pytest.raises(crs.CourseError, match="a course must be an object"):
+        crs.validate(course)
+
+
+def test_a_bad_entry_is_reported_once():
+    with pytest.raises(crs.CourseError) as error:
+        crs.validate(open_room(goals=[7]))
+    assert str(error.value).count("goal 0") == 1
 
 
 def test_load_rejects_a_bad_file(tmp_path):

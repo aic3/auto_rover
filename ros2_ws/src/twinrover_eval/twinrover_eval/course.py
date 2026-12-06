@@ -29,6 +29,7 @@ from collections import deque
 FORMAT = 1
 RESOLUTION = 0.05      # m per grid cell for clearance checks
 MARGIN = 0.05          # m of extra clearance on top of the robot radius
+SHAPE_KEYS = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}
 
 
 class CourseError(ValueError):
@@ -55,7 +56,37 @@ def save(course, path):
         handle.write(dumps(course))
 
 
+def _number(value):
+    """A finite int or float. bool is an int in Python, but `true` as a bound is a typo, not 1."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # JSON reads a long digit string as an int, and one above about
+        # 1.8e308 can't convert to a float. profile.py does the same.
+        return False
+
+
+def _entries(course, key, errors):
+    """The list under `key`, keeping only the entries that are objects."""
+    value = course.get(key, [])
+    if not isinstance(value, list):
+        errors.append(f"{key} must be a list, got {value!r}")
+        return []
+    label = {"walls": "wall", "obstacles": "obstacle", "goals": "goal"}[key]
+    kept = []
+    for i, entry in enumerate(value):
+        if isinstance(entry, dict):
+            kept.append((i, entry))
+        else:
+            errors.append(f"{label} {i} must be an object, got {entry!r}")
+    return kept
+
+
 def validate(course, source="course"):
+    if not isinstance(course, dict):
+        raise CourseError(f"{source}:\n  - a course must be an object, got {course!r}")
     errors = []
     for key in ("format", "name", "bounds", "walls", "obstacles", "start", "goals"):
         if key not in course:
@@ -63,20 +94,26 @@ def validate(course, source="course"):
     if course.get("format") != FORMAT:
         errors.append(f"format must be {FORMAT}, got {course.get('format')!r}")
     bounds = course.get("bounds", {})
+    if not isinstance(bounds, dict):
+        errors.append(f"bounds must be an object, got {bounds!r}")
+        bounds = {}
     for axis in ("x", "y"):
         lo_hi = bounds.get(axis)
-        if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and lo_hi[0] < lo_hi[1]):
+        if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)
+                and lo_hi[0] < lo_hi[1]):
             errors.append(f"bounds.{axis} must be [min, max] with min < max")
-    for i, obstacle in enumerate(course.get("obstacles", [])):
+    for i, obstacle in _entries(course, "obstacles", errors):
         shape = obstacle.get("shape")
-        need = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}.get(shape)
+        # Only a string can name a shape. A list or object can't be a dict key.
+        need = SHAPE_KEYS.get(shape) if isinstance(shape, str) else None
         if need is None:
             errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {shape!r}")
             continue
         errors += [f"obstacle {i}: missing '{k}'" for k in need if k not in obstacle]
-    for i, wall in enumerate(course.get("walls", [])):
+    for i, wall in _entries(course, "walls", errors):
         errors += [f"wall {i}: missing '{k}'" for k in ("x0", "y0", "x1", "y1", "thickness", "height") if k not in wall]
-    for label, pose in [("start", course.get("start"))] + [(f"goal {i}", g) for i, g in enumerate(course.get("goals", []))]:
+    goals = _entries(course, "goals", errors)
+    for label, pose in [("start", course.get("start"))] + [(f"goal {i}", g) for i, g in goals]:
         if not isinstance(pose, dict) or any(k not in pose for k in ("x", "y", "yaw")):
             errors.append(f"{label} needs x, y and yaw")
     if not course.get("goals"):
