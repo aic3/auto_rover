@@ -55,3 +55,6 @@ Thumbs.db
 !unity/Packages/*/Tests/*~/**/*.csproj
 unity/Packages/*/Tests/*~/**/bin/
 unity/Packages/*/Tests/*~/**/obj/
+tools/sim_demo/bin/
+tools/sim_demo/obj/
+tools/sim_demo/out/

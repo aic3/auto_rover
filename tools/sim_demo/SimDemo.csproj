@@ -1,0 +1,14 @@
+<!-- The sim demo: drives TwinRover.Sim.Core through the iteration-0 courses without Unity.
+     See README.md for how to run it. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../unity/Packages/com.twinrover.sim/Tests/Core~/TwinRover.Sim.Core.csproj" />
+  </ItemGroup>
+</Project>
