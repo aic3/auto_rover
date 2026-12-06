@@ -59,6 +59,13 @@ def test_dumps_is_stable():
     # Field values, not just their presence.
     ({"format": True}, "format must be 1, got True"),
     ({"format": 1.0}, "format must be 1, got 1.0"),
+    ({"name": ""}, "name must be a non-empty string, got ''"),
+    ({"name": 5}, "name must be a non-empty string, got 5"),
+    ({"bounds": {"x": [0, 1e308], "y": [0, 3]}}, "bounds.x spans 1e\\+308 m, more than the 100 m limit"),
+    ({"bounds": {"x": [0, 4], "y": [-60, 60.5]}}, "bounds.y spans 120.5 m"),
+    ({"start": {"x": -0.1, "y": 1.5, "yaw": 0}}, r"start: x = -0.1 is outside bounds.x \[0, 4\]"),
+    ({"goals": [{"x": 3.4, "y": 1.5, "yaw": 0}, {"x": 1, "y": 50, "yaw": 0}]}, r"goal 1: y = 50 is outside bounds.y \[0, 3\]"),
+    ({"start": {"x": 1e308, "y": 1.5, "yaw": 0}}, "start: x = 1e\\+308 is outside bounds.x"),
     ({"goals": [{"x": "1", "y": 1, "yaw": 0}]}, "goal 0: x must be a finite number, got '1'"),
     ({"start": {"x": 0.6, "y": 1.5, "yaw": float("inf")}}, "start: yaw must be a finite number"),
     ({"start": {"x": 0.6, "y": None, "yaw": 0}}, "start: y must be a finite number, got None"),
@@ -97,6 +104,17 @@ def test_good_obstacles_pass():
         {"shape": "box", "x": 1, "y": 1, "yaw": -0.5, "size": [0.4, 0.3, 0.6]},
         {"shape": "cylinder", "x": 2, "y": 2, "radius": 0.15, "height": 0.6},
     ]))
+
+
+def test_a_pose_on_the_bounds_and_a_100_m_span_pass():
+    crs.validate(open_room(bounds={"x": [0, 100], "y": [0, 3]}, start={"x": 0, "y": 3, "yaw": 0}))
+
+
+def test_a_pose_is_not_compared_with_bad_bounds():
+    # bounds.x is already wrong, so the start isn't also reported as outside it.
+    with pytest.raises(crs.CourseError) as error:
+        crs.validate(open_room(bounds={"x": [4, 0], "y": [0, 3]}))
+    assert "outside" not in str(error.value)
 
 
 def test_load_rejects_a_bad_file(tmp_path):

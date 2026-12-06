@@ -29,6 +29,7 @@ from collections import deque
 FORMAT = 1
 RESOLUTION = 0.05      # m per grid cell for clearance checks
 MARGIN = 0.05          # m of extra clearance on top of the robot radius
+MAX_SPAN = 100.0       # m, the most a course's bounds may span on each axis
 SHAPE_KEYS = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}
 
 
@@ -117,15 +118,26 @@ def validate(course, source="course"):
     fmt = course.get("format")
     if type(fmt) is not int or fmt != FORMAT:
         errors.append(f"format must be {FORMAT}, got {fmt!r}")
+    # Unity's Course.cs needs a non-empty string, and generate uses it as a file name.
+    name = course.get("name")
+    if "name" in course and not (isinstance(name, str) and name):
+        errors.append(f"name must be a non-empty string, got {name!r}")
     bounds = course.get("bounds", {})
     if not isinstance(bounds, dict):
         errors.append(f"bounds must be an object, got {bounds!r}")
         bounds = {}
+    good_bounds = {}
     for axis in ("x", "y"):
         lo_hi = bounds.get(axis)
         if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)
                 and lo_hi[0] < lo_hi[1]):
             errors.append(f"bounds.{axis} must be [min, max] with min < max")
+        elif lo_hi[1] - lo_hi[0] > MAX_SPAN:
+            # ClearanceGrid builds a cell every RESOLUTION meters, so a huge span
+            # would take too long or overflow.
+            errors.append(f"bounds.{axis} spans {lo_hi[1] - lo_hi[0]:g} m, more than the {MAX_SPAN:g} m limit")
+        else:
+            good_bounds[axis] = lo_hi
     for i, obstacle in _entries(course, "obstacles", errors):
         shape = obstacle.get("shape")
         # Only a string can name a shape. A list or object can't be a dict key.
@@ -141,7 +153,12 @@ def validate(course, source="course"):
         if not isinstance(pose, dict) or any(k not in pose for k in ("x", "y", "yaw")):
             errors.append(f"{label} needs x, y and yaw")
         else:
+            before = len(errors)
             _check_fields(label, pose, ("x", "y", "yaw"), errors)
+            # Only compare numbers with bounds that passed their own check.
+            for axis, (lo, hi) in good_bounds.items():
+                if len(errors) == before and not lo <= pose[axis] <= hi:
+                    errors.append(f"{label}: {axis} = {pose[axis]:g} is outside bounds.{axis} [{lo:g}, {hi:g}]")
     if not course.get("goals"):
         errors.append("needs at least one goal")
     if errors:

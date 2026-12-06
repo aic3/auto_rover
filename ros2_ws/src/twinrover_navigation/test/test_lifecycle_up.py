@@ -129,7 +129,6 @@ exit 0
     assert elapsed > 3
 
 
-
 def test_counts_an_activate_that_finishes_after_the_deadline(tmp_path):
     # SECONDS counts whole seconds, so a 2 s limit can leave only about 1 s.
     # An activate that takes 1.5 s then always outlasts the deadline, as a slow
