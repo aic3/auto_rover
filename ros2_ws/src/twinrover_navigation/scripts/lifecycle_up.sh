@@ -15,7 +15,8 @@
 # change_state service can stay in the ROS graph until its lease runs out, and
 # a reply can also be lost while DDS discovery catches up, so we retry instead
 # of waiting. Stops when process PID exits (its replacement gets its own run),
-# or after 120 s (LIFECYCLE_UP_TIMEOUT).
+# or after 120 s (LIFECYCLE_UP_TIMEOUT). Passes are 1 s apart
+# (LIFECYCLE_UP_POLL_S), and 4 times that while it waits for another node.
 #
 # With a third argument, the node is only activated once that node is active.
 # bt_navigator needs it: loading its tree needs the planner's is_path_valid
@@ -79,6 +80,11 @@ node="$1"
 pid="${2:-}"
 after="${3:-}"
 limit="${LIFECYCLE_UP_TIMEOUT:-120}"
+poll="${LIFECYCLE_UP_POLL_S:-1}"
+# Anything but a plain number would make every sleep fail, so the loop would
+# run with no pause at all.
+case "$poll" in ""|*[!0-9.]*|*.*.*|.) echo "$node: LIFECYCLE_UP_POLL_S=$poll isn't a number of seconds, so passes are 1 s apart"; poll=1 ;; esac
+slow_poll="$(awk -v p="$poll" 'BEGIN { print 4 * p }')"
 deadline=$((SECONDS + limit))
 waiting=""
 seen=""
@@ -106,7 +112,7 @@ while [ "$SECONDS" -lt "$deadline" ]; do
         # Each pass starts ros2 CLI processes, and the wait has no limit, so
         # poll slower. The deadline moves after the sleep, so it never lapses
         # while we wait.
-        sleep 4
+        sleep "$slow_poll"
         deadline=$((SECONDS + limit))
         continue
       else
@@ -115,7 +121,7 @@ while [ "$SECONDS" -lt "$deadline" ]; do
         lifecycle set "$node" activate
       fi ;;
   esac
-  sleep 1
+  sleep "$poll"
 done
 # A transition sent on the last pass can finish after the deadline. SECONDS
 # counts whole seconds, so a short limit can lapse during that pass's sleep.
