@@ -30,6 +30,7 @@ def minimal(**overrides):
             "lid_thickness": 0.004, "shell": {"length": 0.2, "width": 0.17, "height": 0.06, "z_bottom": 0.062},
         },
         "mass": {"body": 2.6, "wheel": 0.15},
+        "drive": {"max_speed": 0.6, "max_yaw_rate": 2.0},
         "sensors": {
             "lidar": {"type": "lidar_2d", "parent": "base_link", "xyz": [0, 0, 0.1], "rpy": [0, 0, 0]},
         },
@@ -131,13 +132,21 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["sensors"]["lidar"].update(rpy=[0, 0, float("nan")]), r"sensor 'lidar' rpy must be a list of 3 finite numbers, got \[0, 0, nan\]"),
     (lambda d: d["sensors"]["lidar"].update(rpy=[0, float("-inf"), 0]), r"rpy must be a list of 3 finite numbers, got \[0, -inf, 0\]"),
     (lambda d: d["sensors"]["lidar"].update(rpy=[10 ** 400, 0, 0]), "rpy must be a list of 3 finite numbers"),
-    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": 0}), "encoder_counts_per_wheel_rev must be a number above 0"),
-    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": -1440}), "got -1440"),
-    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": float("inf")}), "got inf"),
-    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": float("nan")}), "got nan"),
-    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": True}), "got True"),
-    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": "1.44e3"}), r"got '1\.44e3' \(text, not a number\)"),
-    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": 10 ** 400}), "encoder_counts_per_wheel_rev must be a number above 0"),
+    (lambda d: d["drive"].update(encoder_counts_per_wheel_rev=0), "encoder_counts_per_wheel_rev must be a number above 0"),
+    (lambda d: d["drive"].update(encoder_counts_per_wheel_rev=-1440), "got -1440"),
+    (lambda d: d["drive"].update(encoder_counts_per_wheel_rev=float("inf")), "got inf"),
+    (lambda d: d["drive"].update(encoder_counts_per_wheel_rev=float("nan")), "got nan"),
+    (lambda d: d["drive"].update(encoder_counts_per_wheel_rev=True), "got True"),
+    (lambda d: d["drive"].update(encoder_counts_per_wheel_rev="1.44e3"), r"got '1\.44e3' \(text, not a number\)"),
+    (lambda d: d["drive"].update(encoder_counts_per_wheel_rev=10 ** 400), "encoder_counts_per_wheel_rev must be a number above 0"),
+    (lambda d: d.pop("drive"), "drive missing 'max_speed'"),
+    (lambda d: d["drive"].pop("max_yaw_rate"), "drive missing 'max_yaw_rate'"),
+    (lambda d: d["drive"].update(max_speed=-0.6), "drive.max_speed must be a number of meters per second above 0, got -0.6"),
+    (lambda d: d["drive"].update(max_speed=0), "drive.max_speed must be a number of meters per second above 0, got 0"),
+    (lambda d: d["drive"].update(max_speed=float("nan")), "drive.max_speed must be a number of meters per second above 0, got nan"),
+    (lambda d: d["drive"].update(max_yaw_rate="2.0"),
+     r"drive.max_yaw_rate must be a number of radians per second above 0, got '2.0' \(text, not a number\)"),
+    (lambda d: d["drive"].update(max_yaw_rate=float("inf")), "drive.max_yaw_rate must be a number of radians per second above 0, got inf"),
     (lambda d: d.update(drive=1440), "drive must be a mapping, got 1440"),
     (lambda d: d.update(drive=[1440]), r"drive must be a mapping, got \[1440\]"),
     (lambda d: d.update(geometry=0.2), "geometry must be a mapping, got 0.2"),
@@ -151,7 +160,7 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["geometry"].update(shell=0.2), "geometry.shell must be a mapping, got 0.2"),
     (lambda d: d["geometry"].update(wheel_radius=0), "geometry.wheel_radius must be a number of meters above 0, got 0"),
     (lambda d: d["geometry"].update(track=-0.202), "geometry.track must be a number of meters above 0, got -0.202"),
-    (lambda d: d["geometry"].update(wheelbase="0.14"), "geometry.wheelbase must be a number of meters above 0, got '0.14'"),
+    (lambda d: d["geometry"].update(wheelbase="0.14"), r"geometry.wheelbase must be a number of meters above 0, got '0.14' \(text, not a number\)"),
     (lambda d: d["geometry"].update(lid_thickness=float("inf")), "geometry.lid_thickness must be a number of meters above 0, got inf"),
     (lambda d: d["geometry"]["tub"].update(height=float("nan")), "geometry.tub.height must be a number of meters above 0, got nan"),
     (lambda d: d["geometry"]["shell"].update(z_bottom=True), "geometry.shell.z_bottom must be a number of meters above 0, got True"),
@@ -165,7 +174,7 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["mass"].pop("wheel"), "mass missing 'wheel'"),
     (lambda d: d["mass"].update(body=0), "mass.body must be a number of kilograms above 0, got 0"),
     (lambda d: d["mass"].update(wheel=-0.15), "mass.wheel must be a number of kilograms above 0, got -0.15"),
-    (lambda d: d["mass"].update(body="2.6"), "mass.body must be a number of kilograms above 0, got '2.6'"),
+    (lambda d: d["mass"].update(body="2.6"), r"mass.body must be a number of kilograms above 0, got '2.6' \(text, not a number\)"),
     (lambda d: d["mass"].update(wheel=float("nan")), "mass.wheel must be a number of kilograms above 0, got nan"),
     (lambda d: d["mass"].update(body=float("inf")), "mass.body must be a number of kilograms above 0, got inf"),
     (lambda d: d["mass"].update(body=True), "mass.body must be a number of kilograms above 0, got True"),
@@ -179,7 +188,8 @@ def test_validation_names_the_problem(tmp_path, change, message):
 
 @pytest.mark.parametrize("counts", [None, 1440, 1440.5])
 def test_encoder_counts_may_be_null_or_fractional(tmp_path, counts):
-    data = minimal(drive={"encoder_counts_per_wheel_rev": counts})
+    data = minimal()
+    data["drive"]["encoder_counts_per_wheel_rev"] = counts
     assert prof.load_profile(write(tmp_path, "p.yaml", data))["drive"]["encoder_counts_per_wheel_rev"] == counts
 
 

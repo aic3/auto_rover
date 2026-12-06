@@ -31,6 +31,7 @@ REQUIRED_KEYS = ("schema_version", "name", "namespace", "environment", "geometry
 REQUIRED_GEOMETRY = ("wheel_radius", "wheel_width", "wheelbase", "track", "ground_clearance", "lid_thickness")
 REQUIRED_GEOMETRY_BOXES = {"tub": ("length", "width", "height"), "shell": ("length", "width", "height", "z_bottom")}
 REQUIRED_SENSOR_KEYS = ("type", "parent", "xyz", "rpy")
+DRIVE_LIMITS = (("max_speed", "meters per second"), ("max_yaw_rate", "radians per second"))
 # In kilograms. The URDF's inertia macros and Unity's MassSpec read both.
 REQUIRED_MASSES = ("body", "wheel")
 
@@ -114,6 +115,10 @@ def validate(profile, source="profile"):
     # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()
     # in the Unity package checks the same rule.
     drive = _mapping(profile.get("drive"), "drive", errors)
+    # twinrover_navigation caps Nav2's speeds at these, and Unity's SkidSteer
+    # refuses a value that isn't above 0 and finite.
+    for key, unit in DRIVE_LIMITS:
+        _check_positive(drive, key, "drive", unit, errors)
     counts = drive.get("encoder_counts_per_wheel_rev")
     if counts is not None and not _positive_finite(counts):
         errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{_text_hint(counts)}")
@@ -125,7 +130,7 @@ def _check_positive(section, key, where, unit, errors):
     if key not in section:
         errors.append(f"{where} missing '{key}'")
     elif not _positive_finite(section[key]):
-        errors.append(f"{where}.{key} must be a number of {unit} above 0, got {section[key]!r}")
+        errors.append(f"{where}.{key} must be a number of {unit} above 0, got {section[key]!r}{_text_hint(section[key])}")
 
 
 def _check_geometry_fits(g, errors):
