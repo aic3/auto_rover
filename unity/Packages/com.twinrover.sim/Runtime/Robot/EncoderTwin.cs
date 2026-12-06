@@ -28,11 +28,12 @@ namespace TwinRover.Sim.Robot
         /// <param name="wheelBodies">The wheels in WheelOdometry.JointNames order.</param>
         public void Init(IRosBridge rosBridge, RobotProfile profile, ArticulationBody[] wheelBodies, float sign)
         {
+            // jointType is the authored setting, so it's valid before the
+            // articulation joins the physics scene, unlike jointPosition.dofCount.
             foreach (var body in wheelBodies)
-                if (body.jointPosition.dofCount != 1)
+                if (body.jointType != ArticulationJointType.RevoluteJoint)
                 {
-                    Debug.LogError($"{body.name}: expected a revolute wheel joint with 1 degree of freedom, " +
-                                   $"got {body.jointPosition.dofCount}, so no encoder twin");
+                    Debug.LogError($"{body.name}: the wheel joint is a {body.jointType}, not a RevoluteJoint, so no encoder twin");
                     enabled = false;
                     return;
                 }
