@@ -68,6 +68,12 @@ def test_dumps_is_stable():
     ({"start": {"x": 1e308, "y": 1.5, "yaw": 0}}, "start: x = 1e\\+308 is outside bounds.x"),
     # Two huge ints differ by more than a float holds, so the span is inf.
     ({"bounds": {"x": [-10**308, 10**308], "y": [0, 3]}}, "bounds.x spans inf m"),
+    # Floats near 1e20 are 16384 apart, so a float span would round this to 0.
+    ({"bounds": {"x": [10**20, 10**20 + 1000], "y": [0, 3]}}, "bounds.x spans 1000 m"),
+    ({"bounds": {"x": [10**308, 10**308 + 10**9], "y": [0, 3]}}, "bounds.x spans 1e\\+09 m"),
+    # A text wall end gets its own error, not a TypeError from the bounds check.
+    ({"walls": [{"x0": "1", "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}]},
+     "wall 0: x0 must be a finite number, got '1'"),
     ({"walls": [{"x0": -10**308, "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}]},
      r"wall 0: x0 = -1e\+308 is outside bounds.x \[0, 4\]"),
     ({"walls": [{"x0": 0, "y0": 0, "x1": 4, "y1": 3.5, "thickness": 0.1, "height": 0.5}]},

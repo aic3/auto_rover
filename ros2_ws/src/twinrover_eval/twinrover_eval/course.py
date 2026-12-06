@@ -150,10 +150,15 @@ def validate(course, source="course"):
         if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)
                 and lo_hi[0] < lo_hi[1]):
             errors.append(f"bounds.{axis} must be [min, max] with min < max")
-        # In floats, since two huge ints can differ by more than a float holds.
-        # That span becomes inf, which is over the limit too.
-        elif (span := float(lo_hi[1]) - float(lo_hi[0])) > MAX_SPAN:
-            errors.append(f"bounds.{axis} spans {span:g} m, more than the {MAX_SPAN:g} m limit")
+        # Compare the exact span: rounding two big ints to floats first can lose
+        # their difference. Convert only to print it, since two huge ints can
+        # differ by more than a float holds.
+        elif (span := lo_hi[1] - lo_hi[0]) > MAX_SPAN:
+            try:
+                shown = f"{float(span):g}"
+            except OverflowError:
+                shown = "inf"
+            errors.append(f"bounds.{axis} spans {shown} m, more than the {MAX_SPAN:g} m limit")
         else:
             good_bounds[axis] = lo_hi
     for i, obstacle in _entries(course, "obstacles", errors):
