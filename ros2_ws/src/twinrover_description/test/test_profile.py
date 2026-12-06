@@ -558,15 +558,31 @@ def test_unmeasured_tolerances_are_undef_and_measured_ones_are_numbers(tmp_path)
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), "0.2", True])
 def test_a_tolerance_must_be_a_finite_number_or_null(tmp_path, value):
+    # load_profile() is what --check runs, so a bad fit fails there, not only in --cad (PR 108 review, F1).
     data = minimal(materials={"tolerances": {"PLA": {"hole_offset": value}}})
     with pytest.raises(prof.ProfileError, match="materials.tolerances.PLA.hole_offset must be a finite number"):
-        prof.cad_profiles(write(tmp_path, "p.yaml", data).parent)
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+
+
+@pytest.mark.parametrize("tolerances, message", [
+    ({"PLA": [0.2, 0.1]}, "materials.tolerances.PLA must be a mapping"),
+    ([0.2], "materials.tolerances must be a mapping"),
+])
+def test_tolerances_must_be_mappings(tmp_path, tolerances, message):
+    data = minimal(materials={"tolerances": tolerances})
+    with pytest.raises(prof.ProfileError, match=re.escape(message)):
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+
+
+def test_materials_must_be_a_mapping(tmp_path):
+    with pytest.raises(prof.ProfileError, match="materials must be a mapping"):
+        prof.load_profile(write(tmp_path, "p.yaml", minimal(materials="PLA")))
 
 
 def test_a_name_openscad_cant_read_is_refused(tmp_path):
     data = minimal(materials={"tolerances": {"PETG-CF": {"hole_offset": 0.2}}})
-    with pytest.raises(prof.ProfileError, match="'tol_PETG-CF_hole_offset' can't be an OpenSCAD variable name"):
-        prof.cad_profiles(write(tmp_path, "p.yaml", data).parent)
+    with pytest.raises(prof.ProfileError, match="'tol_PETG-CF_hole_offset', which can't be an OpenSCAD variable name"):
+        prof.load_profile(write(tmp_path, "p.yaml", data))
 
 
 def test_writing_cad_params_removes_only_stale_generated_ones(tmp_path):
@@ -575,8 +591,9 @@ def test_writing_cad_params_removes_only_stale_generated_ones(tmp_path):
     out.mkdir()
     (out / "renamed_away.scad").write_text(prof.CAD_HEADER + "x = 1;\n")
     (out / "mine.scad").write_text("// a hand-written file: must survive\n")
+    (out / "latin1.scad").write_bytes("// caf\xe9\n".encode("latin-1"))   # not UTF-8: must survive, not crash
     prof.write_cad_params(tmp_path / "profiles", out)
-    assert sorted(p.name for p in out.iterdir()) == ["a.scad", "mine.scad"]
+    assert sorted(p.name for p in out.iterdir()) == ["a.scad", "latin1.scad", "mine.scad"]
 
 
 def test_cad_takes_one_profiles_directory(tmp_path, capsys):

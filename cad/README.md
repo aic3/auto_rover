@@ -1,6 +1,6 @@
 # CAD
 
-Parametric CAD for every printed part, plus print-ready exports. Work starts in iteration 1; iteration 0 only needs the tolerance coupons.
+Parametric CAD for every printed part, plus print-ready exports. Parts are written in OpenSCAD ([ADR 0008](../docs/adr/0008-openscad-for-part-cad.md)). Work starts in iteration 1; iteration 0 only needs the tolerance coupons.
 
 ## Layout
 
@@ -11,7 +11,7 @@ cad/
   parts/
     P01_tub/
       README.md            What it is, joints it uses, print orientation, current revision
-      src/                 CAD source (FreeCAD, build123d or Onshape export)
+      src/                 OpenSCAD source (ADR 0008)
       export/
         P01_tub_rA_PLA.3mf
         P01_tub_rB_ASA.3mf

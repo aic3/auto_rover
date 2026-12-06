@@ -144,8 +144,27 @@ def validate(profile, source="profile"):
     counts = drive.get("encoder_counts_per_wheel_rev")
     if counts is not None and not _positive_finite(counts):
         errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{_text_hint(counts)}")
+    _check_tolerances(profile, errors)
     if errors:
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
+
+
+def _check_tolerances(profile, errors):
+    """materials.tolerances maps each material to its fits, in mm, each a finite number or null (not measured yet).
+
+    The CAD params write each fit as an OpenSCAD variable named
+    tol_<material>_<fit>, so a NaN or text would reach every part that includes
+    them, and each name must be one OpenSCAD can read.
+    """
+    materials = _mapping(profile.get("materials"), "materials", errors)
+    for material, fits in _mapping(materials.get("tolerances"), "materials.tolerances", errors).items():
+        for key, value in _mapping(fits, f"materials.tolerances.{material}", errors).items():
+            name = f"tol_{material}_{key}"
+            if not _SCAD_NAME.match(name):
+                errors.append(f"materials.tolerances.{material}.{key} gives {name!r}, which can't be an OpenSCAD variable name")
+            if value is not None and not _finite(value):
+                errors.append(f"materials.tolerances.{material}.{key} must be a finite number of mm or null, "
+                              f"got {value!r}{_text_hint(value)}")
 
 
 def _check_positive(section, key, where, unit, errors):
@@ -418,7 +437,8 @@ def _is_generated(path):
     return isinstance(data, dict) and "profile_path" in data
 
 
-# Where the part CAD reads its shared numbers: include <../../params/<name>.scad>.
+# Where the part CAD reads its shared numbers. A part in cad/parts/<ID>/src/ reads
+# them with include <../../../params/<name>.scad>.
 CAD_PARAMS = "cad/params"
 CAD_HEADER = "// Generated from the robot profile by twinrover_description.profile --cad. Don't edit.\n"
 _SCAD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
@@ -482,9 +502,7 @@ def cad_params(profile, relative):
     put("rigid_material", materials.get("rigid"))
     put("flexible_material", materials.get("flexible"))
     for material, fits in sorted((materials.get("tolerances") or {}).items()):
-        for key, value in sorted((fits or {}).items()):
-            if value is not None and not _finite(value):
-                raise ProfileError(f"materials.tolerances.{material}.{key} must be a finite number of mm or null, got {value!r}")
+        for key, value in sorted((fits or {}).items()):   # validate() checked each value
             put(_scad_name("tol", material, key), value)
     lines.append("")
     lines.append("// Sensor poses in base_link: xyz in mm, rpy in degrees.")
@@ -516,10 +534,17 @@ def write_cad_params(directory, out_dir):
     out.mkdir(parents=True, exist_ok=True)
     params = cad_profiles(directory)
     for stale in out.glob("*.scad"):
-        if stale.name not in params and stale.read_text(encoding="utf-8").startswith(CAD_HEADER):
+        if stale.name not in params and _is_generated_scad(stale):
             stale.unlink()
     for name, text in params.items():
         (out / name).write_text(text, encoding="utf-8")
+
+
+def _is_generated_scad(path):
+    try:
+        return path.read_bytes().startswith(CAD_HEADER.encode("utf-8"))
+    except OSError:
+        return False
 
 
 def write_resolved(path, out_path):
