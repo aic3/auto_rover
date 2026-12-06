@@ -19,7 +19,7 @@
   - It converts an int too big for a long by parsing its digits, since Newtonsoft's own conversion turns 10^26 into 9.999999999999999E+25.
   - Both readers check the 1000 m limit before min < max.
   - Python prints an int above 1e15 as a float.
-- `test_course.py` gains 42 tests and `WorldTests.cs` gains 60. The new tests caught 5 planted mutants in `Course.cs`, 6 in `StrictJson.cs` and 5 in `course.py`.
+- `test_course.py` gains 42 tests and `WorldTests.cs` gains 60. The new tests caught 7 planted mutants in `Course.cs`, 6 in `StrictJson.cs` and 7 in `course.py`.
 - Tests on fe6dd34 in CI (run 47611597557): all 6 jobs passed. 283 Python tests passed and 3 skipped, 72 tool tests passed and 5 skipped, 286 dotnet Core tests and 15 Bridge tests passed, 6 coupon tests passed in the `cad` job, and the compile check built with 0 errors. The ROS 2 build job ran 290 tests with 2 skipped and 0 failures, then passed bringup.
 - Review: one review and three re-reviews, 5 findings, all resolved.
   - F1 (issue): `StrictJson` recursed with no depth limit, so about 50,000 levels of `[` crashed the process. Fixed with `MaxDepth` 64.
