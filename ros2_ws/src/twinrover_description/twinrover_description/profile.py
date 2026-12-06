@@ -86,8 +86,21 @@ def validate(profile, source="profile"):
             value = sensor.get(key)
             if value is not None and (not isinstance(value, list) or len(value) != 3):
                 errors.append(f"sensor '{name}' {key} must be a list of 3 numbers")
+    # Unity's encoder twin rounds each wheel angle down to whole counts. A gear
+    # ratio can make the count fractional, so any finite number above 0 is fine.
+    # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()
+    # in the Unity package checks the same rule.
+    counts = (profile.get("drive") or {}).get("encoder_counts_per_wheel_rev")
+    if counts is not None and not _positive_finite(counts):
+        errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}")
     if errors:
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
+
+
+def _positive_finite(value):
+    # bool is an int in Python, but "true" counts per rev is a typo, not 1.
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value) and value > 0)
 
 
 def load_profile(path):
