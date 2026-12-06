@@ -56,7 +56,7 @@ namespace TwinRover.Sim.Robot
                 // ros2_control's diff drive controller does, so a source that
                 // forgets to stamp is noticed without a warning every command.
                 warnedZeroStamp = true;
-                Debug.LogWarning("cmd_vel: a zero stamp, used as now. Stamp commands on the ROS clock (ADR 0007). Warning once");
+                Debug.LogWarning("cmd_vel has a zero stamp, so the drive uses it as now. Stamp commands on the ROS clock (ADR 0007). This warning shows once.");
             }
         }
 
