@@ -92,7 +92,7 @@ namespace UnityEngine
 
     public static class Resources { public static T Load<T>(string path) where T : Object => null; }
 
-    public class TextAsset : Object { public string text => ""; }
+    public class TextAsset : Object { public string text => ""; public byte[] bytes => new byte[0]; }
 
     public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube, Plane, Quad }
 

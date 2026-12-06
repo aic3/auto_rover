@@ -3,6 +3,7 @@
 import copy
 import json
 import math
+import pathlib
 
 import pytest
 
@@ -72,16 +73,19 @@ def test_dumps_is_stable():
     ({"goals": [{"x": 3.4, "y": 1.5, "yaw": 0}, {"x": 1, "y": 50, "yaw": 0}]}, r"goal 1: y = 50 is outside bounds.y \[0, 3\]"),
     ({"start": {"x": 1e308, "y": 1.5, "yaw": 0}}, "start: x = 1e\\+308 is outside bounds.x"),
     # Huge ints are refused for their size, before their span is worked out.
-    ({"bounds": {"x": [-10**308, 10**308], "y": [0, 3]}}, r"bounds.x = \[-1000+, 1000+\] goes past"),
+    ({"bounds": {"x": [-10**308, 10**308], "y": [0, 3]}}, r"bounds.x = \[-1e\+308, 1e\+308\] goes past"),
     # Far from the origin, floats are too coarse for the grid: near 1e20 they
-    # are 16384 apart, and a 6 m room there read as blocked.
-    ({"bounds": {"x": [10**20, 10**20 + 6], "y": [0, 3]}}, r"bounds.x = \[100000000000000000000, 100000000000000000006\] goes past"),
+    # are 16384 apart, and a 6 m room there read as blocked. An int above 1e15
+    # prints as a float, as Course.cs prints it.
+    ({"bounds": {"x": [10**20, 10**20 + 6], "y": [0, 3]}}, r"bounds.x = \[1e\+20, 1e\+20\] goes past"),
+    # The limit comes before min < max, so these get the limit message.
+    ({"bounds": {"x": [2000, 1000], "y": [0, 3]}}, r"bounds.x = \[2000, 1000\] goes past"),
     ({"bounds": {"x": [10**308, 10**308 + 10**9], "y": [0, 3]}}, "bounds.x = .* goes past"),
     # A text wall end gets its own error, not a TypeError from the bounds check.
     ({"walls": [{"x0": "1", "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}]},
      "wall 0: x0 must be a finite number, got '1'"),
     ({"walls": [{"x0": -10**308, "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}]},
-     r"wall 0: x0 = -1000+ is outside bounds.x \[0, 4\]"),
+     r"wall 0: x0 = -1e\+308 is outside bounds.x \[0, 4\]"),
     ({"walls": [{"x0": 0, "y0": 0, "x1": 4, "y1": 3.5, "thickness": 0.1, "height": 0.5}]},
      r"wall 0: y1 = 3.5 is outside bounds.y \[0, 3\]"),
     ({"goals": [{"x": "1", "y": 1, "yaw": 0}]}, "goal 0: x must be a finite number, got '1'"),
@@ -154,6 +158,76 @@ def test_a_missing_name_is_reported_once():
     with pytest.raises(crs.CourseError) as error:
         crs.validate(room)
     assert str(error.value).count("name") == 1
+
+
+CASES = pathlib.Path(__file__).parent / "course_cases"
+
+
+@pytest.mark.parametrize("path", sorted(CASES.glob("*.json")), ids=lambda p: p.stem)
+def test_shared_course_cases(path):
+    # Unity's WorldTests.cs runs the same files through Course.FromJson.
+    if path.stem.startswith("good_"):
+        crs.load(path)
+        return
+    with pytest.raises(crs.CourseError) as error:
+        crs.load(path)
+    assert ("not valid JSON" in str(error.value)) == path.stem.startswith("syntax_")
+
+
+def test_there_are_shared_course_cases_of_each_kind():
+    stems = [p.stem for p in CASES.glob("*.json")]
+    for prefix in ("good_", "bad_", "syntax_"):
+        assert any(s.startswith(prefix) for s in stems), prefix
+    assert all(s.startswith(("good_", "bad_", "syntax_")) for s in stems), stems
+
+
+def _deep(levels):
+    outer = inner = []
+    for _ in range(levels):
+        inner.append([])
+        inner = inner[0]
+    return outer
+
+
+@pytest.mark.parametrize("where", ["course", "bounds", "walls entry", "goal x"])
+def test_a_deeply_nested_value_is_reported_without_overflowing(where):
+    # Python 3.14's json.load parses 100,000 levels, so validate gets them.
+    # Printing the whole value in the message used to overflow the stack.
+    deep = _deep(100000)
+    course = {"course": lambda: deep, "bounds": lambda: open_room(bounds=deep),
+              "walls entry": lambda: open_room(walls=[deep]),
+              "goal x": lambda: open_room(goals=[{"x": deep, "y": 1, "yaw": 0}])}[where]()
+    # A whole course that isn't an object is named by its type.
+    shown = "got list" if where == "course" else r"\[\[\[\[\.\.\.\]\]\]\]"
+    with pytest.raises(crs.CourseError, match=shown):
+        crs.validate(course)
+
+
+def test_a_long_value_is_shortened_in_the_message():
+    with pytest.raises(crs.CourseError) as error:
+        crs.validate(open_room(name=10**400))
+    assert len(str(error.value)) < 200
+
+
+@pytest.mark.parametrize("levels, refused", [(62, False), (63, True)])
+def test_load_counts_objects_toward_the_nesting_limit(tmp_path, levels, refused):
+    # The course is level 1, and "extra" holds levels + 1 nested objects, so
+    # 62 reaches depth 64 and 63 reaches 65.
+    room = json.dumps(open_room())
+    path = tmp_path / "objects.json"
+    path.write_text(room[:-1] + ', "extra": ' + '{"a": ' * levels + "{}" + "}" * levels + "}")
+    if refused:
+        with pytest.raises(crs.CourseError, match="nested more than 64 deep"):
+            crs.load(path)
+    else:
+        crs.load(path)
+
+
+def test_load_reports_very_deep_nesting_as_a_course_error(tmp_path):
+    path = tmp_path / "deep.json"
+    path.write_text("[" * 100000 + "]" * 100000)
+    with pytest.raises(crs.CourseError, match="not valid JSON"):
+        crs.load(path)
 
 
 def test_load_rejects_a_bad_file(tmp_path):

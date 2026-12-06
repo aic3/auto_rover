@@ -24,6 +24,7 @@ so the gate runner sends goals converted with `to_start_frame`.
 
 import json
 import math
+import reprlib
 from collections import deque
 
 FORMAT = 1
@@ -40,6 +41,10 @@ MAX_SPAN = 100.0
 # floats, and far from the origin they are too coarse for 5 cm cells: a 6 m room
 # at x = 1e20 reads as blocked. The generator puts every course in [0, 10] m.
 MAX_COORD = 1000.0
+# The deepest a course file may nest lists and objects, the course itself
+# counting as 1. Same as StrictJson.MaxDepth in Unity, which is Newtonsoft's
+# limit. Python's json can parse far deeper, and how deep depends on the stack.
+MAX_DEPTH = 64
 SHAPE_KEYS = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}
 
 
@@ -50,10 +55,31 @@ class CourseError(ValueError):
 # --- reading and writing -----------------------------------------------------
 
 def load(path):
-    with open(path, encoding="utf-8") as handle:
-        course = json.load(handle)
+    # utf-8-sig drops one BOM and json refuses a second, as Unity's Course.FromUtf8 does.
+    with open(path, encoding="utf-8-sig") as handle:
+        try:
+            course = json.load(handle)
+        # JSONDecodeError and UnicodeDecodeError are both ValueErrors, and so is
+        # an int over Python's 4300-digit limit. Very deep nesting overflows
+        # json's recursion.
+        except (ValueError, RecursionError) as error:
+            raise CourseError(f"{path}: not valid JSON: {error}") from None
+    if _too_deep(course):
+        raise CourseError(f"{path}: not valid JSON: nested more than {MAX_DEPTH} deep")
     validate(course, source=str(path))
     return course
+
+
+def _too_deep(value):
+    """True if lists and objects nest more than MAX_DEPTH deep. No recursion, so any depth is safe."""
+    stack = [(value, 1)]
+    while stack:
+        node, depth = stack.pop()
+        if isinstance(node, (list, dict)):
+            if depth > MAX_DEPTH:
+                return True
+            stack.extend((child, depth + 1) for child in (node.values() if isinstance(node, dict) else node))
+    return False
 
 
 def dumps(course):
@@ -79,6 +105,23 @@ def _number(value):
         return False
 
 
+# Messages show a value the file holds through _brief, which stops 3 levels
+# down and cuts long values. A plain repr of 100,000 nested lists, which
+# Python 3.14's json.load parses, overflows the stack.
+_REPR = reprlib.Repr()
+_REPR.maxlevel, _REPR.maxlist, _REPR.maxdict = 3, 6, 6
+_REPR.maxstring = _REPR.maxlong = _REPR.maxother = 40
+
+
+def _brief(value):
+    return _REPR.repr(value)
+
+
+def _show(value):
+    """A number for a message, in full. An int above 1e15 shows as a float, so 10**308 is 1e+308."""
+    return repr(float(value)) if isinstance(value, int) and abs(value) > 1e15 else repr(value)
+
+
 # Sizes in meters must be above 0. Every other field is a position or a yaw.
 SIZES = ("thickness", "height", "radius")
 
@@ -92,12 +135,12 @@ def _check_fields(label, entry, keys, errors):
         value = entry[key]
         if key == "size":
             if not (isinstance(value, list) and len(value) == 3 and all(_number(v) and v > 0 for v in value)):
-                errors.append(f"{label}: size must be [x, y, z] in meters, each above 0, got {value!r}")
+                errors.append(f"{label}: size must be [x, y, z] in meters, each above 0, got {_brief(value)}")
         elif key in SIZES:
             if not (_number(value) and value > 0):
-                errors.append(f"{label}: {key} must be a number above 0, got {value!r}")
+                errors.append(f"{label}: {key} must be a number above 0, got {_brief(value)}")
         elif not _number(value):
-            errors.append(f"{label}: {key} must be a finite number, got {value!r}")
+            errors.append(f"{label}: {key} must be a finite number, got {_brief(value)}")
 
 
 def _check_inside(label, point, good_bounds, errors, keys=None):
@@ -109,14 +152,14 @@ def _check_inside(label, point, good_bounds, errors, keys=None):
     for axis, (lo, hi) in good_bounds.items():
         if not lo <= point[axis] <= hi:
             key = (keys or {}).get(axis, axis)
-            errors.append(f"{label}: {key} = {point[axis]!r} is outside bounds.{axis} [{lo!r}, {hi!r}]")
+            errors.append(f"{label}: {key} = {_show(point[axis])} is outside bounds.{axis} [{_show(lo)}, {_show(hi)}]")
 
 
 def _entries(course, key, errors):
     """The list under `key`, keeping only the entries that are objects."""
     value = course.get(key, [])
     if not isinstance(value, list):
-        errors.append(f"{key} must be a list, got {value!r}")
+        errors.append(f"{key} must be a list, got {_brief(value)}")
         return []
     label = {"walls": "wall", "obstacles": "obstacle", "goals": "goal"}[key]
     kept = []
@@ -124,13 +167,13 @@ def _entries(course, key, errors):
         if isinstance(entry, dict):
             kept.append((i, entry))
         else:
-            errors.append(f"{label} {i} must be an object, got {entry!r}")
+            errors.append(f"{label} {i} must be an object, got {_brief(entry)}")
     return kept
 
 
 def validate(course, source="course"):
     if not isinstance(course, dict):
-        raise CourseError(f"{source}:\n  - a course must be an object, got {course!r}")
+        raise CourseError(f"{source}:\n  - a course must be an object, got {type(course).__name__}")
     errors = []
     for key in ("format", "name", "bounds", "walls", "obstacles", "start", "goals"):
         if key not in course:
@@ -139,27 +182,28 @@ def validate(course, source="course"):
     # also refuses a format that isn't a JSON integer.
     fmt = course.get("format")
     if type(fmt) is not int or fmt != FORMAT:
-        errors.append(f"format must be {FORMAT}, got {fmt!r}")
+        errors.append(f"format must be {FORMAT}, got {_brief(fmt)}")
     # Unity's Course.cs needs a non-empty string, and generate uses it as a file name.
     name = course.get("name")
     if "name" in course and not (isinstance(name, str) and name):
-        errors.append(f"name must be a non-empty string, got {name!r}")
+        errors.append(f"name must be a non-empty string, got {_brief(name)}")
     bounds = course.get("bounds", {})
     if not isinstance(bounds, dict):
-        errors.append(f"bounds must be an object, got {bounds!r}")
+        errors.append(f"bounds must be an object, got {_brief(bounds)}")
         bounds = {}
     good_bounds = {}
     for axis in ("x", "y"):
         lo_hi = bounds.get(axis)
-        if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)
-                and lo_hi[0] < lo_hi[1]):
+        if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)):
             errors.append(f"bounds.{axis} must be [min, max] with min < max")
-        # Check the ends before the span. Once both are within MAX_COORD, the
-        # span is at most 2000 m, and a float holds that with room to spare.
+        # Check the ends before min < max and the span, as Course.cs does. Once
+        # both are within MAX_COORD, the span is at most 2000 m, and a float
+        # holds that with room to spare.
         elif any(abs(v) > MAX_COORD for v in lo_hi):
-            # !r prints the exact value. :g would round -1000.0001 to -1000.
-            errors.append(f"bounds.{axis} = [{lo_hi[0]!r}, {lo_hi[1]!r}] goes past "
+            errors.append(f"bounds.{axis} = [{_show(lo_hi[0])}, {_show(lo_hi[1])}] goes past "
                           f"the {MAX_COORD:g} m limit from the origin")
+        elif not lo_hi[0] < lo_hi[1]:
+            errors.append(f"bounds.{axis} must be [min, max] with min < max")
         elif (span := lo_hi[1] - lo_hi[0]) > MAX_SPAN:
             errors.append(f"bounds.{axis} spans {span!r} m, more than the {MAX_SPAN:g} m limit")
         else:
@@ -169,7 +213,7 @@ def validate(course, source="course"):
         # Only a string can name a shape. A list or object can't be a dict key.
         need = SHAPE_KEYS.get(shape) if isinstance(shape, str) else None
         if need is None:
-            errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {shape!r}")
+            errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {_brief(shape)}")
             continue
         _check_fields(f"obstacle {i}", obstacle, need, errors)
     for i, wall in _entries(course, "walls", errors):

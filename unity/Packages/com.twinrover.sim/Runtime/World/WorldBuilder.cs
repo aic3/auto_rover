@@ -34,8 +34,10 @@ namespace TwinRover.Sim.World
 
         void Awake()
         {
-            var json = courseAsset != null ? courseAsset.text : File.ReadAllText(CoursePath());
-            Course = Course.FromJson(json);
+            // Bytes, not text, so Course decodes them as strictly as the gate runner's course.load.
+            // File.ReadAllText would turn bad UTF-8 into U+FFFD and also read UTF-16.
+            var bytes = courseAsset != null ? courseAsset.bytes : File.ReadAllBytes(CoursePath());
+            Course = Course.FromUtf8(bytes);
             var root = new GameObject("Course " + Course.Name).transform;
             BuildFloor(root);
             foreach (var block in Course.Blocks)
