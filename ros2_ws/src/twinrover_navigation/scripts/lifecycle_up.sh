@@ -5,8 +5,9 @@
 #   lifecycle_up.sh /rover_1/bt_navigator PID /rover_1/planner_server
 #
 # The launch files run this each time the process of a lifecycle node starts:
-# slam_toolbox, the collision monitor and the Nav2 servers. slam_toolbox can't
-# bond to a lifecycle manager yet (slam_toolbox#921). The others could, but a
+# the EKF, slam_toolbox, the collision monitor and the Nav2 servers. The EKF
+# has no bond for a lifecycle manager, and slam_toolbox can't bond to one yet
+# (slam_toolbox#921). The others could, but a
 # Nav2 lifecycle manager sends each transition once and waits for the reply,
 # so one lost reply leaves that node and every node after it short of active.
 # Every call here has a 5 s timeout, then a KILL 2 s later: rclpy catches

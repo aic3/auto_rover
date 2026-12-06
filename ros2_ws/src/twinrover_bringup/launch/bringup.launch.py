@@ -16,10 +16,11 @@ from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import LifecycleNode, Node
+from launch_ros.actions import Node
 
 from twinrover_description import launch_args
 from twinrover_description.profile import config_layers
+from twinrover_navigation.nodes import self_managed
 
 PACKAGE = "twinrover_bringup"
 
@@ -45,16 +46,19 @@ def _launch(context):
     )
 
     # From robot_localization 3.11 the EKF is a lifecycle node that starts
-    # unconfigured, so launch steps it to active. It has no bond for a
-    # lifecycle manager.
-    ekf = LifecycleNode(
+    # unconfigured, and it has no bond for a lifecycle manager. lifecycle_up.sh
+    # steps it to active each time its process starts, as it does for the
+    # collision monitor. ekf_node segfaulted in CI runs 47558729672 and
+    # 47597077250, so it respawns, and odometry/filtered comes back on its own.
+    ekf = Node(
         package="robot_localization",
         executable="ekf_node",
         name="ekf_filter_node",
         namespace=namespace,
         parameters=layered("ekf.yaml", environment),
         remappings=launch_args.remaps(),
-        autostart=True,
+        respawn=True,
+        respawn_delay=2.0,
     )
 
     mux = Node(
@@ -73,7 +77,8 @@ def _launch(context):
     )
 
     # clock() comes first, so use_sim_time reaches every node here and in the included files.
-    actions = [*launch_args.clock(context), description, ekf, mux, safety]
+    actions = [*launch_args.clock(context), description, ekf,
+               self_managed(ekf, namespace, "ekf_filter_node"), mux, safety]
     if launch_args.flag(context, "navigation"):
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(
