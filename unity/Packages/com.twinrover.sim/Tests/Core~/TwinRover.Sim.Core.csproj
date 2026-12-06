@@ -10,8 +10,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Runtime/Core/**/*.cs" />
-    <!-- Match the Newtonsoft.Json in com.unity.nuget.newtonsoft-json 3.2.1. We believe
-         that is 13.0.2 but haven't confirmed it. Check the DLL version in Unity. -->
+    <!-- Match the Newtonsoft.Json that Unity loads. package.json asks for
+         com.unity.nuget.newtonsoft-json 3.2.1, and Unity 6000.3.30f1 resolves 3.2.2,
+         whose DLL is 13.0.2 (checked in Unity for issue #60). -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
   </ItemGroup>
 </Project>
