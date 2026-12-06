@@ -81,6 +81,10 @@ def test_dumps_is_stable():
     # The limit comes before min < max, so these get the limit message.
     ({"bounds": {"x": [2000, 1000], "y": [0, 3]}}, r"bounds.x = \[2000, 1000\] goes past"),
     ({"bounds": {"x": [10**308, 10**308 + 10**9], "y": [0, 3]}}, "bounds.x = .* goes past"),
+    ({"obstacles": [{"shape": "cylinder", "x": 4.0000001, "y": 1, "radius": 0.1, "height": 0.3}]},
+     r"obstacle 0: x = 4.0000001 is outside bounds.x \[0, 4\]"),
+    ({"obstacles": [{"shape": "box", "x": 1, "y": -1e300, "yaw": 0, "size": [0.4, 0.3, 0.6]}]},
+     r"obstacle 0: y = -1e\+300 is outside bounds.y \[0, 3\]"),
     # A text wall end gets its own error, not a TypeError from the bounds check.
     ({"walls": [{"x0": "1", "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}]},
      "wall 0: x0 must be a finite number, got '1'"),

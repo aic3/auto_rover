@@ -93,6 +93,8 @@ public class CourseTests
     [InlineData(@"""goals"": [{""x"": 5, ""y"": 4", @"""goals"": [{""x"": 5, ""y"": 50", "goal 0: 'y' = 50 is outside bounds 'y' [0, 5]")]
     [InlineData(@"""x1"": 6, ""y1"": 5", @"""x1"": 6, ""y1"": 5.5", "wall 1: 'y1' = 5.5 is outside bounds 'y' [0, 5]")]
     [InlineData(@"""x0"": 0, ""y0"": 0", @"""x0"": -1e308, ""y0"": 0", "wall 0: 'x0' = -1E+308 is outside bounds 'x' [0, 6]")]
+    [InlineData(@"""x"": 4, ""y"": 3", @"""x"": 6.0000001, ""y"": 3", "obstacle 1: 'x' = 6.0000001 is outside bounds 'x' [0, 6]")]
+    [InlineData(@"""x"": 2, ""y"": 1", @"""x"": 2, ""y"": -1e300", "obstacle 0: 'y' = -1E+300 is outside bounds 'y' [0, 5]")]
     public void BadCoursesNameTheProblem(string from, string to, string message)
     {
         Assert.Contains(from, Small);
@@ -120,7 +122,10 @@ public class CourseTests
             .Replace(@"""x0"": 0, ""y0"": 0, ""x1"": 6, ""y1"": 0", @"""x0"": 900, ""y0"": -1000, ""x1"": 1000, ""y1"": -1000")
             .Replace(@"""x0"": 6, ""y0"": 0, ""x1"": 6, ""y1"": 5", @"""x0"": 1000, ""y0"": -1000, ""x1"": 1000, ""y1"": -995")
             .Replace(@"""start"": {""x"": 0.6, ""y"": 2.5", @"""start"": {""x"": 900, ""y"": -995")
-            .Replace(@"""goals"": [{""x"": 5, ""y"": 4", @"""goals"": [{""x"": 999, ""y"": -996"));
+            .Replace(@"""goals"": [{""x"": 5, ""y"": 4", @"""goals"": [{""x"": 999, ""y"": -996")
+            .Replace(@"""x"": 2, ""y"": 1", @"""x"": 950, ""y"": -997")
+            // An obstacle centered on the corner is allowed. Only its center must be inside.
+            .Replace(@"""x"": 4, ""y"": 3", @"""x"": 1000, ""y"": -995"));
         Assert.Equal((900.0, 1000.0, -1000.0, -995.0), (course.MinX, course.MaxX, course.MinY, course.MaxY));
         Assert.Equal((900.0, -995.0), (course.Start.X, course.Start.Y));
     }
