@@ -43,7 +43,8 @@ KNOWN_SENSOR_TYPES = ("lidar_2d", "tof_imager", "imu", "contact", "gnss", "micro
 MAX_LIDAR_SAMPLES = 10000
 # Params Unity reads for these sensor types, each with its unit. Each may be
 # left out, and Unity then uses its default. TofSettings, ImuSettings and
-# BumperTwin in the Unity package refuse a value that isn't above 0.
+# BumperTwin in the Unity package refuse a value that isn't a finite number
+# above 0.
 OPTIONAL_PARAMS = {
     "tof_imager": (("range_max", "meters"), ("rate_hz", "hertz")),
     "contact": (("rate_hz", "hertz"),),
@@ -184,7 +185,7 @@ def _check_lidar_params(name, sensor, errors):
 def _check_optional_params(name, sensor, errors):
     """Check the ToF, IMU and bumper params Unity reads, when they're given.
     Unity's TofSettings, ImuSettings and BumperTwin make the same checks, but
-    we're stricter in four ways, as we are for the lidar. Unity reads a null
+    we're stricter in five ways, as we are for the lidar. Unity reads a null
     as the default, 8.0 as 8 zones, text such as "0.02" as the number, and
     true as 1.0 for a float param. And it never reads a disabled sensor's
     params, which we check anyway. We refuse all of those."""
