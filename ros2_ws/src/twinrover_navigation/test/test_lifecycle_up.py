@@ -128,3 +128,33 @@ exit 0
     assert early.read_text() == ""
     assert elapsed > 3
 
+
+
+def test_counts_an_activate_that_finishes_after_the_deadline(tmp_path):
+    # SECONDS counts whole seconds, so a 2 s limit can leave only about 1 s.
+    # An activate that takes 1.5 s then always outlasts the deadline, as a slow
+    # one did in CI run 47602183963. The node is active, so the script must say so.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    state = tmp_path / "state"
+    state.write_text("inactive")
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f"""#!/bin/bash
+case "$2 $4" in
+  "get ") echo "$(cat {state}) [2]" ;;
+  "set activate") sleep 1.5; echo active > {state} ;;
+esac
+exit 0
+""")
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "2"}
+    result, _ = run(env)
+    assert result.returncode == 0, result.stderr
+    assert "is active" in result.stdout
+
+
+def test_still_fails_when_the_node_never_activates(tmp_path):
+    result, elapsed = run({**fake_ros2(tmp_path, "inactive"), "LIFECYCLE_UP_TIMEOUT": "2"})
+    assert result.returncode == 1
+    assert "did not reach active in 2 s (last state: inactive [1])" in result.stderr
+    assert elapsed < 10
