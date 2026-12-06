@@ -314,3 +314,57 @@ def test_says_when_the_change_state_call_raises(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "set /rover_1/slam_toolbox configure failed: Exception while calling service of node" in result.stdout
     assert "is active" in result.stdout
+
+
+def test_says_each_new_state_once(tmp_path):
+    # If the script stalls, the last state it printed shows how far it got.
+    result, _ = run({**fake_ros2(tmp_path, "inactive"), "LIFECYCLE_UP_TIMEOUT": "3"})
+    assert result.returncode == 1
+    assert result.stdout.count("/rover_1/slam_toolbox is inactive") == 1
+
+
+def test_says_each_state_on_the_way_to_active(tmp_path):
+    env, _ = daemon_fake(tmp_path)
+    result, _ = run(env)
+    assert result.returncode == 0, result.stderr
+    lines = [line for line in result.stdout.splitlines() if line.startswith("/rover_1/slam_toolbox is ")]
+    assert lines == ["/rover_1/slam_toolbox is unconfigured", "/rover_1/slam_toolbox is inactive",
+                     "/rover_1/slam_toolbox is active"]
+
+
+def test_kills_a_call_that_ignores_sigterm(tmp_path):
+    # rclpy catches SIGTERM and only shuts its context down, so a ros2 CLI
+    # blocked elsewhere can outlive `timeout`'s TERM. In CI run 47635375129,
+    # bt_navigator's run went silent after "is inactive", at its planner get.
+    # Here the planner's first get ignores TERM. The script must give up on it
+    # and carry on, instead of waiting for it.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    state = tmp_path / "state"
+    state.write_text("inactive")
+    gets = tmp_path / "planner_gets"
+    gets.write_text("")
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f"""#!/bin/bash
+case "$2 $3 $4" in
+  "get /rover_1/planner_server "*)
+    echo x >> {gets}
+    if [ "$(wc -l < {gets})" -eq 1 ]; then
+      exec python3 -c "import signal, time; signal.signal(signal.SIGTERM, lambda *a: None); time.sleep(60)"
+    fi
+    echo "active [3]" ;;
+  "get /rover_1/bt_navigator "*) echo "$(cat {state}) [2]" ;;
+  "set /rover_1/bt_navigator activate") echo active > {state} ;;
+esac
+exit 0
+""")
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "20"}
+    began = time.monotonic()
+    result = subprocess.run(["bash", str(SCRIPT), "/rover_1/bt_navigator", str(os.getpid()), "/rover_1/planner_server"],
+                            env=env, capture_output=True, text=True, timeout=40)
+    elapsed = time.monotonic() - began
+    assert result.returncode == 0, result.stderr
+    assert "ros2 lifecycle get /rover_1/planner_server failed: no answer in 5 s" in result.stdout
+    assert "/rover_1/bt_navigator is active" in result.stdout
+    assert elapsed < 20

@@ -38,6 +38,9 @@ REQUIRED_MASSES = ("body", "wheel")
 # Sensor types the URDF knows how to draw. Add a type here and a macro in
 # urdf/sensors/sensor_frames.xacro together.
 KNOWN_SENSOR_TYPES = ("lidar_2d", "tof_imager", "imu", "contact", "gnss", "microphone", "speaker", "camera")
+# The LD19 gives about 450 samples per scan. Unity casts one ray per sample
+# each scan, and reads the count as a 32-bit int.
+MAX_LIDAR_SAMPLES = 10000
 
 
 class ProfileError(ValueError):
@@ -111,7 +114,7 @@ def validate(profile, source="profile"):
             if key in sensor and not (isinstance(value, list) and len(value) == 3 and all(map(_finite, value))):
                 errors.append(f"sensor '{name}' {key} must be a list of 3 finite numbers, got {value!r}{_text_hint(value)}")
         if sensor.get("type") == "lidar_2d":
-            _check_lidar_range(name, sensor, errors)
+            _check_lidar_params(name, sensor, errors)
     drive = _mapping(profile.get("drive"), "drive", errors)
     # twinrover_navigation caps Nav2's speeds at these, and Unity's SkidSteer
     # refuses a value that isn't above 0 and finite.
@@ -135,9 +138,12 @@ def _check_positive(section, key, where, unit, errors):
         errors.append(f"{where}.{key} must be a number of {unit} above 0, got {section[key]!r}{_text_hint(section[key])}")
 
 
-def _check_lidar_range(name, sensor, errors):
+def _check_lidar_params(name, sensor, errors):
     """twinrover_navigation copies range_min and range_max into slam_toolbox
-    as they are, in meters. Unity's LidarScan needs 0 <= range_min < range_max."""
+    as they are, in meters. Unity's LidarScan needs 0 <= range_min < range_max,
+    and checks rate_hz and samples_per_scan too. We're stricter than Unity:
+    it reads null as the default, 450.0 as 450, and lets a NaN or infinite
+    rate through, and we refuse all of those."""
     where = f"sensor '{name}' params"
     before = len(errors)
     params = _mapping(sensor.get("params"), where, errors)
@@ -151,6 +157,15 @@ def _check_lidar_range(name, sensor, errors):
     _check_positive(params, "range_max", where, "meters", errors)
     if len(errors) == before and params["range_max"] <= low:
         errors.append(f"{where}.range_max must be above range_min, got {params['range_max']!r} and {low!r}")
+    # Unity's LidarScan reads these two with defaults of 10 Hz and 450 when
+    # they're missing, and refuses a scan rate at or below 0 or fewer than 2 samples.
+    if "rate_hz" in params:
+        _check_positive(params, "rate_hz", where, "hertz", errors)
+    samples = params.get("samples_per_scan")
+    # true counts as 1, so the ">= 2" refuses it too.
+    if "samples_per_scan" in params and not (isinstance(samples, int) and 2 <= samples <= MAX_LIDAR_SAMPLES):
+        errors.append(f"{where}.samples_per_scan must be a whole number from 2 to {MAX_LIDAR_SAMPLES}, "
+                      f"got {samples!r}{_text_hint(samples)}")
 
 
 def _check_geometry_fits(g, errors):
