@@ -3,6 +3,7 @@
 import copy
 import json
 import math
+import pathlib
 
 import pytest
 
@@ -72,16 +73,19 @@ def test_dumps_is_stable():
     ({"goals": [{"x": 3.4, "y": 1.5, "yaw": 0}, {"x": 1, "y": 50, "yaw": 0}]}, r"goal 1: y = 50 is outside bounds.y \[0, 3\]"),
     ({"start": {"x": 1e308, "y": 1.5, "yaw": 0}}, "start: x = 1e\\+308 is outside bounds.x"),
     # Huge ints are refused for their size, before their span is worked out.
-    ({"bounds": {"x": [-10**308, 10**308], "y": [0, 3]}}, r"bounds.x = \[-1000+, 1000+\] goes past"),
+    ({"bounds": {"x": [-10**308, 10**308], "y": [0, 3]}}, r"bounds.x = \[-1e\+308, 1e\+308\] goes past"),
     # Far from the origin, floats are too coarse for the grid: near 1e20 they
-    # are 16384 apart, and a 6 m room there read as blocked.
-    ({"bounds": {"x": [10**20, 10**20 + 6], "y": [0, 3]}}, r"bounds.x = \[100000000000000000000, 100000000000000000006\] goes past"),
+    # are 16384 apart, and a 6 m room there read as blocked. An int above 1e15
+    # prints as a float, as Course.cs prints it.
+    ({"bounds": {"x": [10**20, 10**20 + 6], "y": [0, 3]}}, r"bounds.x = \[1e\+20, 1e\+20\] goes past"),
+    # The limit comes before min < max, so these get the limit message.
+    ({"bounds": {"x": [2000, 1000], "y": [0, 3]}}, r"bounds.x = \[2000, 1000\] goes past"),
     ({"bounds": {"x": [10**308, 10**308 + 10**9], "y": [0, 3]}}, "bounds.x = .* goes past"),
     # A text wall end gets its own error, not a TypeError from the bounds check.
     ({"walls": [{"x0": "1", "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}]},
      "wall 0: x0 must be a finite number, got '1'"),
     ({"walls": [{"x0": -10**308, "y0": 0, "x1": 4, "y1": 0, "thickness": 0.1, "height": 0.5}]},
-     r"wall 0: x0 = -1000+ is outside bounds.x \[0, 4\]"),
+     r"wall 0: x0 = -1e\+308 is outside bounds.x \[0, 4\]"),
     ({"walls": [{"x0": 0, "y0": 0, "x1": 4, "y1": 3.5, "thickness": 0.1, "height": 0.5}]},
      r"wall 0: y1 = 3.5 is outside bounds.y \[0, 3\]"),
     ({"goals": [{"x": "1", "y": 1, "yaw": 0}]}, "goal 0: x must be a finite number, got '1'"),
@@ -154,6 +158,27 @@ def test_a_missing_name_is_reported_once():
     with pytest.raises(crs.CourseError) as error:
         crs.validate(room)
     assert str(error.value).count("name") == 1
+
+
+CASES = pathlib.Path(__file__).parent / "course_cases"
+
+
+@pytest.mark.parametrize("path", sorted(CASES.glob("*.json")), ids=lambda p: p.stem)
+def test_shared_course_cases(path):
+    # Unity's WorldTests.cs runs the same files through Course.FromJson.
+    if path.stem.startswith("good_"):
+        crs.load(path)
+        return
+    with pytest.raises(crs.CourseError) as error:
+        crs.load(path)
+    assert ("not valid JSON" in str(error.value)) == path.stem.startswith("syntax_")
+
+
+def test_there_are_shared_course_cases_of_each_kind():
+    stems = [p.stem for p in CASES.glob("*.json")]
+    for prefix in ("good_", "bad_", "syntax_"):
+        assert any(s.startswith(prefix) for s in stems), prefix
+    assert all(s.startswith(("good_", "bad_", "syntax_")) for s in stems), stems
 
 
 def test_load_rejects_a_bad_file(tmp_path):

@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "case",
+  "bounds": {"x": [900, 1000], "y": [-1000, -995]},
+  "walls": [{"x0": 900, "y0": -1000, "x1": 1000, "y1": -1000, "thickness": 0.1, "height": 0.5}],
+  "obstacles": [{"shape": "cylinder", "x": 950, "y": -997, "radius": 0.15, "height": 0.6}],
+  "start": {"x": 900, "y": -995, "yaw": 0},
+  "goals": [{"x": 1000, "y": -996, "yaw": 0}]
+}

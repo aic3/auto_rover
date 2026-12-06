@@ -1,0 +1,9 @@
+# Shared course cases
+
+Both course readers run every file here: `course.load` in `test_course.py`, and Unity's `Course.FromJson` in `Tests/CoreTests~/WorldTests.cs`. So if one reader changes a limit or starts accepting a case, CI fails.
+
+- `good_*.json` must load in both. `good_on_the_limits.json` sits on the 1000 m and 100 m limits, with poses on the bounds' edges.
+- `bad_*.json` is valid JSON that both readers refuse for its values.
+- `syntax_*.json` isn't JSON as Python's `json` module reads it. Both readers refuse it before looking at the values.
+
+To add a case, add a file with the right prefix. Neither test lists the files, so nothing else changes.

@@ -50,8 +50,12 @@ class CourseError(ValueError):
 # --- reading and writing -----------------------------------------------------
 
 def load(path):
-    with open(path, encoding="utf-8") as handle:
-        course = json.load(handle)
+    # utf-8-sig drops a BOM, as Unity's File.ReadAllText and TextAsset.text do.
+    with open(path, encoding="utf-8-sig") as handle:
+        try:
+            course = json.load(handle)
+        except json.JSONDecodeError as error:
+            raise CourseError(f"{path}: not valid JSON: {error}") from None
     validate(course, source=str(path))
     return course
 
@@ -77,6 +81,11 @@ def _number(value):
         # JSON reads a long digit string as an int, and one above about
         # 1.8e308 can't convert to a float. profile.py does the same.
         return False
+
+
+def _show(value):
+    """A number for a message, in full. An int above 1e15 shows as a float, so 10**308 is 1e+308."""
+    return repr(float(value)) if isinstance(value, int) and abs(value) > 1e15 else repr(value)
 
 
 # Sizes in meters must be above 0. Every other field is a position or a yaw.
@@ -109,7 +118,7 @@ def _check_inside(label, point, good_bounds, errors, keys=None):
     for axis, (lo, hi) in good_bounds.items():
         if not lo <= point[axis] <= hi:
             key = (keys or {}).get(axis, axis)
-            errors.append(f"{label}: {key} = {point[axis]!r} is outside bounds.{axis} [{lo!r}, {hi!r}]")
+            errors.append(f"{label}: {key} = {_show(point[axis])} is outside bounds.{axis} [{_show(lo)}, {_show(hi)}]")
 
 
 def _entries(course, key, errors):
@@ -151,15 +160,16 @@ def validate(course, source="course"):
     good_bounds = {}
     for axis in ("x", "y"):
         lo_hi = bounds.get(axis)
-        if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)
-                and lo_hi[0] < lo_hi[1]):
+        if not (isinstance(lo_hi, list) and len(lo_hi) == 2 and all(_number(v) for v in lo_hi)):
             errors.append(f"bounds.{axis} must be [min, max] with min < max")
-        # Check the ends before the span. Once both are within MAX_COORD, the
-        # span is at most 2000 m, and a float holds that with room to spare.
+        # Check the ends before min < max and the span, as Course.cs does. Once
+        # both are within MAX_COORD, the span is at most 2000 m, and a float
+        # holds that with room to spare.
         elif any(abs(v) > MAX_COORD for v in lo_hi):
-            # !r prints the exact value. :g would round -1000.0001 to -1000.
-            errors.append(f"bounds.{axis} = [{lo_hi[0]!r}, {lo_hi[1]!r}] goes past "
+            errors.append(f"bounds.{axis} = [{_show(lo_hi[0])}, {_show(lo_hi[1])}] goes past "
                           f"the {MAX_COORD:g} m limit from the origin")
+        elif not lo_hi[0] < lo_hi[1]:
+            errors.append(f"bounds.{axis} must be [min, max] with min < max")
         elif (span := lo_hi[1] - lo_hi[0]) > MAX_SPAN:
             errors.append(f"bounds.{axis} spans {span!r} m, more than the {MAX_SPAN:g} m limit")
         else:
