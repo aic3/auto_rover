@@ -210,16 +210,16 @@ static partial class Program
             }
             t += Dt; stepN++;
             Step(r, t);
+            // Checked on every physics step. Each fault must stop the wheels within the 0.5 s arrival
+            // timeout plus one controller tick, and fresh commands must drive them again within one tick.
+            var rates = r.Command.WheelRates(RosTime.FromSeconds(t));
+            var into = t - ph.from;
+            var moving = rates.Left != 0 || rates.Right != 0;
+            var faulty = ph.phase != "fresh commands";
+            if (faulty && into > DriveCommand.DefaultArrivalTimeout + 0.05 && moving) problems.Add($"t={t:F2} s: wheels still turning in '{ph.phase}'");
+            if (!faulty && into > 0.05 && !moving) problems.Add($"t={t:F2} s: wheels stopped with fresh commands");
             if (stepN % LogEvery == 0)
             {
-                var rates = r.Command.WheelRates(RosTime.FromSeconds(t));
-                // Each fault must stop the wheels within the 0.5 s arrival timeout plus one controller tick,
-                // and fresh commands must drive them again within one tick.
-                var into = t - ph.from;
-                var moving = rates.Left != 0 || rates.Right != 0;
-                var faulty = ph.phase != "fresh commands";
-                if (faulty && into > DriveCommand.DefaultArrivalTimeout + 0.05 && moving) problems.Add($"t={t:F1} s: wheels still turning in '{ph.phase}'");
-                if (!faulty && into > 0.05 && !moving) problems.Add($"t={t:F1} s: wheels stopped with fresh commands");
                 sb.AppendLine(Json(new Dictionary<string, object>
                 {
                     ["type"] = "frame", ["t"] = Math.Round(t, 3), ["phase"] = ph.phase, ["verdict"] = verdict,
