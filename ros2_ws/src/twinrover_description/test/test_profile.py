@@ -123,7 +123,14 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["geometry"].pop("track"), "geometry missing 'track'"),
     (lambda d: d["sensors"]["lidar"].pop("parent"), "sensor 'lidar' missing 'parent'"),
     (lambda d: d["sensors"]["lidar"].update(type="sonar"), "unknown type 'sonar'"),
-    (lambda d: d["sensors"]["lidar"].update(xyz=[0, 0]), "xyz must be a list of 3 numbers"),
+    (lambda d: d["sensors"]["lidar"].update(xyz=[0, 0]), r"sensor 'lidar' xyz must be a list of 3 finite numbers, got \[0, 0\]"),
+    (lambda d: d["sensors"]["lidar"].update(xyz=[0, 0, None]), r"sensor 'lidar' xyz must be a list of 3 finite numbers, got \[0, 0, None\]"),
+    (lambda d: d["sensors"]["lidar"].update(xyz=["0.07", 0, 0.1]), r"xyz must be a list of 3 finite numbers, got \['0.07', 0, 0.1\] \(text, not a number\)"),
+    (lambda d: d["sensors"]["lidar"].update(xyz=[0, 0, True]), r"xyz must be a list of 3 finite numbers, got \[0, 0, True\]"),
+    (lambda d: d["sensors"]["lidar"].update(xyz=None), "sensor 'lidar' xyz must be a list of 3 finite numbers, got None"),
+    (lambda d: d["sensors"]["lidar"].update(rpy=[0, 0, float("nan")]), r"sensor 'lidar' rpy must be a list of 3 finite numbers, got \[0, 0, nan\]"),
+    (lambda d: d["sensors"]["lidar"].update(rpy=[0, float("-inf"), 0]), r"rpy must be a list of 3 finite numbers, got \[0, -inf, 0\]"),
+    (lambda d: d["sensors"]["lidar"].update(rpy=[10 ** 400, 0, 0]), "rpy must be a list of 3 finite numbers"),
     (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": 0}), "encoder_counts_per_wheel_rev must be a number above 0"),
     (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": -1440}), "got -1440"),
     (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": float("inf")}), "got inf"),
@@ -192,6 +199,19 @@ def test_a_box_that_isnt_a_mapping_gets_one_error(tmp_path):
         prof.load_profile(write(tmp_path, "p.yaml", data))
     assert "geometry.shell must be a mapping, got 0.2" in str(error.value)
     assert "geometry.shell missing" not in str(error.value)
+
+
+def test_a_yaml_exponent_without_a_dot_is_named_as_text(tmp_path):
+    path = tmp_path / "p.yaml"
+    path.write_text(yaml.safe_dump(minimal()).replace("- 0.1\n", "- 95e-3\n"))
+    with pytest.raises(prof.ProfileError, match=r"got \[0, 0, '95e-3'\] \(text, not a number\)"):
+        prof.load_profile(path)
+
+
+def test_sensor_poses_may_be_negative_or_zero(tmp_path):
+    data = minimal()
+    data["sensors"]["lidar"].update(xyz=[-0.07, 0, 0.1], rpy=[0, -0.5, 3.14159])
+    assert prof.load_profile(write(tmp_path, "p.yaml", data))["sensors"]["lidar"]["xyz"] == [-0.07, 0, 0.1]
 
 
 def test_a_null_sensors_section_loads_as_empty(tmp_path):
