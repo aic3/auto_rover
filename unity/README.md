@@ -53,6 +53,11 @@ unity/
   tools/fetch_ros_tcp_connector.sh /tmp/ros-tcp-connector
   dotnet build "unity/Packages/com.twinrover.sim/Tests/CompileCheck~/TwinRover.Sim.CompileCheck.csproj" -p:RosTcpConnector=/tmp/ros-tcp-connector
   ```
+- **Message mapping tests.** `Tests/BridgeTests~` builds the compile check's Bridge project and tests `MessageMap` against the connector's real message classes. Each test fills a message with values that all differ and checks every field of the result, so a swapped constructor argument fails. Every Core message type must also serialize with its default values. A new Core message needs a test there, and a check that counts the Core message types fails until it has one. To run it, with the same clone:
+
+  ```bash
+  dotnet test unity/Packages/com.twinrover.sim/Tests/BridgeTests~ -p:RosTcpConnector=/tmp/ros-tcp-connector
+  ```
 - **Seeded worlds**, so any failure can be replayed exactly.
 - **Headless smoke test** in CI once the project exists: load a world, drive a short Nav2 route, check for no collisions.
 

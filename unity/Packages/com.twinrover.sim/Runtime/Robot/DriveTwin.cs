@@ -20,6 +20,7 @@ namespace TwinRover.Sim.Robot
         DriveCommand command;
         System.IDisposable subscription;
         float lastWarningAt = float.NegativeInfinity;
+        bool warnedZeroStamp;
 
         public void Init(IRosBridge bridge, RobotProfile profile,
                          ArticulationBody[] left, ArticulationBody[] right, float sign)
@@ -47,8 +48,16 @@ namespace TwinRover.Sim.Robot
         void OnCommand(TwistStampedMsg cmd)
         {
             var verdict = command.Accept(cmd, SimClock.Now);
-            if (verdict != CommandVerdict.Use)
+            if (!StaleCommandFilter.IsUsable(verdict))
                 WarnOncePerSecond($"cmd_vel: {verdict} (stamp {cmd.Header.Stamp}, sim time {SimClock.Now})");
+            else if (verdict == CommandVerdict.UseZeroStamp && !warnedZeroStamp)
+            {
+                // A zero stamp counts as now and drives. ADR 0007 warns once, as
+                // ros2_control's diff drive controller does, so a source that
+                // forgets to stamp is noticed without a warning every command.
+                warnedZeroStamp = true;
+                Debug.LogWarning("cmd_vel: a zero stamp, used as now. Stamp commands on the ROS clock (ADR 0007). Warning once");
+            }
         }
 
         void FixedUpdate()

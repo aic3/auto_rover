@@ -1,0 +1,26 @@
+<!--
+  Tests for Runtime/Bridge's MessageMap, against the connector's real message
+  classes. It builds the compile check's Bridge project, so it needs the same
+  connector clone:
+  dotnet test unity/Packages/com.twinrover.sim/Tests/BridgeTests~ -p:RosTcpConnector=<clone>
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core~/TwinRover.Sim.Core.csproj" />
+    <ProjectReference Include="../CompileCheck~/Bridge/TwinRover.Sim.Bridge.csproj" />
+    <ProjectReference Include="../CompileCheck~/UnityEngine/UnityEngine.csproj" />
+    <ProjectReference Include="../CompileCheck~/Connector/Unity.Robotics.ROSTCPConnector.csproj" />
+    <ProjectReference Include="../CompileCheck~/Connector/Unity.Robotics.ROSTCPConnector.Messages.csproj" />
+    <ProjectReference Include="../CompileCheck~/Connector/Unity.Robotics.ROSTCPConnector.MessageGeneration.csproj" />
+  </ItemGroup>
+</Project>
