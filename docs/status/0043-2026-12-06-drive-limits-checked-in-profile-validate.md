@@ -16,7 +16,7 @@
 ## Changes since the previous review
 
 - The `minimal()` fixture in `test_profile.py` gains a `drive` section. The encoder cases now update it instead of replacing it.
-- `test_profile.py` gains 7 tests, from 89 to 96. Planted mutants in `profile.py`, counted in `test_profile.py` and all caught:
+- `test_profile.py` gains 7 tests, from 86 to 93. (Corrected in the next stage: this review first said 89 to 96.) Planted mutants in `profile.py`, counted in `test_profile.py` and all caught:
   - Dropping the drive check fails 7 tests.
   - Checking only `max_speed` fails 3.
   - Dropping the hint from `_check_positive` fails 3.
@@ -25,7 +25,7 @@
 - Tests on ea424a2 in CI (run 47620242280): all 6 jobs passed. 329 Python tests passed and 3 skipped, 72 tool tests passed and 5 skipped, 291 dotnet Core tests and 15 Bridge tests passed, 6 coupon tests passed in the `cad` job, and the compile check built with 0 errors. The ROS 2 build job ran 336 tests with 2 skipped and 0 failures, then passed bringup.
 - Review: one review, verdict Approve with suggestions, 2 nitpicks. Both threads are resolved, and both fixes carry into the next PR.
   - F1 (nitpick): the new drive-limit block sits between the encoder comment and the encoder check it explains.
-  - F2 (nitpick): no drive case checks that `true` is refused. A mutant that lets `True` through for the drive limits passes all 96 tests. The shared helper is tested for bools through `mass` and `geometry`, so this matters only if the drive check stops using it.
+  - F2 (nitpick): no drive case checks that `true` is refused. A mutant that lets `True` through for the drive limits passes all 93 tests. The shared helper is tested for bools through `mass` and `geometry`, so this matters only if the drive check stops using it.
 
 ## Risks
 

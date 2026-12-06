@@ -32,7 +32,8 @@ def minimal(**overrides):
         "mass": {"body": 2.6, "wheel": 0.15},
         "drive": {"max_speed": 0.6, "max_yaw_rate": 2.0},
         "sensors": {
-            "lidar": {"type": "lidar_2d", "parent": "base_link", "xyz": [0, 0, 0.1], "rpy": [0, 0, 0]},
+            "lidar": {"type": "lidar_2d", "parent": "base_link", "xyz": [0, 0, 0.1], "rpy": [0, 0, 0],
+                      "params": {"range_min": 0.02, "range_max": 12.0}},
         },
     }
     data.update(overrides)
@@ -147,6 +148,25 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["drive"].update(max_yaw_rate="2.0"),
      r"drive.max_yaw_rate must be a number of radians per second above 0, got '2.0' \(text, not a number\)"),
     (lambda d: d["drive"].update(max_yaw_rate=float("inf")), "drive.max_yaw_rate must be a number of radians per second above 0, got inf"),
+    (lambda d: d["drive"].update(max_speed=True), "drive.max_speed must be a number of meters per second above 0, got True"),
+    (lambda d: d["sensors"]["lidar"].pop("params"), "sensor 'lidar' params missing 'range_min'"),
+    (lambda d: d["sensors"]["lidar"]["params"].pop("range_max"), "sensor 'lidar' params missing 'range_max'"),
+    (lambda d: d["sensors"]["lidar"].update(params=12.0), "sensor 'lidar' params must be a mapping, got 12.0"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_min=-0.02),
+     "sensor 'lidar' params.range_min must be a number of meters at or above 0, got -0.02"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_min=None),
+     "sensor 'lidar' params.range_min must be a number of meters at or above 0, got None"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_min=float("nan")),
+     "sensor 'lidar' params.range_min must be a number of meters at or above 0, got nan"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_min="0.02"),
+     r"sensor 'lidar' params.range_min must be a number of meters at or above 0, got '0.02' \(text, not a number\)"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_max=0), "sensor 'lidar' params.range_max must be a number of meters above 0, got 0"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_max=float("nan")),
+     "sensor 'lidar' params.range_max must be a number of meters above 0, got nan"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_max=True), "sensor 'lidar' params.range_max must be a number of meters above 0, got True"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_min=12.0), "sensor 'lidar' params.range_max must be above range_min, got 12.0 and 12.0"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(range_min=1, range_max=0.5),
+     "sensor 'lidar' params.range_max must be above range_min, got 0.5 and 1"),
     (lambda d: d.update(drive=1440), "drive must be a mapping, got 1440"),
     (lambda d: d.update(drive=[1440]), r"drive must be a mapping, got \[1440\]"),
     (lambda d: d.update(geometry=0.2), "geometry must be a mapping, got 0.2"),
@@ -209,6 +229,35 @@ def test_a_box_that_isnt_a_mapping_gets_one_error(tmp_path):
         prof.load_profile(write(tmp_path, "p.yaml", data))
     assert "geometry.shell must be a mapping, got 0.2" in str(error.value)
     assert "geometry.shell missing" not in str(error.value)
+
+
+def test_lidar_params_that_arent_a_mapping_get_one_error(tmp_path):
+    data = minimal()
+    data["sensors"]["lidar"]["params"] = [0.02, 12.0]
+    with pytest.raises(prof.ProfileError) as error:
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+    assert str(error.value).count("sensor 'lidar'") == 1
+
+
+def test_the_lidar_range_order_waits_for_both_values_to_pass(tmp_path):
+    data = minimal()
+    data["sensors"]["lidar"]["params"]["range_min"] = "0.02"
+    with pytest.raises(prof.ProfileError) as error:
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+    assert "params.range_min must be a number" in str(error.value)
+    assert "must be above range_min" not in str(error.value)
+
+
+def test_a_lidar_may_read_from_0_m(tmp_path):
+    data = minimal()
+    data["sensors"]["lidar"]["params"]["range_min"] = 0
+    assert prof.load_profile(write(tmp_path, "p.yaml", data))["sensors"]["lidar"]["params"]["range_min"] == 0
+
+
+def test_only_a_lidar_needs_a_range(tmp_path):
+    data = minimal()
+    data["sensors"]["imu"] = {"type": "imu", "parent": "base_link", "xyz": [0, 0, 0], "rpy": [0, 0, 0]}
+    assert "imu" in prof.load_profile(write(tmp_path, "p.yaml", data))["enabled_sensors"]
 
 
 def test_a_yaml_exponent_without_a_dot_is_named_as_text(tmp_path):
