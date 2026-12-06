@@ -215,7 +215,11 @@ def validate(course, source="course"):
         if need is None:
             errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {_brief(shape)}")
             continue
+        before = len(errors)
         _check_fields(f"obstacle {i}", obstacle, need, errors)
+        # Only the center: an obstacle on the edge can stick out, like a wall's thickness.
+        if len(errors) == before:
+            _check_inside(f"obstacle {i}", obstacle, good_bounds, errors)
     for i, wall in _entries(course, "walls", errors):
         before = len(errors)
         _check_fields(f"wall {i}", wall, ("x0", "y0", "x1", "y1", "thickness", "height"), errors)

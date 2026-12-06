@@ -125,6 +125,9 @@ namespace TwinRover.Sim.Core.World
                 var o = reader.Entry(entry, label);
                 var shape = o["shape"]?.Type == JTokenType.String ? (string)o["shape"] : null;
                 double x = reader.Number(o, "x", label), y = reader.Number(o, "y", label);
+                // Only the center, as course.py checks. An obstacle on the edge can stick out.
+                reader.Inside(label, "x", x, "x");
+                reader.Inside(label, "y", y, "y");
                 if (shape == "box")
                 {
                     var size = reader.Array(o, "size", label);
