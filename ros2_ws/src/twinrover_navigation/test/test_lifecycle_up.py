@@ -11,11 +11,6 @@ import pytest
 SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "lifecycle_up.sh"
 
 
-# lifecycle_up.sh ends every call with --no-daemon. The fakes below match on
-# argument positions, so they drop it first.
-DROP_NO_DAEMON = '[ "${@: -1}" = --no-daemon ] && set -- "${@:1:$#-1}"\n'
-
-
 def fake_ros2(tmp_path, state):
     """A ros2 that always reports `state` and accepts every transition."""
     bin_dir = tmp_path / "bin"
@@ -78,7 +73,7 @@ def test_recovers_from_a_lost_call(tmp_path, lost):
     first = "echo inactive > \"$state_file\"" if lost == "reply" else ":"
     ros2 = bin_dir / "ros2"
     ros2.write_text(f"""#!/bin/bash
-{DROP_NO_DAEMON}state_file={state}
+state_file={state}
 case "$2 $4" in
   "get ") echo "$(cat "$state_file") [1]" ;;
   "set configure")
@@ -111,7 +106,7 @@ def test_waits_for_the_node_it_comes_after(tmp_path):
     ready_at = time.time() + 4
     ros2 = bin_dir / "ros2"
     ros2.write_text(f"""#!/bin/bash
-{DROP_NO_DAEMON}planner() {{ [ "$(date +%s)" -ge {int(ready_at) + 1} ] && echo active || echo inactive; }}
+planner() {{ [ "$(date +%s)" -ge {int(ready_at) + 1} ] && echo active || echo inactive; }}
 case "$2 $3 $4" in
   "get /rover_1/planner_server ") echo "$(planner) [3]" ;;
   "get /rover_1/bt_navigator ") echo "$(cat {state}) [2]" ;;
@@ -144,7 +139,7 @@ def test_counts_an_activate_that_finishes_after_the_deadline(tmp_path):
     state.write_text("inactive")
     ros2 = bin_dir / "ros2"
     ros2.write_text(f"""#!/bin/bash
-{DROP_NO_DAEMON}case "$2 $4" in
+case "$2 $4" in
   "get ") echo "$(cat {state}) [2]" ;;
   "set activate") sleep 1.5; echo active > {state} ;;
 esac
@@ -157,20 +152,23 @@ exit 0
     assert "is active" in result.stdout
 
 
-def test_skips_the_ros2_daemon(tmp_path):
-    # A daemon whose cached graph misses the node answers "Node not found" to
-    # every call that goes through it. This fake answers that way unless the
-    # call ends with --no-daemon, so the script only gets the node to active
-    # if every call skips the daemon.
+def daemon_fake(tmp_path, daemon_lists_it=True, warning=""):
+    """A ros2 that steps one node through configure and activate, and logs every
+    call. With daemon_lists_it False, a call through the daemon says "Node not
+    found", as one with a stale graph would. warning goes to stderr on each get."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     state = tmp_path / "state"
     state.write_text("unconfigured")
+    calls = tmp_path / "calls"
+    calls.write_text("")
+    miss = "" if daemon_lists_it else '[ "${@: -1}" = --no-daemon ] || { echo "Node not found" >&2; exit 1; }'
     ros2 = bin_dir / "ros2"
     ros2.write_text(f"""#!/bin/bash
-[ "${{@: -1}}" = --no-daemon ] || {{ echo "Node not found"; exit 1; }}
+echo "$*" >> {calls}
+{miss}
 case "$2 $4" in
-  "get --no-daemon") echo "$(cat {state}) [1]" ;;
+  "get "*) {f'echo "{warning}" >&2; ' if warning else ''}echo "$(cat {state}) [1]" ;;
   "set configure") echo inactive > {state} ;;
   "set activate") echo active > {state} ;;
 esac
@@ -178,9 +176,49 @@ exit 0
 """)
     ros2.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "10"}
+    return env, calls
+
+
+def test_looks_the_node_up_directly_when_the_daemon_misses_it(tmp_path):
+    env, calls = daemon_fake(tmp_path, daemon_lists_it=False)
     result, _ = run(env)
     assert result.returncode == 0, result.stderr
     assert "is active" in result.stdout
+    assert result.stdout.count("the ros2 daemon didn't list /rover_1/slam_toolbox, but a direct lookup found it") == 1
+    assert "failed" not in result.stdout
+    # Each call went through the daemon first, then directly.
+    assert "lifecycle set /rover_1/slam_toolbox configure --no-daemon" in calls.read_text()
+
+
+def test_uses_the_daemon_when_it_lists_the_node(tmp_path):
+    # A direct lookup spins up its own discovery, which made CI's bringup step
+    # take 310 s instead of about 200 s, so it's only for a miss.
+    env, calls = daemon_fake(tmp_path)
+    result, _ = run(env)
+    assert result.returncode == 0, result.stderr
+    assert "--no-daemon" not in calls.read_text()
+    assert "daemon didn't list" not in result.stdout
+
+
+def test_keeps_stderr_out_of_the_state(tmp_path):
+    env, _ = daemon_fake(tmp_path, warning="WARNING: a warning before the state")
+    result, _ = run(env)
+    assert result.returncode == 0, result.stderr
+    assert "is active" in result.stdout
+
+
+def test_says_once_why_a_call_keeps_failing(tmp_path):
+    # The node is gone both ways, so every call fails with the same message.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    ros2 = bin_dir / "ros2"
+    ros2.write_text('#!/bin/bash\necho "Node not found" >&2\nexit 1\n')
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "3"}
+    result, _ = run(env)
+    assert result.returncode == 1
+    assert result.stdout.count("ros2 lifecycle get /rover_1/slam_toolbox failed: Node not found") == 1
+    assert "did not reach active in 3 s (last state: no answer)" in result.stderr
 
 
 def test_still_fails_when_the_node_never_activates(tmp_path):

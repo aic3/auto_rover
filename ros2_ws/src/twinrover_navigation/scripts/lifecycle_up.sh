@@ -21,15 +21,47 @@
 # TF. Time spent waiting doesn't count toward the 120 s, so TF can come as late
 # as it likes, for example when the sim starts minutes after bringup.
 #
-# Every call skips the ros2 daemon. Without --no-daemon, the CLI looks the node
-# up in the daemon's cached copy of the ROS graph, and if that copy misses the
-# node, every call answers "Node not found" until the daemon catches up. We
-# think that's what happened in CI run 47622374684: bt_navigator was never
-# configured in 90 s while its process ran and its topics were listed. With
-# --no-daemon, each call looks for the node itself.
+# Each call looks the node up in the ros2 daemon's cached copy of the ROS
+# graph. If that copy misses the node, the call answers "Node not found" until
+# the daemon catches up. We think that's what happened in CI run 47622374684:
+# bt_navigator was never configured in 90 s while its process ran and its
+# topics were listed. So on "Node not found" we repeat the call with
+# --no-daemon, which looks for the node itself. We don't use --no-daemon every
+# time: each such call spins up its own discovery, and in CI that made the
+# smoke test's bringup step take 310 s instead of about 200 s. ros2cli says
+# "Node not found" before it calls any service, so a repeated `set` can't send
+# a transition twice.
 set -uo pipefail
 
-lifecycle() { timeout 5 ros2 lifecycle "$@" --no-daemon; }
+errors="$(mktemp)"
+trap 'rm -f "$errors"' EXIT
+out=""
+last_error=""
+direct_note=""
+
+# Run `ros2 lifecycle "$@"` and leave its output in $out. Not in a subshell,
+# so the notes below are only printed once.
+lifecycle() {
+  local rc error
+  out="$(timeout 5 ros2 lifecycle "$@" 2>"$errors")"
+  rc=$?
+  if grep -q "Node not found" "$errors"; then
+    out="$(timeout 5 ros2 lifecycle "$@" --no-daemon 2>"$errors")"
+    rc=$?
+    if [ "$rc" -eq 0 ] && [ -z "$direct_note" ]; then
+      echo "$node: the ros2 daemon didn't list $2, but a direct lookup found it"
+      direct_note=1
+    fi
+  fi
+  # Say why a call failed, once each time the reason changes.
+  error="$(head -n 1 "$errors")"
+  [ "$rc" -ne 124 ] || error="no answer in 5 s"
+  if [ "$rc" -ne 0 ] && [ "$error" != "$last_error" ]; then
+    echo "$node: ros2 lifecycle $1 $2 failed: ${error:-exit code $rc}"
+  fi
+  [ "$rc" -eq 0 ] || last_error="$error"
+  return "$rc"
+}
 
 node="$1"
 pid="${2:-}"
@@ -42,13 +74,14 @@ while [ "$SECONDS" -lt "$deadline" ]; do
     echo "$node: process $pid exited, so this run stops"
     exit 0
   fi
-  state="$(lifecycle get "$node" 2>/dev/null || true)"
+  lifecycle get "$node"
+  state="$out"
   case "$state" in
     active*) echo "$node is active"; exit 0 ;;
-    unconfigured*) lifecycle set "$node" configure >/dev/null 2>&1 || true ;;
+    unconfigured*) lifecycle set "$node" configure ;;
     inactive*)
       after_state=""
-      [ -z "$after" ] || after_state="$(lifecycle get "$after" 2>/dev/null || true)"
+      [ -z "$after" ] || { lifecycle get "$after"; after_state="$out"; }
       if [ -n "$after" ] && [ "${after_state%% *}" != active ]; then
         [ -n "$waiting" ] || echo "$node: waiting for $after to be active"
         waiting=1
@@ -61,7 +94,7 @@ while [ "$SECONDS" -lt "$deadline" ]; do
       else
         # The limit counts from when the node it waits for turned active.
         [ -z "$waiting" ] || { waiting=""; deadline=$((SECONDS + limit)); }
-        lifecycle set "$node" activate >/dev/null 2>&1 || true
+        lifecycle set "$node" activate
       fi ;;
   esac
   sleep 1
@@ -69,7 +102,8 @@ done
 # A transition sent on the last pass can finish after the deadline. SECONDS
 # counts whole seconds, so a short limit can lapse during that pass's sleep.
 # Read the state once more so that transition still counts.
-state="$(lifecycle get "$node" 2>/dev/null || true)"
+lifecycle get "$node"
+state="$out"
 case "$state" in active*) echo "$node is active"; exit 0 ;; esac
 echo "$node did not reach active in $limit s (last state: ${state:-no answer})" >&2
 exit 1

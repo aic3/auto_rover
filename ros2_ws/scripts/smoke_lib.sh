@@ -4,6 +4,20 @@
 # report reads these globals from the caller: profile, log, sim_time and
 # clock_log. wait_for sets missing, which report reads too.
 
+# A node's lifecycle state. As in lifecycle_up.sh, a daemon whose cached graph
+# misses the node answers "Node not found" until it catches up, so on that
+# answer we ask again with --no-daemon. stderr stays out of the state.
+lifecycle_state() {
+  local info errors
+  errors="$(mktemp)"
+  info="$(timeout 10 ros2 lifecycle get "$1" 2>"$errors" || true)"
+  if grep -q "Node not found" "$errors"; then
+    info="$(timeout 10 ros2 lifecycle get "$1" --no-daemon 2>/dev/null || true)"
+  fi
+  rm -f "$errors"
+  printf '%s\n' "$info"
+}
+
 # Each check is "<name>|<what>". For a topic, <what> is publisher, subscriber
 # or TwistStamped (the exact message type). For a lifecycle node, it is active: a
 # configured but inactive collision monitor has its topics yet drops every
@@ -13,18 +27,15 @@
 # use_sim_time set.
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
-# The lifecycle checks skip the ros2 daemon, as lifecycle_up.sh does: a daemon
-# whose cached graph misses a node answers "Node not found" for it until it
-# catches up.
 check_ok() {
   local info pattern
   if [ "$2" = active ]; then
-    info="$(timeout 10 ros2 lifecycle get "$1" --no-daemon 2>/dev/null || true)"
+    info="$(lifecycle_state "$1")"
     grep -Eq '^active' <<<"$info"
     return
   fi
   if [ "$2" = configured ]; then
-    info="$(timeout 10 ros2 lifecycle get "$1" --no-daemon 2>/dev/null || true)"
+    info="$(lifecycle_state "$1")"
     grep -Eq '^(inactive|activating|active)' <<<"$info"
     return
   fi

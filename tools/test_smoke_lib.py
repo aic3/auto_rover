@@ -15,9 +15,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIB = ROOT / "ros2_ws" / "scripts" / "smoke_lib.sh"
 
 # The fake ros2 prints the file named after its arguments, with "/" and " "
-# turned into "_", and prints nothing if there's no such file.
+# turned into "_", and prints nothing if there's no such file. A key ending in
+# ".err" goes to stderr instead.
 FAKE_ROS2 = """#!/bin/bash
 f="$FAKE_ROS2_DIR/$(printf %s "$*" | tr '/ ' '__')"
+[ -f "$f.err" ] && cat "$f.err" >&2
 [ -f "$f" ] && cat "$f"
 exit 0
 """
@@ -44,11 +46,11 @@ TOPIC = "Type: geometry_msgs/msg/TwistStamped\nPublisher count: {}\nSubscription
 
 
 @pytest.mark.parametrize("name, what, args, answer, passes", [
-    ("/r/ekf", "active", "lifecycle get /r/ekf --no-daemon", "active [3]\n", True),
-    ("/r/ekf", "active", "lifecycle get /r/ekf --no-daemon", "inactive [2]\n", False),
-    ("/r/bt", "configured", "lifecycle get /r/bt --no-daemon", "inactive [2]\n", True),
-    ("/r/bt", "configured", "lifecycle get /r/bt --no-daemon", "activating [6]\n", True),
-    ("/r/bt", "configured", "lifecycle get /r/bt --no-daemon", "unconfigured [1]\n", False),
+    ("/r/ekf", "active", "lifecycle get /r/ekf", "active [3]\n", True),
+    ("/r/ekf", "active", "lifecycle get /r/ekf", "inactive [2]\n", False),
+    ("/r/bt", "configured", "lifecycle get /r/bt", "inactive [2]\n", True),
+    ("/r/bt", "configured", "lifecycle get /r/bt", "activating [6]\n", True),
+    ("/r/bt", "configured", "lifecycle get /r/bt", "unconfigured [1]\n", False),
     ("/r/ekf", "sim_time", "param get /r/ekf use_sim_time", "Boolean value is: True\n", True),
     ("/r/ekf", "sim_time", "param get /r/ekf use_sim_time", "Boolean value is: False\n", False),
     ("/r/navigate_to_pose", "action", "action list", "/r/follow_path\n/r/navigate_to_pose\n", True),
@@ -61,12 +63,22 @@ TOPIC = "Type: geometry_msgs/msg/TwistStamped\nPublisher count: {}\nSubscription
     ("/r/cmd_vel", "TwistStamped", "topic info /r/cmd_vel", TOPIC.format(1, 0), True),
     ("/r/cmd_vel", "TwistStamped", "topic info /r/cmd_vel", "Type: geometry_msgs/msg/Twist\n", False),
     # No answer at all, as when the node or topic doesn't exist.
-    ("/r/ekf", "active", "lifecycle get /r/other --no-daemon", "active [3]\n", False),
+    ("/r/ekf", "active", "lifecycle get /r/other", "active [3]\n", False),
+    # Only the daemon's answer counts when it lists the node.
+    ("/r/ekf", "active", "lifecycle get /r/ekf --no-daemon", "active [3]\n", False),
 ])
 def test_check_ok(tmp_path, name, what, args, answer, passes):
     result = run(tmp_path, f'if check_ok "{name}" "{what}"; then echo pass; else echo fail; fi', {args: answer})
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == ("pass" if passes else "fail")
+
+
+@pytest.mark.parametrize("what", ["active", "configured"])
+def test_check_ok_asks_directly_when_the_daemon_misses_the_node(tmp_path, what):
+    answers = {"lifecycle get /r/bt.err": "Node not found\n", "lifecycle get /r/bt --no-daemon": "active [3]\n"}
+    result = run(tmp_path, f'if check_ok /r/bt {what}; then echo pass; else echo fail; fi', answers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "pass"
 
 
 def test_check_ok_refuses_an_unknown_kind(tmp_path):
@@ -76,14 +88,14 @@ def test_check_ok_refuses_an_unknown_kind(tmp_path):
 
 
 def test_wait_for_returns_once_every_check_passes(tmp_path):
-    answers = {"lifecycle get /r/ekf --no-daemon": "active [3]\n", "topic info /r/cmd_vel": TOPIC.format(1, 0)}
+    answers = {"lifecycle get /r/ekf": "active [3]\n", "topic info /r/cmd_vel": TOPIC.format(1, 0)}
     result = run(tmp_path, 'wait_for "/r/ekf|active" "/r/cmd_vel|publisher"; echo "left ${#missing[@]}"', answers)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "left 0"
 
 
 def test_wait_for_leaves_the_failing_checks_in_missing(tmp_path):
-    answers = {"lifecycle get /r/ekf --no-daemon": "active [3]\n"}
+    answers = {"lifecycle get /r/ekf": "active [3]\n"}
     script = 'if wait_for "/r/ekf|active" "/r/cmd_vel|publisher"; then echo ok; else echo "missing ${missing[*]}"; fi'
     result = run(tmp_path, script, answers, SMOKE_WAIT_S="0")
     assert result.returncode == 0, result.stderr
