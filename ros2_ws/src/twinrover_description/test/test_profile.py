@@ -165,13 +165,17 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
      r"sensor 'lidar' params.rate_hz must be a number of hertz above 0, got '10' \(text, not a number\)"),
     (lambda d: d["sensors"]["lidar"]["params"].update(rate_hz=None), "sensor 'lidar' params.rate_hz must be a number of hertz above 0, got None"),
     (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan=1),
-     "sensor 'lidar' params.samples_per_scan must be a whole number of at least 2, got 1"),
+     "sensor 'lidar' params.samples_per_scan must be a whole number from 2 to 10000, got 1"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan=10001),
+     "sensor 'lidar' params.samples_per_scan must be a whole number from 2 to 10000, got 10001"),
+    (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan=2 ** 31),
+     "sensor 'lidar' params.samples_per_scan must be a whole number from 2 to 10000, got 2147483648"),
     (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan=450.0),
-     "sensor 'lidar' params.samples_per_scan must be a whole number of at least 2, got 450.0"),
+     "sensor 'lidar' params.samples_per_scan must be a whole number from 2 to 10000, got 450.0"),
     (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan=True),
-     "sensor 'lidar' params.samples_per_scan must be a whole number of at least 2, got True"),
+     "sensor 'lidar' params.samples_per_scan must be a whole number from 2 to 10000, got True"),
     (lambda d: d["sensors"]["lidar"]["params"].update(samples_per_scan="450"),
-     r"sensor 'lidar' params.samples_per_scan must be a whole number of at least 2, got '450' \(text, not a number\)"),
+     r"sensor 'lidar' params.samples_per_scan must be a whole number from 2 to 10000, got '450' \(text, not a number\)"),
     (lambda d: d["sensors"]["lidar"]["params"].update(range_min=True),
      "sensor 'lidar' params.range_min must be a number of meters at or above 0, got True"),
     (lambda d: d["sensors"]["lidar"]["params"].update(range_max=float("inf")),
@@ -408,5 +412,7 @@ def test_a_lidar_may_leave_out_its_rate_and_samples(tmp_path):
     data = minimal()
     data["sensors"]["lidar"]["params"].update(rate_hz=10, samples_per_scan=2)
     assert prof.load_profile(write(tmp_path, "a.yaml", data))["sensors"]["lidar"]["params"]["samples_per_scan"] == 2
+    data["sensors"]["lidar"]["params"].update(samples_per_scan=10000)
+    assert prof.load_profile(write(tmp_path, "c.yaml", data))["sensors"]["lidar"]["params"]["samples_per_scan"] == 10000
     data["sensors"]["lidar"]["params"] = {"range_min": 0.02, "range_max": 12.0}
     assert prof.load_profile(write(tmp_path, "b.yaml", data))["sensors"]["lidar"]["params"] == {"range_min": 0.02, "range_max": 12.0}
