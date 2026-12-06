@@ -29,6 +29,7 @@ from collections import deque
 FORMAT = 1
 RESOLUTION = 0.05      # m per grid cell for clearance checks
 MARGIN = 0.05          # m of extra clearance on top of the robot radius
+SHAPE_KEYS = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}
 
 
 class CourseError(ValueError):
@@ -56,7 +57,15 @@ def save(course, path):
 
 
 def _number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    """A finite int or float. bool is an int in Python, but `true` as a bound is a typo, not 1."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # JSON reads a long digit string as an int, and one above about
+        # 1.8e308 can't convert to a float. profile.py does the same.
+        return False
 
 
 def _entries(course, key, errors):
@@ -95,7 +104,8 @@ def validate(course, source="course"):
             errors.append(f"bounds.{axis} must be [min, max] with min < max")
     for i, obstacle in _entries(course, "obstacles", errors):
         shape = obstacle.get("shape")
-        need = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}.get(shape)
+        # Only a string can name a shape. A list or object can't be a dict key.
+        need = SHAPE_KEYS.get(shape) if isinstance(shape, str) else None
         if need is None:
             errors.append(f"obstacle {i}: shape must be 'box' or 'cylinder', got {shape!r}")
             continue

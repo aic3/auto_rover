@@ -44,9 +44,16 @@ def test_dumps_is_stable():
     ({"bounds": {"x": ["0", 4], "y": [0, 3]}}, "bounds.x"),
     ({"bounds": {"x": [0, True], "y": [0, 3]}}, "bounds.x"),
     ({"bounds": {"x": [0, float("nan")], "y": [0, 3]}}, "bounds.x"),
+    # inf compares fine, so only the finite check catches it.
+    ({"bounds": {"x": [0, float("inf")], "y": [0, 3]}}, "bounds.x"),
+    # JSON reads a long digit string as an int too big for a float.
+    ({"bounds": {"x": [0, int("1" * 400)], "y": [0, 3]}}, "bounds.x"),
+    ({"bounds": {"x": [-int("1" * 400), 4], "y": [0, 3]}}, "bounds.x"),
     ({"walls": {"x0": 0}}, "walls must be a list"),
     ({"walls": [None]}, "wall 0 must be an object, got None"),
     ({"obstacles": ["box"]}, "obstacle 0 must be an object, got 'box'"),
+    ({"obstacles": [{"shape": ["box"], "x": 1, "y": 1}]}, r"shape must be 'box' or 'cylinder', got \['box'\]"),
+    ({"obstacles": [{"shape": {}, "x": 1, "y": 1}]}, "shape must be 'box' or 'cylinder', got {}"),
     ({"goals": [{"x": 1, "y": 1, "yaw": 0}, [3, 1, 0]]}, r"goal 1 must be an object, got \[3, 1, 0\]"),
     ({"goals": "home"}, "goals must be a list"),
 ])
