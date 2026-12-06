@@ -29,7 +29,11 @@
 
 ## Risks
 
-- **The sensor parameters past the pose aren't checked**, such as a lidar's range or a ToF imager's zone count. Neither `validate()` nor the Unity sensor twins in `Runtime/Core/Sensors` check them. Only the drive code, `SkidSteer` and `WheelOdometry`, checks its profile values.
+- **`validate()` doesn't check the sensor parameters past the pose**, such as the lidar's `range_min` and `range_max`, which `twinrover_navigation/params.py` copies into slam_toolbox. The Unity twins do check theirs, at load time:
+  - `LidarScan` needs `samples_per_scan` of at least 2, `rate_hz` above 0, and 0 <= `range_min` < `range_max`. It's written with `<` and `<=`, so a NaN passes.
+  - `TofGrid` needs `zones` of 4 or 8, `fov_deg` between 0 and 180, and `range_max` and `rate_hz` above 0.
+  - `ImuModel` needs `rate_hz` and the three noise values above 0 and finite.
+- **0042 got this wrong.** It said the Unity sensor twins check none of their parameters. This review corrects that line in 0042 too.
 
 ## Blocked on the owner
 
@@ -38,7 +42,7 @@ Nothing new. The first Unity run, [aic3/auto_rover#60](https://github.com/aic3/a
 ## Next
 
 - Fix the two nitpicks from this review: move the encoder comment, and add a `max_speed: true` case.
-- Check the sensor parameters past the pose in `validate()`, starting with the ones the Nav2 and URDF code reads.
+- `validate()` checks the lidar's `range_min` and `range_max` as `LidarScan` does, and refuses NaN, which `LidarScan` lets through.
 
 ## Roadmap
 
