@@ -30,8 +30,9 @@ namespace TwinRover.Sim.Core.Sensors
             };
             foreach (var arc in spec.Param("masked_angles_deg", new double[0][]))
             {
-                // A NaN or infinite angle wraps to NaN, so the arc would mask nothing.
-                if (arc.Length != 2 || !double.IsFinite(arc[0]) || !double.IsFinite(arc[1]))
+                // A NaN or infinite angle wraps to NaN, and IsMasked() then masks from the
+                // arc's other end to straight ahead, or nothing if both ends are NaN.
+                if (arc == null || arc.Length != 2 || !double.IsFinite(arc[0]) || !double.IsFinite(arc[1]))
                     throw new ProfileException($"sensors.{spec.Name}.params.masked_angles_deg: each entry is [from, to] in finite degrees");
                 s.Masked.Add((arc[0], arc[1]));
             }

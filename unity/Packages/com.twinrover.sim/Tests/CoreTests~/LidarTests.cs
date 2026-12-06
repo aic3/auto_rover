@@ -72,7 +72,7 @@ public class LidarTests
         var spec = new SensorSpec { Type = "lidar_2d", Params = JObject.Parse("{\"masked_angles_deg\": [[170, -170], [40, 50]]}") };
         Assert.Equal(new[] { (170.0, -170.0), (40.0, 50.0) }, LidarSettings.FromSpec(spec).Masked);
         spec.Name = "lidar";
-        foreach (var arcs in new[] { "[[10]]", "[[10, NaN]]", "[[Infinity, 20]]", "[[10, -Infinity]]" })
+        foreach (var arcs in new[] { "[[10]]", "[null]", "[[10, NaN]]", "[[Infinity, 20]]", "[[10, -Infinity]]" })
         {
             spec.Params = JObject.Parse($"{{\"masked_angles_deg\": {arcs}}}");
             var e = Assert.Throws<ProfileException>(() => LidarSettings.FromSpec(spec));

@@ -197,12 +197,13 @@ def _check_lidar_params(name, sensor, errors):
     if "samples_per_scan" in params and not (isinstance(samples, int) and 2 <= samples <= MAX_LIDAR_SAMPLES):
         errors.append(f"{where}.samples_per_scan must be a whole number from 2 to {MAX_LIDAR_SAMPLES}, "
                       f"got {samples!r}{_text_hint(samples)}")
-    # The range noise in meters. NaN would make every range NaN, which reads as masked.
+    # The range noise in meters. NaN would make every in-range hit NaN, which reads as masked.
     noise = params.get("noise_std")
     if "noise_std" in params and not (_finite(noise) and noise >= 0 and math.isfinite(_as_float32(noise))):
         errors.append(f"{where}.noise_std must be a number of meters at or above 0 that fits a 32-bit float, "
                       f"got {noise!r}{_text_hint(noise)}")
-    # A NaN or infinite angle wraps to NaN in Unity, so that arc would mask nothing.
+    # Unity wraps a NaN or infinite angle to NaN, and the arc then masks from its other
+    # end to straight ahead, or nothing if both ends are NaN.
     arcs = params.get("masked_angles_deg")
     if "masked_angles_deg" in params and not (
             isinstance(arcs, list) and all(isinstance(arc, list) and len(arc) == 2 and all(map(_finite, arc))
