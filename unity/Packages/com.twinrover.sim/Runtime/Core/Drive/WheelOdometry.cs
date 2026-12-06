@@ -57,13 +57,13 @@ namespace TwinRover.Sim.Core.Drive
             foreach (var (key, value) in new[] { ("geometry.track", Track), ("geometry.wheel_radius", WheelRadius),
                                                  ("speed std", SpeedStd), ("yaw rate std", YawRateStd),
                                                  ("position std", PositionStd), ("yaw std", YawStd) })
-                if (!Finite(value)) return $"the encoder twin needs {key} above 0, got {value}";
-            if (CountsPerRev.HasValue && !Finite(CountsPerRev.Value))
+                if (!PositiveFinite(value)) return $"the encoder twin needs {key} above 0, got {value}";
+            if (CountsPerRev.HasValue && !PositiveFinite(CountsPerRev.Value))
                 return $"drive.encoder_counts_per_wheel_rev must be above 0 or null, got {CountsPerRev}";
             return null;
         }
 
-        static bool Finite(double value) => value > 0 && !double.IsInfinity(value);
+        static bool PositiveFinite(double value) => value > 0 && !double.IsInfinity(value);
     }
 
     public sealed class WheelOdometry

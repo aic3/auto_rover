@@ -1,8 +1,9 @@
 // Put this on the root of a rover imported with the URDF Importer. It loads the
-// robot profile, connects the ROS bridge, and sets up the clock and the drive
-// twin. SensorRig, in the Sensors assembly, adds the sensor twins.
+// robot profile, connects the ROS bridge, and sets up the clock, the drive
+// twin and the encoder twin. SensorRig, in the Sensors assembly, adds the sensor twins.
 using TwinRover.Sim.Bridge;
 using TwinRover.Sim.Core;
+using TwinRover.Sim.Core.Drive;
 using UnityEngine;
 
 namespace TwinRover.Sim.Robot
@@ -40,6 +41,12 @@ namespace TwinRover.Sim.Robot
                        new[] { Wheel("front_left"), Wheel("rear_left") },
                        new[] { Wheel("front_right"), Wheel("rear_right") },
                        wheelSign);
+
+            var encoders = GetComponent<EncoderTwin>();
+            if (encoders == null) encoders = gameObject.AddComponent<EncoderTwin>();
+            encoders.Init(bridge, Profile,
+                          System.Array.ConvertAll(WheelOdometry.JointNames, joint => Wheel(joint.Replace("_wheel_joint", ""))),
+                          wheelSign);
         }
 
         ArticulationBody Wheel(string prefix)

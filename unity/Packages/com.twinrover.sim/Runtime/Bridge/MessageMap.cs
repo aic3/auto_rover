@@ -2,10 +2,11 @@
 // generated types. Add a case here when Core gains a message. Values are
 // already in ROS conventions on both sides, so nothing here flips axes. Core
 // and the connector share type names (ClockMsg, LaserScanMsg, TwistStampedMsg,
-// PoseStampedMsg, ImuMsg, TofGridMsg), so the connector's types are always
-// written out in full here. TofGrid is our own message, so its connector class
-// is written by hand in Messages/TofGridMsg.cs. BoolMsg is
-// the exception: RosMessageTypes.Std is imported, so Core's is written out.
+// PoseStampedMsg, ImuMsg, TofGridMsg, OdometryMsg, JointStateMsg), so the
+// connector's types are always written out in full here. TofGrid is our own
+// message, so its connector class is written by hand in
+// Messages/TofGridMsg.cs. BoolMsg is the exception: RosMessageTypes.Std is
+// imported, so Core's is written out.
 using System;
 using RosMessageTypes.BuiltinInterfaces;
 using RosMessageTypes.Std;
@@ -26,6 +27,8 @@ namespace TwinRover.Sim.Bridge
             else if (typeof(T) == typeof(PoseStampedMsg)) c.RegisterPublisher<RosMessageTypes.Geometry.PoseStampedMsg>(topic, depth, latch);
             else if (typeof(T) == typeof(ImuMsg)) c.RegisterPublisher<RosMessageTypes.Sensor.ImuMsg>(topic, depth, latch);
             else if (typeof(T) == typeof(TofGridMsg)) c.RegisterPublisher<RosMessageTypes.TwinroverInterfaces.TofGridMsg>(topic, depth, latch);
+            else if (typeof(T) == typeof(OdometryMsg)) c.RegisterPublisher<RosMessageTypes.Nav.OdometryMsg>(topic, depth, latch);
+            else if (typeof(T) == typeof(JointStateMsg)) c.RegisterPublisher<RosMessageTypes.Sensor.JointStateMsg>(topic, depth, latch);
             else throw Unsupported(typeof(T));
         }
 
@@ -52,6 +55,15 @@ namespace TwinRover.Sim.Bridge
                 case TofGridMsg m:
                     return new RosMessageTypes.TwinroverInterfaces.TofGridMsg(ToRosHeader(m.Header), m.Rows, m.Cols, m.FovDeg, m.RangeMax,
                         m.Ranges, m.Status);
+                case OdometryMsg m:
+                    return new RosMessageTypes.Nav.OdometryMsg(ToRosHeader(m.Header), m.ChildFrameId ?? "",
+                        new RosMessageTypes.Geometry.PoseWithCovarianceMsg(new RosMessageTypes.Geometry.PoseMsg(
+                            new RosMessageTypes.Geometry.PointMsg(m.Position.X, m.Position.Y, m.Position.Z),
+                            ToRosQuaternion(m.Orientation)), m.PoseCovariance),
+                        new RosMessageTypes.Geometry.TwistWithCovarianceMsg(new RosMessageTypes.Geometry.TwistMsg(
+                            ToRosVector(m.Linear), ToRosVector(m.Angular)), m.TwistCovariance));
+                case JointStateMsg m:
+                    return new RosMessageTypes.Sensor.JointStateMsg(ToRosHeader(m.Header), m.Name, m.Position, m.Velocity, m.Effort);
                 case TwinRover.Sim.Core.BoolMsg m:
                     return new RosMessageTypes.Std.BoolMsg(m.Data);
                 default:

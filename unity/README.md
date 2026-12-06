@@ -4,7 +4,7 @@ Unity 6 LTS. One project serves four modes: **Sim** (twins feed ROS 2, Unity phy
 
 ## Layout
 
-`Runtime/Core`, `Runtime/Bridge`, `Runtime/Robot`, the lidar, IMU and bumper twins in `Runtime/Sensors`, the course builder in `Runtime/World` and the generated profiles exist. The rest of the tree is planned.
+`Runtime/Core`, `Runtime/Bridge`, `Runtime/Robot`, the lidar, ToF, IMU and bumper twins in `Runtime/Sensors`, the encoder twin in `Runtime/Robot`, the course builder in `Runtime/World` and the generated profiles exist. The rest of the tree is planned.
 
 ```
 unity/
@@ -15,8 +15,8 @@ unity/
         Core/                       Engine-free code: contract messages, IRosBridge, RosNames, RosFrames, RobotProfile
         Resources/TwinRover/Profiles/  Resolved robot profiles as JSON, generated from ros2_ws (don't edit)
         Bridge/                     IRosBridge interface + ROS-TCP-Connector implementation
-        Robot/                      RoverRig (profile + bridge setup), SimClock (/clock), DriveTwin (cmd_vel to wheels)
-        Sensors/                    SensorRig, and one twin per sensor type: LidarTwin, then ToF, IMU, encoder, and GNSS for the add-on
+        Robot/                      RoverRig (profile + bridge setup), SimClock (/clock), DriveTwin (cmd_vel to wheels), EncoderTwin (wheel/odom, joint_states)
+        Sensors/                    SensorRig, and one twin per sensor type: LidarTwin, TofTwin, ImuTwin, BumperTwin, and GNSS for the add-on
         Modes/                      Sim, Shadow, Hybrid, Replay
         World/                      WorldBuilder (builds a seeded course from ros2_ws), GroundTruthTwin
         Fleet/                      Spawn N rovers from profiles
@@ -82,5 +82,6 @@ Start with the `twinrover_v1_chassis` profile (`variants/chassis.yaml`), which h
 9. With the course loaded, run `ros2 topic echo /rover_1/bumper` and drive into a wall. It should read `true` while the rover touches the wall, and `false` on open floor. If it stays `false`, Unity isn't reporting contacts on the ArticulationBody GameObjects, so report it.
 10. Check the IMU with the rover still. `ros2 topic hz /rover_1/imu/data` should show about 100 Hz, which is twice the default physics rate, so each step publishes two samples. `ros2 topic echo /rover_1/imu/data` should show `linear_acceleration.z` near 9.81 and the other values near 0. Drive in a circle: `angular_velocity.z` should be positive when the rover turns left. If `z` reads -9.81, or the yaw rate has the wrong sign, report it.
 11. Check the ToF imagers with the course loaded. `ros2 topic hz /rover_1/tof/left` and `/rover_1/tof/right` should each show about 15 Hz. `tof_left_link` sits 0.07 m above the floor (`wheel_radius` 0.05 m plus `xyz` z 0.02 m in `base.yaml`) and looks 20° left of the rover's heading and 10° down (`rpy`), so the floor fills most of its view. On open floor, `ros2 topic echo /rover_1/tof/left --field ranges` should show 64 values, row-major from the top-left zone as seen from behind the sensor. Rows 0 and 1 should read `nan` (status 255), and the other rows should fall from about 1.4 m in row 2 to about 0.13 m in row 7. If they rise toward the bottom, the rows are flipped, so report it. Then put a box at least 0.3 m tall about 1 m out along the sensor's own axis, 20° left of the rover's heading, and move it a little further left. A box straight ahead of the rover is to the sensor's right. It should read about 1 m in rows 0 to 2 of the left-hand columns (low column numbers). If it shows up in the right-hand columns, the columns are flipped, so report that too.
-12. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
-13. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.
+12. Check the encoders. `ros2 topic hz /rover_1/wheel/odom` and `/rover_1/joint_states` should each show about 50 Hz, the physics rate. Drive straight forward about 1 m. In `ros2 topic echo /rover_1/wheel/odom`, `pose.pose.position.x` should grow by about 1 m with `y` near 0, and `twist.twist.linear.x` should be positive while the rover moves. Each of the four `position` values in `ros2 topic echo /rover_1/joint_states` should grow by about 20 rad (1 m over the 0.05 m wheel radius). If they shrink while the rover drives forward, the encoder sign is wrong, so report it. If they grow by about 1150, Unity reports the joints in degrees, so report that too. Turn left in place: `twist.twist.angular.z` should be positive. With a course loaded, turn a full circle and compare the yaw in `wheel/odom` with `ground_truth/pose`. The difference is wheel slip, so note it for iteration 1.
+13. Check the Newtonsoft.Json version Unity loaded (select `Newtonsoft.Json.dll` under Packages and read its version in the Inspector). If it isn't 13.0.2, change the pin in `Tests/Core~/TwinRover.Sim.Core.csproj` to match.
+14. Commit the `.meta` files Unity made for the package, so every checkout gets the same GUIDs.
