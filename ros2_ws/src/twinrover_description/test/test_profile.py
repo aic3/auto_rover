@@ -133,6 +133,10 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": 10 ** 400}), "encoder_counts_per_wheel_rev must be a number above 0"),
     (lambda d: d.update(drive=1440), "drive must be a mapping, got 1440"),
     (lambda d: d.update(drive=[1440]), r"drive must be a mapping, got \[1440\]"),
+    (lambda d: d.update(geometry=0.2), "geometry must be a mapping, got 0.2"),
+    (lambda d: d.update(geometry="wheel_radius"), "geometry must be a mapping, got 'wheel_radius'"),
+    (lambda d: d.update(sensors=["lidar"]), r"sensors must be a mapping, got \['lidar'\]"),
+    (lambda d: d["sensors"].update(lidar="lidar_2d"), "sensor 'lidar' must be a mapping, got 'lidar_2d'"),
 ])
 def test_validation_names_the_problem(tmp_path, change, message):
     data = minimal()

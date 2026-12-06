@@ -72,11 +72,14 @@ def validate(profile, source="profile"):
         errors.append(f"schema_version must be {SCHEMA_VERSION}, got {profile.get('schema_version')!r}")
     if profile.get("environment") not in ENVIRONMENTS:
         errors.append(f"environment must be one of {ENVIRONMENTS}")
-    geometry = profile.get("geometry", {})
+    geometry = _mapping(profile.get("geometry"), "geometry", errors)
     for key in REQUIRED_GEOMETRY:
         if key not in geometry:
             errors.append(f"geometry missing '{key}'")
-    for name, sensor in (profile.get("sensors") or {}).items():
+    for name, sensor in _mapping(profile.get("sensors"), "sensors", errors).items():
+        if not isinstance(sensor, dict):
+            errors.append(f"sensor '{name}' must be a mapping, got {sensor!r}")
+            continue
         for key in REQUIRED_SENSOR_KEYS:
             if key not in sensor:
                 errors.append(f"sensor '{name}' missing '{key}'")
@@ -90,10 +93,7 @@ def validate(profile, source="profile"):
     # ratio can make the count fractional, so any finite number above 0 is fine.
     # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()
     # in the Unity package checks the same rule.
-    drive = profile.get("drive") or {}
-    if not isinstance(drive, dict):
-        errors.append(f"drive must be a mapping, got {drive!r}")
-        drive = {}
+    drive = _mapping(profile.get("drive"), "drive", errors)
     counts = drive.get("encoder_counts_per_wheel_rev")
     if counts is not None and not _positive_finite(counts):
         # YAML 1.1 reads 1.44e3 as text, since its exponent has no sign.
@@ -103,6 +103,18 @@ def validate(profile, source="profile"):
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
 
 
+def _mapping(value, key, errors):
+    """Return ``value`` if it's a mapping, or {} after noting the error. A
+    child profile's scalar replaces the parent's whole mapping, so a value
+    written one level too high, like ``drive: 1440``, lands here."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        errors.append(f"{key} must be a mapping, got {value!r}")
+        return {}
+    return value
+
+
 def _positive_finite(value):
     # bool is an int in Python, but "true" counts per rev is a typo, not 1.
     if not isinstance(value, (int, float)) or isinstance(value, bool):
@@ -110,7 +122,8 @@ def _positive_finite(value):
     try:
         return math.isfinite(value) and value > 0
     except OverflowError:
-        # An int too big for a float. Unity parses it as infinity and refuses it.
+        # An int too big for a float. Unity's JSON reader refuses it too, as
+        # too large to parse.
         return False
 
 
