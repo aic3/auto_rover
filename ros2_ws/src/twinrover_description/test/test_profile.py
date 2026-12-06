@@ -1,6 +1,7 @@
 """Tests for the robot profile loader: inheritance, merge rules and validation."""
 
 import pathlib
+import re
 
 import pytest
 import yaml
@@ -416,6 +417,21 @@ def test_a_lidar_may_leave_out_its_rate_and_samples(tmp_path):
     assert prof.load_profile(write(tmp_path, "c.yaml", data))["sensors"]["lidar"]["params"]["samples_per_scan"] == 10000
     data["sensors"]["lidar"]["params"] = {"range_min": 0.02, "range_max": 12.0}
     assert prof.load_profile(write(tmp_path, "b.yaml", data))["sensors"]["lidar"]["params"] == {"range_min": 0.02, "range_max": 12.0}
+
+
+@pytest.mark.parametrize("key, value", [("range_max", 1e39), ("range_max", 10**39), ("rate_hz", 1e39), ("rate_hz", 1e-50)])
+def test_a_lidar_value_must_fit_a_32_bit_float(tmp_path, key, value):
+    # Unity's LidarSettings reads these as floats: 1e39 becomes infinity and 1e-50 becomes 0.
+    data = minimal()
+    data["sensors"]["lidar"]["params"][key] = value
+    with pytest.raises(prof.ProfileError, match=rf"params.{key} must fit a 32-bit float, .* got {re.escape(repr(value))}"):
+        prof.load_profile(write(tmp_path, "p.yaml", data))
+
+
+def test_a_lidar_value_at_the_32_bit_float_limits_passes(tmp_path):
+    data = minimal()
+    data["sensors"]["lidar"]["params"].update(range_max=3.4e38, rate_hz=1e-45)
+    assert prof.load_profile(write(tmp_path, "p.yaml", data))["sensors"]["lidar"]["params"]["range_max"] == 3.4e38
 
 
 # --- ToF and IMU params --------------------------------------------------------

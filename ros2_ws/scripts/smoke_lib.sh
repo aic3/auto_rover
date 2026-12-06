@@ -4,18 +4,25 @@
 # report reads these globals from the caller: profile, log, sim_time and
 # clock_log. wait_for sets missing, which report reads too.
 
-# A node's lifecycle state. As in lifecycle_up.sh, a daemon whose cached graph
-# misses the node answers "Node not found" until it catches up, so on that
-# answer we ask again with --no-daemon. stderr stays out of the state.
-lifecycle_state() {
+# Print what `ros2 "$@"` prints about one node. As in lifecycle_up.sh, a daemon
+# whose cached graph misses the node answers "Node not found" until it catches
+# up, so on that answer we ask again with --no-daemon. stderr stays out of the
+# answer. In CI run 47654762899, `ros2 param get` answered "Node not found" for
+# 90 s for four scout nodes that were running.
+ask_node() {
   local info errors
   errors="$(mktemp)"
-  info="$(timeout -k 2 10 ros2 lifecycle get "$1" 2>"$errors" || true)"
+  info="$(timeout -k 2 10 ros2 "$@" 2>"$errors" || true)"
   if grep -q "Node not found" "$errors"; then
-    info="$(timeout -k 2 10 ros2 lifecycle get "$1" --no-daemon 2>/dev/null || true)"
+    info="$(timeout -k 2 10 ros2 "$@" --no-daemon 2>/dev/null || true)"
   fi
   rm -f "$errors"
   printf '%s\n' "$info"
+}
+
+# A node's lifecycle state.
+lifecycle_state() {
+  ask_node lifecycle get "$1"
 }
 
 # Each check is "<name>|<what>". For a topic, <what> is publisher, subscriber
@@ -40,7 +47,7 @@ check_ok() {
     return
   fi
   if [ "$2" = sim_time ]; then
-    info="$(timeout -k 2 10 ros2 param get "$1" use_sim_time 2>/dev/null || true)"
+    info="$(ask_node param get "$1" use_sim_time)"
     grep -Eq 'value is: True' <<<"$info"
     return
   fi
@@ -63,7 +70,7 @@ check_ok() {
 # by default), leaving any that never passed in `missing`. Each pass re-runs
 # only the checks still missing. A check can take up to 12 s when a service
 # doesn't answer, counting the KILL 2 s after the timeout, or 24 s for a
-# lifecycle check that tries again without the daemon. So the loop stops at a
+# lifecycle or sim_time check that tries again without the daemon. So the loop stops at a
 # deadline instead of after a count of passes.
 wait_for() {
   local deadline=$((SECONDS + ${SMOKE_WAIT_S:-90})) check still
@@ -103,7 +110,8 @@ report() {
         echo "--- ros2 lifecycle get $name --no-daemon ---" >&2; timeout -k 2 10 ros2 lifecycle get "$name" --no-daemon >&2 || true
         echo "--- ros2 lifecycle get $name, through the daemon ---" >&2; timeout -k 2 10 ros2 lifecycle get "$name" >&2 || true ;;
       sim_time)
-        echo "--- ros2 param get $name use_sim_time ---" >&2; timeout -k 2 10 ros2 param get "$name" use_sim_time >&2 || true ;;
+        echo "--- ros2 param get $name use_sim_time --no-daemon ---" >&2; timeout -k 2 10 ros2 param get "$name" use_sim_time --no-daemon >&2 || true
+        echo "--- ros2 param get $name use_sim_time, through the daemon ---" >&2; timeout -k 2 10 ros2 param get "$name" use_sim_time >&2 || true ;;
       action)
         # An action isn't a topic, so `ros2 topic info` would only say it's unknown.
         echo "--- ros2 action info $name ---" >&2; timeout -k 2 10 ros2 action info "$name" >&2 || true ;;

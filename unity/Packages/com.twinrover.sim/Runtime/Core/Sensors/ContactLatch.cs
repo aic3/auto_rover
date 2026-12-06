@@ -9,6 +9,21 @@ using System.Collections.Generic;
 
 namespace TwinRover.Sim.Core.Sensors
 {
+    public sealed class BumperSettings
+    {
+        /// <summary>Messages per second. A hit between two messages still reads as one press.</summary>
+        public double RateHz = 20;
+
+        public static BumperSettings FromSpec(SensorSpec spec)
+        {
+            var s = new BumperSettings { RateHz = spec.Param("rate_hz", 20.0) };
+            // PeriodicSchedule would refuse an infinite rate too, but without naming the sensor.
+            if (!(s.RateHz > 0) || double.IsInfinity(s.RateHz))
+                throw new ProfileException($"sensors.{spec.Name}.params.rate_hz: must be above 0 and finite, got {s.RateHz}");
+            return s;
+        }
+    }
+
     public sealed class ContactLatch
     {
         readonly HashSet<(int body, int other)> touching = new HashSet<(int, int)>();

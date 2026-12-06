@@ -28,10 +28,7 @@ namespace TwinRover.Sim.Sensors
         {
             bridge = rosBridge;
             topic = profile.TopicFor(sensorName);
-            // Messages per second. A hit between two messages still reads as one press.
-            var rateHz = profile.Sensor(sensorName).Param("rate_hz", 20.0);
-            if (!(rateHz > 0)) throw new ProfileException($"{profile.Name}: {sensorName} rate_hz must be above 0, got {rateHz}");
-            schedule = new PeriodicSchedule(rateHz);
+            schedule = new PeriodicSchedule(BumperSettings.FromSpec(profile.Sensor(sensorName)).RateHz);
             bridge.Advertise<BoolMsg>(topic, Qos.Default);
             foreach (var body in GetComponentsInChildren<ArticulationBody>())
                 body.gameObject.AddComponent<ContactRelay>().twin = this;
