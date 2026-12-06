@@ -20,7 +20,16 @@
 # service, which the planner offers only once it's active, and that waits on
 # TF. Time spent waiting doesn't count toward the 120 s, so TF can come as late
 # as it likes, for example when the sim starts minutes after bringup.
+#
+# Every call skips the ros2 daemon. Without --no-daemon, the CLI looks the node
+# up in the daemon's cached copy of the ROS graph, and if that copy misses the
+# node, every call answers "Node not found" until the daemon catches up. We
+# think that's what happened in CI run 47622374684: bt_navigator was never
+# configured in 90 s while its process ran and its topics were listed. With
+# --no-daemon, each call looks for the node itself.
 set -uo pipefail
+
+lifecycle() { timeout 5 ros2 lifecycle "$@" --no-daemon; }
 
 node="$1"
 pid="${2:-}"
@@ -33,13 +42,13 @@ while [ "$SECONDS" -lt "$deadline" ]; do
     echo "$node: process $pid exited, so this run stops"
     exit 0
   fi
-  state="$(timeout 5 ros2 lifecycle get "$node" 2>/dev/null || true)"
+  state="$(lifecycle get "$node" 2>/dev/null || true)"
   case "$state" in
     active*) echo "$node is active"; exit 0 ;;
-    unconfigured*) timeout 5 ros2 lifecycle set "$node" configure >/dev/null 2>&1 || true ;;
+    unconfigured*) lifecycle set "$node" configure >/dev/null 2>&1 || true ;;
     inactive*)
       after_state=""
-      [ -z "$after" ] || after_state="$(timeout 5 ros2 lifecycle get "$after" 2>/dev/null || true)"
+      [ -z "$after" ] || after_state="$(lifecycle get "$after" 2>/dev/null || true)"
       if [ -n "$after" ] && [ "${after_state%% *}" != active ]; then
         [ -n "$waiting" ] || echo "$node: waiting for $after to be active"
         waiting=1
@@ -52,7 +61,7 @@ while [ "$SECONDS" -lt "$deadline" ]; do
       else
         # The limit counts from when the node it waits for turned active.
         [ -z "$waiting" ] || { waiting=""; deadline=$((SECONDS + limit)); }
-        timeout 5 ros2 lifecycle set "$node" activate >/dev/null 2>&1 || true
+        lifecycle set "$node" activate >/dev/null 2>&1 || true
       fi ;;
   esac
   sleep 1
@@ -60,7 +69,7 @@ done
 # A transition sent on the last pass can finish after the deadline. SECONDS
 # counts whole seconds, so a short limit can lapse during that pass's sleep.
 # Read the state once more so that transition still counts.
-state="$(timeout 5 ros2 lifecycle get "$node" 2>/dev/null || true)"
+state="$(lifecycle get "$node" 2>/dev/null || true)"
 case "$state" in active*) echo "$node is active"; exit 0 ;; esac
 echo "$node did not reach active in $limit s (last state: ${state:-no answer})" >&2
 exit 1

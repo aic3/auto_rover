@@ -11,6 +11,11 @@ import pytest
 SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "lifecycle_up.sh"
 
 
+# lifecycle_up.sh ends every call with --no-daemon. The fakes below match on
+# argument positions, so they drop it first.
+DROP_NO_DAEMON = '[ "${@: -1}" = --no-daemon ] && set -- "${@:1:$#-1}"\n'
+
+
 def fake_ros2(tmp_path, state):
     """A ros2 that always reports `state` and accepts every transition."""
     bin_dir = tmp_path / "bin"
@@ -73,7 +78,7 @@ def test_recovers_from_a_lost_call(tmp_path, lost):
     first = "echo inactive > \"$state_file\"" if lost == "reply" else ":"
     ros2 = bin_dir / "ros2"
     ros2.write_text(f"""#!/bin/bash
-state_file={state}
+{DROP_NO_DAEMON}state_file={state}
 case "$2 $4" in
   "get ") echo "$(cat "$state_file") [1]" ;;
   "set configure")
@@ -106,7 +111,7 @@ def test_waits_for_the_node_it_comes_after(tmp_path):
     ready_at = time.time() + 4
     ros2 = bin_dir / "ros2"
     ros2.write_text(f"""#!/bin/bash
-planner() {{ [ "$(date +%s)" -ge {int(ready_at) + 1} ] && echo active || echo inactive; }}
+{DROP_NO_DAEMON}planner() {{ [ "$(date +%s)" -ge {int(ready_at) + 1} ] && echo active || echo inactive; }}
 case "$2 $3 $4" in
   "get /rover_1/planner_server ") echo "$(planner) [3]" ;;
   "get /rover_1/bt_navigator ") echo "$(cat {state}) [2]" ;;
@@ -139,7 +144,7 @@ def test_counts_an_activate_that_finishes_after_the_deadline(tmp_path):
     state.write_text("inactive")
     ros2 = bin_dir / "ros2"
     ros2.write_text(f"""#!/bin/bash
-case "$2 $4" in
+{DROP_NO_DAEMON}case "$2 $4" in
   "get ") echo "$(cat {state}) [2]" ;;
   "set activate") sleep 1.5; echo active > {state} ;;
 esac
@@ -147,6 +152,32 @@ exit 0
 """)
     ros2.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "2"}
+    result, _ = run(env)
+    assert result.returncode == 0, result.stderr
+    assert "is active" in result.stdout
+
+
+def test_skips_the_ros2_daemon(tmp_path):
+    # A daemon whose cached graph misses the node answers "Node not found" to
+    # every call that goes through it. This fake answers that way unless the
+    # call ends with --no-daemon, so the script only gets the node to active
+    # if every call skips the daemon.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    state = tmp_path / "state"
+    state.write_text("unconfigured")
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f"""#!/bin/bash
+[ "${{@: -1}}" = --no-daemon ] || {{ echo "Node not found"; exit 1; }}
+case "$2 $4" in
+  "get --no-daemon") echo "$(cat {state}) [1]" ;;
+  "set configure") echo inactive > {state} ;;
+  "set activate") echo active > {state} ;;
+esac
+exit 0
+""")
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "10"}
     result, _ = run(env)
     assert result.returncode == 0, result.stderr
     assert "is active" in result.stdout

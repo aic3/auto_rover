@@ -13,15 +13,18 @@
 # use_sim_time set.
 # Capture the output first: with pipefail, `ros2 topic info | grep -q` fails
 # whenever grep exits early and ros2 gets SIGPIPE.
+# The lifecycle checks skip the ros2 daemon, as lifecycle_up.sh does: a daemon
+# whose cached graph misses a node answers "Node not found" for it until it
+# catches up.
 check_ok() {
   local info pattern
   if [ "$2" = active ]; then
-    info="$(timeout 10 ros2 lifecycle get "$1" 2>/dev/null || true)"
+    info="$(timeout 10 ros2 lifecycle get "$1" --no-daemon 2>/dev/null || true)"
     grep -Eq '^active' <<<"$info"
     return
   fi
   if [ "$2" = configured ]; then
-    info="$(timeout 10 ros2 lifecycle get "$1" 2>/dev/null || true)"
+    info="$(timeout 10 ros2 lifecycle get "$1" --no-daemon 2>/dev/null || true)"
     grep -Eq '^(inactive|activating|active)' <<<"$info"
     return
   fi
@@ -84,7 +87,9 @@ report() {
     name="${check%%|*}" what="${check#*|}"
     case "$what" in
       active|configured)
-        echo "--- ros2 lifecycle get $name ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true ;;
+        # Both ways, so a log shows whether the daemon's graph disagrees with a fresh look.
+        echo "--- ros2 lifecycle get $name --no-daemon ---" >&2; timeout 10 ros2 lifecycle get "$name" --no-daemon >&2 || true
+        echo "--- ros2 lifecycle get $name, through the daemon ---" >&2; timeout 10 ros2 lifecycle get "$name" >&2 || true ;;
       sim_time)
         echo "--- ros2 param get $name use_sim_time ---" >&2; timeout 10 ros2 param get "$name" use_sim_time >&2 || true ;;
       action)
