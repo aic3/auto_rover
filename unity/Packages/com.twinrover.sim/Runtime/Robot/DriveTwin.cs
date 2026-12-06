@@ -10,9 +10,19 @@ namespace TwinRover.Sim.Robot
     public sealed class DriveTwin : MonoBehaviour
     {
         // Proposed until iteration 1 system identification measures the gearmotor.
-        // Unity's angular drive force is damping * (targetVelocity - velocity) in
-        // N·m with velocities in deg/s, capped at forceLimit.
-        public const float Damping = 0.05f;      // N·m per deg/s: the cap is reached 20 deg/s off target
+        // The drive torque is damping * (targetVelocity - velocity), capped at
+        // forceLimit. targetVelocity is set in deg/s, but Unity converts it to
+        // rad/s before PhysX applies damping, so damping is N·m per rad/s.
+        //
+        // We first read damping as per deg/s and set 0.05. Phase C (issue #60)
+        // showed it acts per rad/s: a wheel 116 deg/s (2 rad/s) off target got
+        // about 0.1 N·m, which can't scrub the tires sideways to turn in place.
+        // Turning in place needs about 0.3 N·m per wheel (3.2 kg, friction 0.6,
+        // wheels 0.12 m from the center, 0.05 m radius), and starting at
+        // 0.1 m/s needed more than 0.1 N·m. With 2 N·m per rad/s, a wheel
+        // reaches the cap at 0.5 rad/s (29 deg/s) off target, so the drive
+        // holds the commanded rate until the motor runs out of torque.
+        public const float Damping = 2.0f;       // N·m per rad/s
         public const float ForceLimit = 1.0f;    // N·m per wheel, a placeholder for the stall torque
 
         ArticulationBody[] leftWheels, rightWheels;
