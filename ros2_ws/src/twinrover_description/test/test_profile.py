@@ -124,12 +124,27 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["sensors"]["lidar"].pop("parent"), "sensor 'lidar' missing 'parent'"),
     (lambda d: d["sensors"]["lidar"].update(type="sonar"), "unknown type 'sonar'"),
     (lambda d: d["sensors"]["lidar"].update(xyz=[0, 0]), "xyz must be a list of 3 numbers"),
+    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": 0}), "encoder_counts_per_wheel_rev must be a number above 0"),
+    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": -1440}), "got -1440"),
+    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": float("inf")}), "got inf"),
+    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": float("nan")}), "got nan"),
+    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": True}), "got True"),
+    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": "1.44e3"}), r"got '1\.44e3' \(text, not a number\)"),
+    (lambda d: d.update(drive={"encoder_counts_per_wheel_rev": 10 ** 400}), "encoder_counts_per_wheel_rev must be a number above 0"),
+    (lambda d: d.update(drive=1440), "drive must be a mapping, got 1440"),
+    (lambda d: d.update(drive=[1440]), r"drive must be a mapping, got \[1440\]"),
 ])
 def test_validation_names_the_problem(tmp_path, change, message):
     data = minimal()
     change(data)
     with pytest.raises(prof.ProfileError, match=message):
         prof.load_profile(write(tmp_path, "p.yaml", data))
+
+
+@pytest.mark.parametrize("counts", [None, 1440, 1440.5])
+def test_encoder_counts_may_be_null_or_fractional(tmp_path, counts):
+    data = minimal(drive={"encoder_counts_per_wheel_rev": counts})
+    assert prof.load_profile(write(tmp_path, "p.yaml", data))["drive"]["encoder_counts_per_wheel_rev"] == counts
 
 
 def test_top_level_must_be_a_mapping(tmp_path):

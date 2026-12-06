@@ -86,8 +86,32 @@ def validate(profile, source="profile"):
             value = sensor.get(key)
             if value is not None and (not isinstance(value, list) or len(value) != 3):
                 errors.append(f"sensor '{name}' {key} must be a list of 3 numbers")
+    # Unity's encoder twin rounds each wheel angle down to whole counts. A gear
+    # ratio can make the count fractional, so any finite number above 0 is fine.
+    # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()
+    # in the Unity package checks the same rule.
+    drive = profile.get("drive") or {}
+    if not isinstance(drive, dict):
+        errors.append(f"drive must be a mapping, got {drive!r}")
+        drive = {}
+    counts = drive.get("encoder_counts_per_wheel_rev")
+    if counts is not None and not _positive_finite(counts):
+        # YAML 1.1 reads 1.44e3 as text, since its exponent has no sign.
+        kind = " (text, not a number)" if isinstance(counts, str) else ""
+        errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{kind}")
     if errors:
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
+
+
+def _positive_finite(value):
+    # bool is an int in Python, but "true" counts per rev is a typo, not 1.
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value) and value > 0
+    except OverflowError:
+        # An int too big for a float. Unity parses it as infinity and refuses it.
+        return False
 
 
 def load_profile(path):
