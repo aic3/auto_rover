@@ -137,6 +137,15 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d.update(geometry="wheel_radius"), "geometry must be a mapping, got 'wheel_radius'"),
     (lambda d: d.update(sensors=["lidar"]), r"sensors must be a mapping, got \['lidar'\]"),
     (lambda d: d["sensors"].update(lidar="lidar_2d"), "sensor 'lidar' must be a mapping, got 'lidar_2d'"),
+    (lambda d: d.update(mass=2.6), "mass must be a mapping, got 2.6"),
+    (lambda d: d.update(mass=None), "mass missing 'body'"),
+    (lambda d: d["mass"].pop("wheel"), "mass missing 'wheel'"),
+    (lambda d: d["mass"].update(body=0), "mass.body must be a number of kilograms above 0, got 0"),
+    (lambda d: d["mass"].update(wheel=-0.15), "mass.wheel must be a number of kilograms above 0, got -0.15"),
+    (lambda d: d["mass"].update(body="2.6"), "mass.body must be a number of kilograms above 0, got '2.6'"),
+    (lambda d: d["mass"].update(wheel=float("nan")), "mass.wheel must be a number of kilograms above 0, got nan"),
+    (lambda d: d["mass"].update(body=float("inf")), "mass.body must be a number of kilograms above 0, got inf"),
+    (lambda d: d["mass"].update(body=True), "mass.body must be a number of kilograms above 0, got True"),
 ])
 def test_validation_names_the_problem(tmp_path, change, message):
     data = minimal()
