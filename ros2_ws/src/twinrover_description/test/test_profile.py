@@ -416,3 +416,65 @@ def test_a_lidar_may_leave_out_its_rate_and_samples(tmp_path):
     assert prof.load_profile(write(tmp_path, "c.yaml", data))["sensors"]["lidar"]["params"]["samples_per_scan"] == 10000
     data["sensors"]["lidar"]["params"] = {"range_min": 0.02, "range_max": 12.0}
     assert prof.load_profile(write(tmp_path, "b.yaml", data))["sensors"]["lidar"]["params"] == {"range_min": 0.02, "range_max": 12.0}
+
+
+# --- ToF and IMU params --------------------------------------------------------
+
+def with_tof_and_imu():
+    data = minimal()
+    data["sensors"]["tof"] = {"type": "tof_imager", "parent": "base_link", "xyz": [0.1, 0, 0.02], "rpy": [0, 0, 0],
+                              "params": {"zones": 8, "fov_deg": 45, "range_max": 4.0, "rate_hz": 15}}
+    data["sensors"]["imu"] = {"type": "imu", "parent": "base_link", "xyz": [0, 0, 0.01], "rpy": [0, 0, 0],
+                              "params": {"rate_hz": 100, "gyro_noise_std": 0.005, "accel_noise_std": 0.05,
+                                         "orientation_std": 0.02}}
+    data["sensors"]["bumper"] = {"type": "contact", "parent": "base_link", "xyz": [0.1, 0, 0], "rpy": [0, 0, 0],
+                                 "params": {"rate_hz": 20}}
+    return data
+
+
+@pytest.mark.parametrize("sensor, key, value, message", [
+    ("tof", "zones", 6, r"params.zones must be 4 \(4x4\) or 8 \(8x8\), got 6"),
+    ("tof", "zones", 8.0, r"params.zones must be 4 \(4x4\) or 8 \(8x8\), got 8.0"),
+    ("tof", "zones", True, r"params.zones must be 4 \(4x4\) or 8 \(8x8\), got True"),
+    ("tof", "zones", None, r"params.zones must be 4 \(4x4\) or 8 \(8x8\), got None"),
+    ("tof", "zones", "8", r"params.zones must be 4 \(4x4\) or 8 \(8x8\), got '8' \(text, not a number\)"),
+    ("tof", "fov_deg", 0, "params.fov_deg must be a number of degrees above 0 and below 180, got 0"),
+    ("tof", "fov_deg", 180, "params.fov_deg must be a number of degrees above 0 and below 180, got 180"),
+    ("tof", "fov_deg", float("nan"), "params.fov_deg must be a number of degrees above 0 and below 180, got nan"),
+    ("tof", "fov_deg", True, "params.fov_deg must be a number of degrees above 0 and below 180, got True"),
+    ("tof", "range_max", 0, "params.range_max must be a number of meters above 0, got 0"),
+    ("tof", "range_max", float("inf"), "params.range_max must be a number of meters above 0, got inf"),
+    ("tof", "rate_hz", -15, "params.rate_hz must be a number of hertz above 0, got -15"),
+    ("tof", "rate_hz", None, "params.rate_hz must be a number of hertz above 0, got None"),
+    ("imu", "rate_hz", 0, "params.rate_hz must be a number of hertz above 0, got 0"),
+    ("bumper", "rate_hz", 0, "params.rate_hz must be a number of hertz above 0, got 0"),
+    ("bumper", "rate_hz", float("inf"), "params.rate_hz must be a number of hertz above 0, got inf"),
+    ("imu", "gyro_noise_std", 0, "params.gyro_noise_std must be a number of radians per second above 0, got 0"),
+    ("imu", "accel_noise_std", float("nan"),
+     "params.accel_noise_std must be a number of meters per second squared above 0, got nan"),
+    ("imu", "orientation_std", "0.02",
+     r"params.orientation_std must be a number of radians above 0, got '0.02' \(text, not a number\)"),
+])
+def test_tof_and_imu_params_are_checked(tmp_path, sensor, key, value, message):
+    data = with_tof_and_imu()
+    data["sensors"][sensor]["params"][key] = value
+    with pytest.raises(prof.ProfileError, match=f"sensor '{sensor}' {message}"):
+        prof.load_profile(write(tmp_path, "a.yaml", data))
+
+
+def test_tof_and_imu_params_may_be_left_out(tmp_path):
+    # Unity's TofSettings and ImuSettings use their defaults for a missing param.
+    data = with_tof_and_imu()
+    assert prof.load_profile(write(tmp_path, "a.yaml", data))["sensors"]["tof"]["params"]["zones"] == 8
+    data["sensors"]["tof"]["params"] = {"zones": 4, "fov_deg": 179.9}
+    data["sensors"]["imu"].pop("params")
+    loaded = prof.load_profile(write(tmp_path, "b.yaml", data))
+    assert loaded["sensors"]["tof"]["params"] == {"zones": 4, "fov_deg": 179.9}
+
+
+def test_tof_and_imu_params_must_be_a_mapping(tmp_path):
+    data = with_tof_and_imu()
+    data["sensors"]["tof"]["params"] = 8
+    data["sensors"]["tof"]["enabled"] = False
+    with pytest.raises(prof.ProfileError, match="sensor 'tof' params must be a mapping, got 8"):
+        prof.load_profile(write(tmp_path, "a.yaml", data))
