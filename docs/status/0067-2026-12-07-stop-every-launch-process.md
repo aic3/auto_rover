@@ -1,8 +1,8 @@
-# Status review 0066: Stop every process of a smoke test launch, one ROS domain per profile
+# Status review 0067: Stop every process of a smoke test launch, one ROS domain per profile
 
 - **Date:** 2026-12-07
 - **Stage:** [PR 120](https://github.com/aic3/auto_rover/pull/120), 2 commits before this review, 5 files, +116 / -12 lines
-- **Previous review:** [0065](0065-2026-12-07-coupon-animations.md)
+- **Previous review:** [0066](0066-2026-12-07-ekf-imu-yaw-rate.md)
 
 ## Accomplished
 
