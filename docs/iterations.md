@@ -55,10 +55,10 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [x] Sensor twins: lidar, ToF, IMU, encoders, reading parameters from the profile
 - [x] Skid-steer drive twin: reads `cmd_vel` as `TwistStamped` and drops stale commands ([ADR 0007](adr/0007-stamped-velocity-commands.md))
 - [x] Seeded course generator and the iteration-0 course set (`twinrover_eval`)
-- [ ] Unity builds the seeded worlds from the course files
+- [x] Unity builds the seeded worlds from the course files
 - [x] Gate scoring and a gate runner node, unit-tested without ROS (`twinrover_eval`)
-- [ ] First gate run: the gate runner drives Nav2 through every iteration-0 course in the sim
-- [ ] Nav2 + slam_toolbox + EKF running against the sim
+- [x] First gate run: the gate runner drives Nav2 through every iteration-0 course in the sim
+- [x] Nav2 + slam_toolbox + EKF running against the sim
 - [ ] Print the PLA tolerance coupon; record offsets in the profile (the TPU coupon waits for TPU tires)
 - [ ] CI: profile check, URDF render, prose check, Python tests, ROS 2 build and bringup smoke test (done); headless Unity smoke test (done: the `unity` workflow loads both scenes without ROS, issue #112). Still open: driving a short Nav2 route in CI, which needs ROS beside Unity
 
