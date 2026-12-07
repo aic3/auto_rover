@@ -1,8 +1,8 @@
-# Status review 0062: every BOM item has a purchase link
+# Status review 0063: every BOM item has a purchase link
 
 - **Date:** 2026-12-07
 - **Stage:** [aic3/auto_rover#113](https://github.com/aic3/auto_rover/pull/113), 7 commits besides this review, 3 files, +75 / -35 lines
-- **Previous review:** [0061](0061-2026-12-06-unity-project.md)
+- **Previous review:** [0062](0062-2026-12-07-unity-smoke-test.md)
 
 ## Accomplished
 
@@ -47,7 +47,7 @@ Still open in Iteration 0 — Sim first:
 - First gate run: the gate runner drives Nav2 through every iteration-0 course in the sim
 - Nav2 + slam_toolbox + EKF running against the sim
 - Print the PLA tolerance coupon; record offsets in the profile (the TPU coupon waits for TPU tires)
-- CI: profile check, URDF render, prose check, Python tests, ROS 2 build and bringup smoke test (done); headless Unity smoke test (the project exists now, and the test waits on a Unity license as a repo secret, issue #112)
+- CI: profile check, URDF render, prose check, Python tests, ROS 2 build and bringup smoke test (done); headless Unity smoke test (done: the `unity` workflow loads both scenes without ROS, issue #112). Still open: driving a short Nav2 route in CI, which needs ROS beside Unity
 
 ### Roadmap changes since the previous review
 
@@ -69,7 +69,7 @@ Still open in Iteration 0 — Sim first:
 - [ ] First gate run: the gate runner drives Nav2 through every iteration-0 course in the sim
 - [ ] Nav2 + slam_toolbox + EKF running against the sim
 - [ ] Print the PLA tolerance coupon; record offsets in the profile (the TPU coupon waits for TPU tires)
-- [ ] CI: profile check, URDF render, prose check, Python tests, ROS 2 build and bringup smoke test (done); headless Unity smoke test (the project exists now, and the test waits on a Unity license as a repo secret, issue #112)
+- [ ] CI: profile check, URDF render, prose check, Python tests, ROS 2 build and bringup smoke test (done); headless Unity smoke test (done: the `unity` workflow loads both scenes without ROS, issue #112). Still open: driving a short Nav2 route in CI, which needs ROS beside Unity
 
 #### Iteration 1 — Rolling chassis
 
