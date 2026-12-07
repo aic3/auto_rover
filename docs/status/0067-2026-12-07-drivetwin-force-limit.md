@@ -1,7 +1,7 @@
 # Status review 0067: Fix the rover flipping in DriveTwin and close out issue 112
 
 - **Date:** 2026-12-07
-- **Stage:** [PR 119](https://github.com/aic3/auto_rover/pull/119), 6 commits before this review, 9 files, +237 / -15 lines
+- **Stage:** [PR 119](https://github.com/aic3/auto_rover/pull/119), 5 commits before this review, 9 files, +235 / -15 lines
 - **Previous review:** [0066](0066-2026-12-07-ekf-imu-yaw-rate.md)
 
 ## Accomplished
