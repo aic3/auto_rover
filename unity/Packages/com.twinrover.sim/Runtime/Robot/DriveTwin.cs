@@ -31,10 +31,12 @@ namespace TwinRover.Sim.Robot
         //
         // Every cap drove straight at 0.509 m/s when told 0.5, and the turn
         // was 0.65 rad/s when told 1.0, as at 4 N·m. We take 0.25 N·m, in the
-        // middle of the window. It's proposed: a JGA25-370 class gearmotor
-        // stalls near 0.3 to 0.5 N·m (docs/bom.md), and iteration 1 measures
-        // it. If the real stall torque is above 0.3 N·m, the real rover may
-        // flip the same way, so check it on the rover too.
+        // middle of the window. It's proposed, not measured. We have no stall
+        // torque for the gearmotor yet: docs/bom.md lists its RPM against
+        // torque as unconfirmed, and the RobotShop listing names 1 kg·cm
+        // (about 0.1 N·m), likely its rated torque, not its stall torque.
+        // Iteration 1 measures it. If the real stall torque is above 0.3 N·m,
+        // the real rover may flip the same way, so check that on the rover.
         public const float Damping = 2.0f;       // N·m per rad/s
         public const float ForceLimit = 0.25f;   // N·m per wheel, proposed until iteration 1
 
