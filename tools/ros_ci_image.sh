@@ -53,7 +53,7 @@ docker run --name "$name" -v "$PWD/ros2_ws/src:/ws/src:ro" -w /ws "$base" bash -
     -t build -t buildtool -t build_export -t buildtool_export -t exec | awk '/apt-get install/ {print \$NF}')\"
   apt-get install -y -q --no-install-recommends python3-colcon-common-extensions \$packages
   rm -rf /var/lib/apt/lists/*" >&2
-docker commit -q \
+docker commit \
   --change "LABEL org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY:-aic3/auto_rover}" \
   --change 'CMD ["bash"]' --change 'WORKDIR /' \
   "$name" "$image" >&2
