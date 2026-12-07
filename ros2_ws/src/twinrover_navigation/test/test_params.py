@@ -197,3 +197,19 @@ def test_the_lidar_must_sit_on_base_link(v1):
     v1["sensors"]["lidar"]["parent"] = "mast_link"
     with pytest.raises(ValueError, match="base_link"):
         params.navigation(v1)
+
+
+# Slowest command that starts the sim rover turning in place (phase E, issue #9).
+BREAKAWAY_YAW_RATE = 0.4    # rad/s
+
+
+@pytest.mark.parametrize("environment", ["indoor", "outdoor"])
+def test_the_first_turn_command_breaks_the_rover_loose(v1, environment):
+    # From a standstill, RPP's dynamic window allows max_angular_accel / frequency
+    # in the first step. Below the breakaway rate the rover never turns, the
+    # measured rate stays 0, and every goal aborts for lack of progress.
+    nav = params.merged(nav_files(environment), v1)
+    step = value(nav, "/**/controller_server", "FollowPath.max_angular_accel") / \
+        value(nav, "/**/controller_server", "controller_frequency")
+    assert step >= BREAKAWAY_YAW_RATE
+    assert value(nav, "/**/controller_server", "FollowPath.rotate_to_heading_angular_vel") >= BREAKAWAY_YAW_RATE
