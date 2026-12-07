@@ -14,14 +14,8 @@ iron_z = 60;            // height of the soldering iron tip, mm
 screw_z = 60;           // height of the screw tip in the insert step, mm
 spin = 0;               // screw rotation, degrees
 
-/* Coupon layout, copied from tolerance_coupon.scad (use<> doesn't share variables). */
-pitch = 12;
-function x_at(i) = 9 + i * pitch;
-hole_y = 9;
-bore_y = 25;
-slot_y = 37;
-boss_top = 7.5;
-tab_w = 5.0;
+// The coupon's layout comes from its functions: x_at(), hole_y(), bore_y(),
+// slot_y(), boss_top() and loose_tab().
 $fn = 48;
 
 steel = [0.62, 0.64, 0.68];
@@ -47,23 +41,24 @@ color([0.93, 0.93, 0.90])
     }
 
 if (step == "holes") {
-    color(tool_color()) translate([x_at(idx), hole_y, tool_z]) m3_screw();
+    color(tool_color()) translate([x_at(idx), hole_y(), tool_z]) m3_screw();
 }
 
 if (step == "slots") {
-    // The loose tab, end first: 5 mm wide, 3 mm thick, 20 mm long.
-    color(tool_color()) translate([x_at(idx) - tab_w / 2, slot_y - 1.5, tool_z]) cube([tab_w, 3, 20]);
+    // The loose tab, end first: stood up, so its 3 mm thickness runs along the slot.
+    tab = loose_tab();
+    color(tool_color()) translate([x_at(idx) - tab[0] / 2, slot_y() - tab[2] / 2, tool_z]) cube([tab[0], tab[2], tab[1]]);
 }
 
 if (step == "inserts") {
-    translate([x_at(idx), bore_y, 0]) {
+    translate([x_at(idx), bore_y(), 0]) {
         color(brass) translate([0, 0, tool_z]) rotate([0, tilt, 0])
             difference() {
                 cylinder(d = 4.0, h = 5.7);
                 translate([0, 0, -1]) cylinder(d = 2.6, h = 8);
             }
         if (bulge)
-            color([0.95, 0.55, 0.50]) translate([0, 0, boss_top])
+            color([0.95, 0.55, 0.50]) translate([0, 0, boss_top()])
                 difference() {
                     cylinder(d1 = 7.0, d2 = 4.6, h = 1.2);
                     translate([0, 0, -1]) cylinder(d = 4.0, h = 3);

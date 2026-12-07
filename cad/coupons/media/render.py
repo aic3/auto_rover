@@ -14,9 +14,11 @@ script uses xvfb-run.
 The fits shown are an example, the same one as the README's example values.
 """
 
+import ast
 import concurrent.futures
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -28,14 +30,53 @@ FPS = 10
 SIZE = (640, 400)
 CAPTION_H = 64
 
-PLATE_TOP = 3.0
-BOSS_TOP = 7.5
-INSERT_H = 5.7
-PITCH = 12
+COUPON = HERE.parent / "tolerance_coupon.scad"
+INSERT_H = 5.7          # an M3 heat-set insert is 4.0 mm OD x 5.7 mm
+SHANK = 8               # the M3 x 8 screw in coupon_steps.scad
+
+# The fits each animation shows as the right one: the README's example values.
+EXAMPLE = {"hole_offsets": 0.20, "slot_clearances": 0.30, "insert_offsets": 0.10}
+
+
+def coupon_values():
+    """Read the step lists and sizes from tolerance_coupon.scad, so the captions follow it."""
+    values = {}
+    for line in COUPON.read_text().splitlines():
+        m = re.match(r"\s*(\w+)\s*=\s*([^;]+);", line)
+        if not m:
+            continue
+        name, expr = m.groups()
+        if re.fullmatch(r"[\d.\s,\[\]-]+", expr):
+            values[name] = ast.literal_eval(expr.strip())
+        elif re.fullmatch(r"[\w.\s,\[\]+*/-]+", expr):
+            # Arithmetic on earlier numbers, such as plate = [6 * pitch + 6, 52, 3].
+            try:
+                values[name] = eval(expr, {"__builtins__": {}}, dict(values))
+            except NameError:
+                pass
+    return values
+
+
+C = coupon_values()
+PLATE_TOP = C["plate"][2]
+BOSS_TOP = C["insert_depth"] + 1.5   # boss_top() in the coupon
 
 
 def x_at(i):
-    return 9 + i * PITCH
+    return 9 + i * C["pitch"]
+
+
+def label(v):
+    """The engraved label for a step, as label() in the coupon draws it."""
+    return f"{'+' if v > 0 else ''}{round(v * 100)}"
+
+
+def example(steps):
+    """The index of the example fit in a row, and the steps before it."""
+    values = C[steps]
+    i = min(range(len(values)), key=lambda n: abs(values[n] - EXAMPLE[steps]))
+    assert abs(values[i] - EXAMPLE[steps]) < 1e-6, f"{steps} has no {EXAMPLE[steps]} step"
+    return i, values
 
 
 def shot(frames, caption, start, end=None):
@@ -45,80 +86,93 @@ def shot(frames, caption, start, end=None):
 
 def holes():
     """Bottom row: find the smallest hole an M3 screw slides through."""
+    good, steps = example("hole_offsets")
+    above, through = 14, PLATE_TOP - SHANK
     shots = [shot(20, "1. Holes (bottom row). Take an M3 screw from the hardware kit.",
-                  {"idx": 0, "tool_z": 14})]
-    labels = ["-10", "0", "+10"]
-    for i, label in enumerate(labels):
+                  {"idx": 0, "tool_z": above})]
+    for i in range(good):
         shots += [
-            shot(8, f"Start at the smallest hole. Push the screw straight down by hand, without turning it.",
-                 {"idx": i, "tool_z": 14}, {"idx": i, "tool_z": PLATE_TOP}),
-            shot(12, f"{label}: the screw stops on top. Too tight, so move one hole along.",
+            shot(8, "Start at the smallest hole. Push the screw straight down by hand, without turning it.",
+                 {"idx": i, "tool_z": above}, {"idx": i, "tool_z": PLATE_TOP}),
+            shot(12, f"{label(steps[i])}: the screw stops on top. Too tight, so move one hole along.",
                  {"idx": i, "tool_z": PLATE_TOP, "fit": "tight"}),
         ]
     shots += [
-        shot(10, "+20: the screw slides all the way through.",
-             {"idx": 3, "tool_z": 14}, {"idx": 3, "tool_z": PLATE_TOP - 8, "fit": "good"}),
-        shot(36, "Record that hole's label in mm. Here it's +20, so hole_offset: 0.20",
-             {"idx": 3, "tool_z": PLATE_TOP - 8, "fit": "good"}),
+        shot(10, f"{label(steps[good])}: the screw slides all the way through.",
+             {"idx": good, "tool_z": above}, {"idx": good, "tool_z": through, "fit": "good"}),
+        shot(36, f"Record that hole's label in mm. Here it's {label(steps[good])}, so hole_offset: {steps[good]:.2f}",
+             {"idx": good, "tool_z": through, "fit": "good"}),
     ]
-    camera = lambda pose: (39, -50, 125, 39, 18, 1)
+
+    def camera(pose):
+        return (39, -50, 125, 39, 18, 1)
+
     return shots, camera
 
 
 def slots():
     """Top row: find the narrowest slot the loose tab enters by hand."""
+    good, steps = example("slot_clearances")
+    above, inside = 16, -6
     shots = [shot(20, "2. Slots (top row). Use the loose tab that printed next to the coupon.",
-                  {"idx": 0, "tool_z": 16})]
-    for i, label in enumerate(["+10", "+20"]):
+                  {"idx": 0, "tool_z": above})]
+    for i in range(good):
         shots += [
             shot(8, "Start at the narrowest slot. Push the tab in end first, by hand.",
-                 {"idx": i, "tool_z": 16}, {"idx": i, "tool_z": PLATE_TOP}),
-            shot(12, f"{label}: the tab won't go in. Move one slot along.",
+                 {"idx": i, "tool_z": above}, {"idx": i, "tool_z": PLATE_TOP}),
+            shot(12, f"{label(steps[i])}: the tab won't go in. Move one slot along.",
                  {"idx": i, "tool_z": PLATE_TOP, "fit": "tight"}),
         ]
     shots += [
-        shot(10, "+30: the tab slides in.",
-             {"idx": 2, "tool_z": 16}, {"idx": 2, "tool_z": -6, "fit": "good"}),
-        shot(36, "Record that slot's label in mm. Here it's +30, so latch_clearance: 0.30",
-             {"idx": 2, "tool_z": -6, "fit": "good"}),
+        shot(10, f"{label(steps[good])}: the tab slides in.",
+             {"idx": good, "tool_z": above}, {"idx": good, "tool_z": inside, "fit": "good"}),
+        shot(36, f"Record that slot's label in mm. Here it's {label(steps[good])}, so latch_clearance: {steps[good]:.2f}",
+             {"idx": good, "tool_z": inside, "fit": "good"}),
     ]
-    camera = lambda pose: (39, -48, 100, 39, 30, 8)
+
+    def camera(pose):
+        return (39, -48, 100, 39, 30, 8)
+
     return shots, camera
 
 
 def inserts():
     """Middle row: set an insert in each bore and keep the one that went in cleanly."""
+    good, steps = example("insert_offsets")
+    tight, loose = 0, len(steps) - 1
     on_top = BOSS_TOP
     flush = BOSS_TOP - INSERT_H
     iron_up = 24
 
-    def press(i, label, verdict, seated):
+    def press(i, verdict, seated):
+        name = label(steps[i])
         rest = {"idx": i, "tool_z": on_top, "iron_z": iron_up}
         touch = {"idx": i, "tool_z": on_top, "iron_z": on_top + INSERT_H - 1}
         sunk = {"idx": i, "tool_z": flush, "iron_z": flush + INSERT_H - 1}
         done = dict(seated, idx=i, iron_z=iron_up)
         return [
-            shot(8, f"{label}: set the insert on the bore and lower the iron onto it.", rest, touch),
-            shot(12, f"{label}: let it sink in under the iron's weight. Don't push hard.", touch, sunk),
-            shot(6, f"{label}: lift the iron straight up.", sunk, dict(sunk, iron_z=iron_up)),
-            shot(26, verdict, done),
+            shot(8, f"{name}: set the insert on the bore and lower the iron onto it.", rest, touch),
+            shot(12, f"{name}: let it sink in under the iron's weight. Don't push hard.", touch, sunk),
+            shot(6, f"{name}: lift the iron straight up.", sunk, dict(sunk, iron_z=iron_up)),
+            shot(26, f"{name}: {verdict}", done),
         ]
 
     shots = [shot(24, "3. Insert bores (middle row). You need M3 heat-set inserts and a soldering iron at about 200 °C.",
                   {"idx": 0, "tool_z": on_top, "iron_z": iron_up})]
-    shots += press(0, "-20", "-20: plastic pushed up around the top. Too tight.",
+    shots += press(tight, "plastic pushed up around the top. Too tight.",
                    {"tool_z": flush, "bulge": True, "fit": "tight"})
-    shots += press(5, "+30", "+30: it went in crooked and spins. Too loose.",
+    shots += press(loose, "it went in crooked and spins. Too loose.",
                    {"tool_z": flush + 1.5, "tilt": 18, "fit": "loose"})
-    shots += press(3, "+10", "+10: straight, flush and it doesn't spin. This is the one.",
+    shots += press(good, "straight, flush and it doesn't spin. This is the one.",
                    {"tool_z": flush, "fit": "good"})
-    seated = {"idx": 3, "tool_z": flush, "fit": "good"}
+    seated = {"idx": good, "tool_z": flush, "fit": "good"}
+    screw_text = "After 10 min, drive an M3 screw in and out three times. It should still hold."
+    bore = C["insert_d"] + steps[good]
     shots += [
-        shot(20, "After 10 min, drive an M3 screw in and out three times. It should still hold.",
-             dict(seated, screw_z=20), dict(seated, screw_z=flush + 0.5, spin=720)),
-        shot(12, "After 10 min, drive an M3 screw in and out three times. It should still hold.",
-             dict(seated, screw_z=flush + 0.5, spin=720), dict(seated, screw_z=20, spin=0)),
-        shot(36, "Record 4.0 mm plus that bore's label. Here it's +10, so insert_bore: 4.10. If two pass, take the smaller.",
+        shot(20, screw_text, dict(seated, screw_z=20), dict(seated, screw_z=flush + 0.5, spin=720)),
+        shot(12, screw_text, dict(seated, screw_z=flush + 0.5, spin=720), dict(seated, screw_z=20, spin=0)),
+        shot(36, f"Record {C['insert_d']:.1f} mm plus that bore's label. Here it's {label(steps[good])}, "
+                 f"so insert_bore: {bore:.2f}. If two pass, take the smaller.",
              dict(seated, screw_z=20)),
     ]
 

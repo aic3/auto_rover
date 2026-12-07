@@ -46,11 +46,11 @@ These animations show each PLA row, using the example values below. Green means 
 
 | Holes | Slots | Insert bores |
 | --- | --- | --- |
-| ![An M3 screw stops on the -10, 0 and +10 holes and slides through the +20 hole](media/coupon_holes.gif) | ![The loose tab won't enter the +10 and +20 slots and slides into the +30 slot](media/coupon_slots.gif) | ![Inserts set with a soldering iron: plastic pushes up at -20, the insert sits crooked at +30, and it sits flush at +10](media/coupon_inserts.gif) |
+| ![An M3 screw stops on the -10, 0 and +10 holes and slides through the +20 hole](media/coupon_holes.gif) | ![The loose tab won't enter the 0, +10 and +20 slots and slides into the +30 slot](media/coupon_slots.gif) | ![Inserts set with a soldering iron: plastic pushes up at -20, the insert sits crooked at +30, and it sits flush at +10](media/coupon_inserts.gif) |
 
 `media/render.py` makes them from the coupon model, so they stay in step with it. Run it after you change the coupon (it needs OpenSCAD, ImageMagick and ffmpeg).
 
-Write the numbers in mm into `ros2_ws/src/twinrover_description/profiles/base.yaml`, regenerate the Unity profiles (see `unity/README.md`) and the CAD params (see `cad/README.md`), and note the printer, nozzle, filament and slicer profile in the commit message. If no feature fits, for example every hole is too tight, or the first step already fits loosely, the right value lies past the end of the row. A first step that fits snugly is the right value. Shift that row's steps in the `.scad` file and print again.
+Write the numbers in mm into `ros2_ws/src/twinrover_description/profiles/base.yaml`, regenerate the Unity profiles (see `unity/README.md`) and the CAD params (see `cad/README.md`), and note the printer, nozzle, filament and slicer profile in the commit message. If no feature fits, for example every hole is too tight, or the first step already fits loosely, the right value lies past the end of the row. Shift that row's steps in the `.scad` file and print again. A first step that fits snugly is the right value, and you don't need to reprint.
 
 For example, a PLA coupon where the `+20` hole, the `+10` bore, the `+30` slot and the `-10` key slot fit gives:
 
