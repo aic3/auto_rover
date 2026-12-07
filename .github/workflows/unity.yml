@@ -79,8 +79,12 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ steps.license.outputs.kind }}" = ulf ]; then
-            mkdir -p "$HOME/.local/share/unity3d/Unity"
-            printf '%s' "$UNITY_LICENSE" > "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
+            # In a container job, HOME is /github/home, but the editor runs as
+            # root and its licensing client looks under /root. Write both.
+            for dir in /root "$HOME"; do
+              mkdir -p "$dir/.local/share/unity3d/Unity"
+              printf '%s' "$UNITY_LICENSE" > "$dir/.local/share/unity3d/Unity/Unity_lic.ulf"
+            done
             echo "Using the .ulf from UNITY_LICENSE"
             exit 0
           fi
