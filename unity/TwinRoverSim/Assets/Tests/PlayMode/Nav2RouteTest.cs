@@ -1,4 +1,4 @@
-// The Unity side of CI's Nav2 route drive (the nav2-route job in
+// The Unity side of CI's Nav2 drive (the sim job in
 // .github/workflows/unity.yml). It plays the Course scene with ROS connected,
 // while ros2_ws/scripts/route_drive.sh runs bringup, Nav2 and the gate runner
 // beside it, and holds the scene until that script writes its done file. The
@@ -13,6 +13,9 @@
 // ToF topics in the first seconds. Those messages are lost, and later ones get
 // through. The same error after StartupGraceSeconds fails the test, as does any
 // other error.
+//
+// TWINROVER_ROUTE_COURSE names the course. The scene builds it through
+// WorldBuilder.CourseOverride, so one scene serves every course of the gate.
 //
 // Without TWINROVER_ROUTE_DIR it's ignored, so the smoke test's run, which has
 // no ROS, skips it. ROS-TCP-Connector connects to 127.0.0.1:10000, its default.
@@ -69,6 +72,7 @@ namespace TwinRover.Sim.SmokeTests
             };
             LogAssert.ignoreFailingMessages = true;
             Application.logMessageReceived += onLog;
+            WorldBuilder.CourseOverride = string.IsNullOrEmpty(course) ? null : course;
             try
             {
                 yield return SceneManager.LoadSceneAsync("Course", LoadSceneMode.Single);
@@ -106,6 +110,7 @@ namespace TwinRover.Sim.SmokeTests
             }
             finally
             {
+                WorldBuilder.CourseOverride = null;
                 Application.logMessageReceived -= onLog;
                 LogAssert.ignoreFailingMessages = false;
             }

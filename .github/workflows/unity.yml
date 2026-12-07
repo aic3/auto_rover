@@ -1,11 +1,18 @@
 name: unity
 
-# The headless Unity smoke test (issue #112, item 6). It opens
-# unity/TwinRoverSim in the batch-mode editor and runs its Play mode tests,
-# which load both scenes without ROS. It needs Unity 6000.3.30f1 and a Unity
-# license, and took about 2 min with no Library cache, so it runs only when
-# the Unity project, the package or the courses change, and when started by
-# hand.
+# The Unity jobs, in one job called sim. It opens unity/TwinRoverSim in the
+# batch-mode editor, Unity 6000.3.30f1 in GameCI's image, and runs:
+#
+# - The headless smoke test (issue #112, item 6): the Play mode tests, which
+#   load both scenes without ROS.
+# - A Nav2 drive in the sim (docs/iterations.md, iteration 0). It plays the
+#   Course scene with ROS beside it and drives courses with Nav2 and the gate
+#   runner. Branch pushes and pull requests drive one course, clutter_s1 with 4
+#   goals. The nightly run, and a run you start by hand, drive the whole
+#   iteration-0 gate, 6 courses and 24 goals, and score it with score_gate.
+#
+# The whole gate takes about 6 times as long as one course, so pull requests
+# keep the one course and the nightly run checks the gate on main.
 #
 # The license is a Personal seat. The job asks Unity's licensing client for
 # one with the UNITY_EMAIL and UNITY_PASSWORD secrets and returns it at the
@@ -14,11 +21,6 @@ name: unity
 # Unity 6 found no 'com.unity.editor.headless' entitlement in it and exited
 # with 198. Without the secrets, the job fails in this repo and skips with a
 # warning in a fork or a pull request from one.
-#
-# The nav2-route job runs after it, with the same seat. It plays the Course
-# scene with ROS beside it and drives one course with Nav2 and the gate runner
-# (clutter_s1, 4 goals). So it also runs when the ROS packages or the route
-# scripts change.
 
 on:
   push:
@@ -29,6 +31,8 @@ on:
       - "ros2_ws/scripts/proc_cpu.py"
       - "ros2_ws/scripts/smoke_lib.sh"
       - "tools/unity_license.sh"
+      - "tools/ros_ci_image.sh"
+      - "tools/ci_nav2_courses.sh"
       - ".github/workflows/unity.yml"
   pull_request:
     paths:
@@ -38,33 +42,55 @@ on:
       - "ros2_ws/scripts/proc_cpu.py"
       - "ros2_ws/scripts/smoke_lib.sh"
       - "tools/unity_license.sh"
+      - "tools/ros_ci_image.sh"
+      - "tools/ci_nav2_courses.sh"
       - ".github/workflows/unity.yml"
+  # The whole gate on main, every night at 03:00 UTC.
+  schedule:
+    - cron: "0 3 * * *"
   workflow_dispatch:
+    inputs:
+      courses:
+        description: "gate for every course of the iteration-0 gate, or course names separated by spaces"
+        default: gate
+        type: string
 
 # One seat at a time. A canceled run still returns its seat, so a queued run
 # waits for it instead of canceling it. A pull request from this repo skips
 # every job, since its push run tests the same commit, so it gets a group of
 # its own. In the shared group it could take the place of that pending push
 # run and leave the commit untested (PR 124 review, F2).
+#
+# GitHub keeps only one pending run in a group and cancels the older one. So
+# while the nightly gate holds the seat, about 16 min, a second push cancels
+# the first push's pending run, and that commit shows a canceled sim check.
+# Push again, or start the workflow by hand, to test it.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && format('unity-skipped-{0}', github.run_id) || 'unity-license' }}
   cancel-in-progress: false
 
 jobs:
-  smoke-test:
+  sim:
     # Same rule as checks.yml: a branch in this repo runs on push, so its pull
     # request doesn't run the same commit again.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    # GameCI's editor image for the project's version (ProjectVersion.txt).
-    container: unityci/editor:ubuntu-6000.3.30f1-base-4
+    # One course takes about 5 min and the gate about 25 min.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      # The ROS image is kept in this repo's container registry.
+      packages: write
     env:
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-    defaults:
-      run:
-        shell: bash
+      # GameCI's editor image for the project's version (ProjectVersion.txt).
+      UNITY_IMAGE: unityci/editor:ubuntu-6000.3.30f1-base-4
+      ROS_IMAGE: ros:lyrical-ros-base
+      ROS_CI_IMAGE: ghcr.io/${{ github.repository }}/ros-ci
+      # The branch the Unity README names, at the commit we checked it on.
+      ENDPOINT_COMMIT: 54c1a64b6d5ef6ffa0a0431570bb74329b79b15b
+      COURSES: ${{ github.event_name == 'schedule' && 'gate' || inputs.courses || 'clutter_s1' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -72,29 +98,63 @@ jobs:
         id: license
         run: tools/unity_license.sh check
 
+      # Unity and ROS each run in their own container on this runner, with
+      # the host's network, so Unity reaches ROS-TCP-Endpoint on
+      # 127.0.0.1:10000. Both mount the workspace at the same path. The ROS
+      # side gets ready in the background while Unity runs the smoke test.
+      # tools/ros_ci_image.sh pulls the ROS image with the workspace's
+      # dependencies, or builds it once when they change.
+      - name: Get the ROS side ready, in the background
+        if: steps.license.outputs.present == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git -c advice.detachedHead=false clone -q https://github.com/Unity-Technologies/ROS-TCP-Endpoint.git ros2_ws/src/ROS-TCP-Endpoint
+          git -C ros2_ws/src/ROS-TCP-Endpoint checkout -q "$ENDPOINT_COMMIT"
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # One && chain, since set -e doesn't apply in a backgrounded list.
+          {
+            image="$(tools/ros_ci_image.sh "${ROS_CI_IMAGE,,}")" &&
+            docker run -d --name ros --network host -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+              -w "$GITHUB_WORKSPACE/ros2_ws" "$image" sleep infinity &&
+            # The whole workspace: the endpoint needs twinrover_interfaces
+            # for the TofGrid messages, which nothing in bringup uses.
+            docker exec ros bash -c 'source /opt/ros/lyrical/setup.bash && colcon build --event-handlers console_cohesion+'
+            echo $? > /tmp/ros-ready.status
+          } > /tmp/ros-ready.log 2>&1 &
+
       # The Library folder holds Unity's imported assets. Without it, the first
-      # import takes several minutes.
+      # import takes several minutes. It's saved from this runner, not from
+      # inside the editor's container, so it's zstd like every other cache here.
       - uses: actions/cache@v4
         if: steps.license.outputs.present == 'true'
         with:
           path: unity/TwinRoverSim/Library
-          key: unity-library-${{ hashFiles('unity/TwinRoverSim/Packages/packages-lock.json', 'unity/TwinRoverSim/ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('unity/TwinRoverSim/Assets/**', 'unity/Packages/**') }}
+          key: unity-library-host-${{ hashFiles('unity/TwinRoverSim/Packages/packages-lock.json', 'unity/TwinRoverSim/ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('unity/TwinRoverSim/Assets/**', 'unity/Packages/**') }}
           restore-keys: |
-            unity-library-${{ hashFiles('unity/TwinRoverSim/Packages/packages-lock.json', 'unity/TwinRoverSim/ProjectSettings/ProjectVersion.txt') }}-
+            unity-library-host-${{ hashFiles('unity/TwinRoverSim/Packages/packages-lock.json', 'unity/TwinRoverSim/ProjectSettings/ProjectVersion.txt') }}-
 
-      - name: Activate the license
+      # The editor runs in a container that lives for the whole job, so the
+      # seat is taken once for the smoke test and every course.
+      - name: Start Unity and take a license seat
         if: steps.license.outputs.present == 'true'
-        run: tools/unity_license.sh activate
+        run: |
+          set -eo pipefail
+          docker pull -q "$UNITY_IMAGE"
+          docker run -d --name unity --network host -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
+            -e UNITY_EMAIL -e UNITY_PASSWORD "$UNITY_IMAGE" sleep infinity
+          docker exec unity tools/unity_license.sh activate
 
       # Runs in the editor, not a player build, because WorldBuilder reads the
       # course from ros2_ws relative to the project folder. Unity exits with 2
-      # when a test fails and 1 when it can't run the tests.
+      # when a test fails and 1 when it can't run the tests. Nav2RouteTest is
+      # ignored here, since TWINROVER_ROUTE_DIR isn't set.
       - name: Run the Play mode smoke test
         if: steps.license.outputs.present == 'true'
         run: |
           set +e   # report the results before failing
           mkdir -p unity-test-results
-          unity-editor -batchmode -nographics \
+          docker exec unity unity-editor -batchmode -nographics \
             -projectPath unity/TwinRoverSim \
             -runTests -testPlatform PlayMode \
             -testResults "$PWD/unity-test-results/playmode.xml" \
@@ -109,167 +169,62 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # Unity exits with 198 when it has no valid license.
             echo "::group::Licensing lines from the editor log"
-            grep -iE 'licens|entitlement|seat' unity-test-results/editor.log | grep -viE 'password|token' | tail -n 60
+            grep -iE 'licens|entitlement|seat' unity-test-results/editor.log | grep -viE 'password|token|@' | tail -n 60
             echo "::endgroup::"
-            echo "::group::End of the editor log"
-            tail -n 80 unity-test-results/editor.log
-            echo "::endgroup::"
-          fi
-          exit "$status"
-
-      - name: Return the license seat
-        if: always() && steps.license.outputs.present == 'true'
-        run: tools/unity_license.sh deactivate
-
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.license.outputs.present == 'true'
-        with:
-          name: unity-test-results
-          # Only the results. The editor log names the Unity account, and this
-          # repo's artifacts are public. A failed run prints its licensing
-          # lines and the log's end in the job log, where GitHub masks secrets.
-          path: unity-test-results/playmode.xml
-          if-no-files-found: ignore
-
-  nav2-route:
-    # Drive a short Nav2 route in the sim (docs/iterations.md, iteration 0).
-    # Unity and ROS each run in their own container on this runner, with the
-    # host's network, so Unity reaches ROS-TCP-Endpoint on 127.0.0.1:10000.
-    # The ROS side is ros2_ws/scripts/route_drive.sh, which runs bringup, Nav2
-    # and the gate runner on clutter_s1. The Unity side is the Play mode test
-    # Nav2RouteTest, which holds the Course scene until the ROS side is done.
-    # The gate runner's verdict is the job's. It runs after smoke-test, so the
-    # two never hold a seat each. It doesn't use smoke-test's Library cache:
-    # that job's container saves it with gzip and this runner looks for zstd,
-    # so the cache versions differ. Unity imports the project here instead,
-    # which the ROS side waits for.
-    needs: smoke-test
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-      UNITY_IMAGE: unityci/editor:ubuntu-6000.3.30f1-base-4
-      ROS_IMAGE: ros:lyrical-ros-base
-      # The branch the Unity README names, at the commit we checked it on.
-      ENDPOINT_COMMIT: 54c1a64b6d5ef6ffa0a0431570bb74329b79b15b
-      COURSE: clutter_s1
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Check for the Unity license
-        id: license
-        run: tools/unity_license.sh check
-
-      - name: Pull the Unity image
-        if: steps.license.outputs.present == 'true'
-        # In the background, while ROS builds.
-        run: (docker pull -q "$UNITY_IMAGE" > /tmp/unity-pull.log 2>&1; echo $? > /tmp/unity-pull.status) &
-
-      - name: Build the ROS side
-        if: steps.license.outputs.present == 'true'
-        run: |
-          set -euo pipefail
-          git -c advice.detachedHead=false clone -q https://github.com/Unity-Technologies/ROS-TCP-Endpoint.git ros2_ws/src/ROS-TCP-Endpoint
-          git -C ros2_ws/src/ROS-TCP-Endpoint checkout -q "$ENDPOINT_COMMIT"
-          docker run -d --name ros --network host -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
-            -w "$GITHUB_WORKSPACE/ros2_ws" "$ROS_IMAGE" sleep infinity
-          # No set -u inside: ROS's setup.bash reads unset variables.
-          docker exec ros bash -c '
-            set -eo pipefail
-            echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci-unsafe-io
-            printf "path-exclude=/usr/share/doc/*\npath-exclude=/usr/share/man/*\n" > /etc/dpkg/dpkg.cfg.d/ci-no-docs
-            apt-get update -q
-            rosdep update --rosdistro lyrical > /dev/null
-            # What the nodes need to run, without the test dependencies.
-            # As in checks.yml, one apt-get call and no Recommends.
-            packages="$(rosdep install --from-paths src --ignore-src --simulate --rosdistro lyrical \
-              -t build -t buildtool -t build_export -t buildtool_export -t exec | awk "/apt-get install/ {print \$NF}")"
-            apt-get install -y -q --no-install-recommends python3-colcon-common-extensions $packages
-            source /opt/ros/lyrical/setup.bash
-            # The whole workspace: the endpoint needs twinrover_interfaces
-            # for the TofGrid messages, which nothing in bringup uses.
-            colcon build --event-handlers console_cohesion+'
-
-      - name: Start the ROS side
-        if: steps.license.outputs.present == 'true'
-        run: |
-          mkdir -p route-results
-          docker exec -d ros bash -c "source install/setup.bash && \
-            scripts/route_drive.sh $COURSE $GITHUB_WORKSPACE/route-results > $GITHUB_WORKSPACE/route-results/route.log 2>&1; \
-            echo \$? > $GITHUB_WORKSPACE/route-results/exit"
-
-      # Unity exits with 2 when a test fails and 1 when it can't run the tests.
-      - name: Play the course in Unity while Nav2 drives it
-        if: steps.license.outputs.present == 'true'
-        run: |
-          set +e   # report the results before failing
-          while [ ! -e /tmp/unity-pull.status ]; do sleep 2; done
-          [ "$(cat /tmp/unity-pull.status)" = 0 ] || { cat /tmp/unity-pull.log; exit 1; }
-          mkdir -p unity-test-results
-          docker run --rm -i --network host -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
-            -e UNITY_EMAIL -e UNITY_PASSWORD \
-            -e TWINROVER_ROUTE_DIR="$GITHUB_WORKSPACE/route-results" -e TWINROVER_ROUTE_COURSE="$COURSE" \
-            "$UNITY_IMAGE" bash -s <<'UNITY'
-          tools/unity_license.sh activate || { tools/unity_license.sh deactivate; exit 1; }
-          unity-editor -batchmode -nographics \
-            -projectPath unity/TwinRoverSim \
-            -runTests -testPlatform PlayMode -testFilter Nav2RouteTest \
-            -testResults "$PWD/unity-test-results/playmode.xml" \
-            -logFile unity-test-results/editor.log
-          status=$?
-          tools/unity_license.sh deactivate
-          exit "$status"
-          UNITY
-          status=$?
-          # Tell the ROS side to stop, and wait for it.
-          touch route-results/stop
-          for _ in $(seq 1 120); do [ -e route-results/exit ] && break; sleep 1; done
-          grep -m1 'Initialize engine version' unity-test-results/editor.log
-          grep -E 'error CS[0-9]+' unity-test-results/editor.log
-          grep 'route: ' unity-test-results/editor.log
-          grep -o '<test-case [^>]*' unity-test-results/playmode.xml | grep -o 'fullname="[^"]*"\|result="[^"]*"'
-          sed -n '/<failure>/,/<\/failure>/p' unity-test-results/playmode.xml | grep -v '^\s*$' | head -n 60
-          if [ "$status" -ne 0 ]; then
             echo "::group::End of the editor log"
             tail -n 80 unity-test-results/editor.log | grep -viE 'password|token|@'
             echo "::endgroup::"
           fi
           exit "$status"
 
-      - name: Report the route
+      - name: Wait for the ROS side
+        if: steps.license.outputs.present == 'true'
+        run: |
+          while [ ! -e /tmp/ros-ready.status ]; do sleep 2; done
+          echo "::group::ROS image and build"
+          cat /tmp/ros-ready.log
+          echo "::endgroup::"
+          [ "$(cat /tmp/ros-ready.status)" = 0 ]
+
+      # ros2_ws/scripts/route_drive.sh runs bringup, Nav2 and the gate runner
+      # on each course, and the Play mode test Nav2RouteTest holds the Course
+      # scene on that course until it's done. The gate runner's verdict, and
+      # score_gate's for the whole gate, are the step's.
+      - name: Drive ${{ env.COURSES }} with Nav2
+        if: steps.license.outputs.present == 'true'
+        run: tools/ci_nav2_courses.sh route-results $COURSES
+
+      - name: Report the drive
+        if: always() && steps.license.outputs.present == 'true'
+        run: cat route-results/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Return the license seat
         if: always() && steps.license.outputs.present == 'true'
         run: |
-          echo "::group::ROS side"
-          cat route-results/route.log || true
-          echo "::endgroup::"
-          {
-            echo "## Nav2 route: $COURSE"
-            echo
-            echo '```'
-            grep -E "^$COURSE: |^  - " route-results/route.log || echo "the gate runner didn't finish"
-            echo '```'
-            echo
-            cat route-results/cpu.md 2>/dev/null || true
-          } >> "$GITHUB_STEP_SUMMARY"
-          code="$(cat route-results/exit 2>/dev/null || echo missing)"
-          echo "route_drive.sh exited with $code"
-          [ "$code" = 0 ]
+          if [ "$(docker inspect -f '{{.State.Running}}' unity 2>/dev/null)" = true ]; then
+            docker exec unity tools/unity_license.sh deactivate
+          fi
 
-      - name: Stop the ROS container
+      - name: Stop the containers
         if: always() && steps.license.outputs.present == 'true'
         run: |
           docker logs ros 2>&1 | tail -n 20 || true
-          docker rm -f ros || true
+          docker rm -f ros unity || true
+          # The containers ran as root, so let the runner read what they
+          # wrote for the cache and the artifact.
+          sudo chown -R "$(id -u):$(id -g)" unity/TwinRoverSim/Library route-results unity-test-results 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         if: always() && steps.license.outputs.present == 'true'
         with:
-          name: nav2-route-results
-          # The run log, the ROS logs and the CPU report. Not the editor log,
-          # which names the Unity account.
+          name: sim-results
+          # The smoke test's results, and for each course its run log, the
+          # ROS logs, the CPU report and playmode.xml. Not the editor logs,
+          # which name the Unity account, and this repo's artifacts are public.
+          # A failed run prints the end of each one in the job log, where
+          # GitHub masks secrets.
           path: |
-            route-results/
             unity-test-results/playmode.xml
+            route-results/
+            !route-results/**/editor.log
           if-no-files-found: ignore
