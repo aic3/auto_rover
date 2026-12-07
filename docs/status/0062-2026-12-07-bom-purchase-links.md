@@ -1,7 +1,7 @@
 # Status review 0062: every BOM item has a purchase link
 
 - **Date:** 2026-12-07
-- **Stage:** [aic3/auto_rover#113](https://github.com/aic3/auto_rover/pull/113), 3 commits besides this review, 3 files, +53 / -33 lines
+- **Stage:** [aic3/auto_rover#113](https://github.com/aic3/auto_rover/pull/113), 7 commits besides this review, 3 files, +75 / -35 lines
 - **Previous review:** [0061](0061-2026-12-06-unity-project.md)
 
 ## Accomplished
@@ -10,8 +10,11 @@
 - **Each price says how we know it.** "Checked" prices were read on the seller's page between 2026-10-26 and 2026-12-07. "About" prices are estimates, because our tools can't load Amazon listings. Most Amazon rows are estimates.
 - **The total is fixed.** A v1 rover now comes to about $766, up from $660. The old rows summed to $687, so the old total was $27 short. Most of the rise is the Raspberry Pi 5 (8 GB), now $175 at PiShop.us and $199.76 on Amazon after the 2026 memory price rises. The GNSS add-on rises from about $250 to about $300 with its antenna. The reviewer recomputed every figure from the table rows.
 - **Non-Amazon picks where they were clearly cheaper or Amazon didn't stock it:** the Pi 5 and Camera Module 3 (PiShop.us), 2 × VL53L5CX (Pololu, $19.95 each against SparkFun's $32.50), the BNO085 and the Pi cooler (Adafruit), the ReSpeaker Lite (Seeed) and the ZED-F9P board (SparkFun).
+- **An eBay column** links a saved search for each item, sorted by lowest price with shipping. For the costlier parts it shows only used and refurbished items. All 34 searches loaded in the owner's Chrome on 2026-12-07. Four found no used items (RC receiver, lidar, ToF and mic array), so those show new listings.
+- **Other stores we opened** are listed in the notes: Elegoo and Overture for filament, 3DJake for the inserts, Mouser for the ESP32-S3, Pololu for a 5.5 A regulator, Adafruit for the INA219, amp and speaker, and RadioMaster for the receiver. The RobotShop LD19 page opened in Chrome at $103.99.
+- **A "Ways to cut the cost" section** lists about $22 of savings that keep the same parts (eBay ESP32, motors and drivers, Overture ASA). It adds about $80 more if the owner takes a 4 GB Pi 5 ($110 against $175) and an unbranded BNO085. That takes a v1 rover from about $766 to about $664. A used ZED-F9P board ($88.95 on eBay) would take the GNSS add-on from about $300 to about $130.
 - **`docs/iterations.md` follows:** new per-iteration costs, and the GNSS item now says about $300.
-- **Verified:** CI passed all six jobs on 2e63a76, the last reviewed commit. The prose check passes. No code or profile changed. The links weren't opened from the review session, since Amazon doesn't load there.
+- **Verified:** CI passed all six jobs on 25cc683, the last commit the re-review covered in full. The prose check passes. No code or profile changed. The 29 Amazon links are not verified: our server, the Claude app's browser and the Chrome extension all refuse Amazon. Every Amazon link came from a search result for that product.
 
 ## Changes since the previous review
 
@@ -21,6 +24,8 @@
   - **F2, issue (non-blocking):** a plain 5 V buck can't tell the Pi 5 it gives 5 A, so the Pi limits its USB ports to 600 mA. The buck row now says to set `usb_max_current_enable=1` and to keep the buck's other loads small or give them their own regulator.
   - **F3, suggestion:** the gearmotor note now says 130 RPM is at no load, so under load the rover will likely run near or below 0.6 m/s.
   - **F4, nitpick:** the rounded per-iteration costs add to $775. The text now says so next to the $766 total.
+  - **F5, nitpick:** the LD19 cost cell now says checked, like the other rows.
+  - **F6, suggestion:** the 4 GB Pi 5 option linked a category page. It now links the product page, which we opened ($110.00).
 
 ## Roadmap
 
@@ -138,13 +143,14 @@ Still open in Iteration 0 — Sim first:
 
 ## Next up
 
-1. **The owner confirms three choices before buying:** the gearmotor's RPM against torque and its shaft's D-flat for the P05 bore, the 3S pack size and its BMS current, and the boards on P19.
+1. **The owner confirms four choices before buying:** the 4 GB or 8 GB Pi 5, the gearmotor's RPM against torque and its shaft's D-flat for the P05 bore, the 3S pack size and its BMS current, and the boards on P19.
 2. **Print the PLA tolerance coupon** and record its offsets in the profile, which the P05 and P06 parts wait on.
 3. **Order the iteration 1 parts** from the BOM, about $250 plus filament.
 
 ## Risks and open questions
 
-- Most Amazon prices are estimates. Check each listing before you buy.
+- Most Amazon prices are estimates, and the 29 Amazon links weren't opened. Check each listing before you buy.
+- The eBay searches sort by price, so the first results can be accessories or other models. Read the titles.
 - The 130 RPM motor may be short of 0.6 m/s under load, and the 77 RPM one would cap us near 0.4 m/s. That's a trade-off for the owner.
 - The 3S pack listed is a general 3S2P 18650 pack. Its BMS current rating isn't stated, so it may not carry four motors at stall.
 - The ToF cover windows are plain acrylic. They need a crosstalk test before iteration 7.
