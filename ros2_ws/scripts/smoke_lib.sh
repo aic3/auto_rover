@@ -4,6 +4,41 @@
 # report reads these globals from the caller: profile, log, sim_time and
 # clock_log. wait_for sets missing, which report reads too.
 
+# Stop every process in the session that launch leads (issue 116). Send INT,
+# then TERM, then KILL, each to the whole session, and wait after each until
+# no process in it is left: SMOKE_STOP_WAIT_S seconds, 10 by default. We used
+# to wait only for launch itself. When a node ignored INT for 10 s, TERM made
+# launch exit at once, so we never sent the KILL, and the stuck node lived on
+# into the next profile's launch. Each time that happened in CI, the next
+# launch's nodes never answered at all, even without the daemon: runs
+# 47691144303 and 47703339516. A node that hangs while it shuts down is likely
+# stuck inside Fast DDS, holding its shared memory ports, and new nodes on the
+# same host talk over those ports. We kill by session, not by process group,
+# because `timeout` puts each command it runs in a group of its own. ros2cli
+# doesn't start its daemon in a new session, so a daemon that a ros2 call in
+# lifecycle_up.sh started is in launch's session and gets stopped too. That's
+# fine: it quits on INT, and the next ros2 call starts a new one. Zombies don't
+# count: the container's PID 1 doesn't reap orphans, and a zombie holds
+# nothing. Returns 1 if anything is left.
+session_running() {
+  ps -s "$1" -o stat= 2>/dev/null | grep -qv '^Z'
+}
+stop_session() {
+  local leader="$1" signal
+  for signal in INT TERM KILL; do
+    session_running "$leader" || return 0
+    pkill -"$signal" -s "$leader" 2>/dev/null || true
+    for _ in $(seq 1 "${SMOKE_STOP_WAIT_S:-10}"); do
+      session_running "$leader" || return 0
+      sleep 1
+    done
+    # Name what ignored the signal, so a log shows which node hangs.
+    echo "still running ${SMOKE_STOP_WAIT_S:-10} s after SIG$signal:"
+    ps -s "$leader" -o pid=,stat=,etime=,args= 2>/dev/null | grep -v '^ *[0-9]* Z' | cut -c1-200 || true
+  done
+  return 1
+}
+
 # Print what `ros2 "$@"` prints about one node. As in lifecycle_up.sh, a daemon
 # whose cached graph misses the node answers "Node not found" until it catches
 # up, so on that answer we ask again with --no-daemon. stderr stays out of the
