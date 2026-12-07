@@ -78,6 +78,7 @@ until timeout -k 2 10 ros2 topic echo --once /clock >/dev/null 2>&1; do
     exit 1
   fi
   kill -0 "$endpoint_pid" 2>/dev/null || { echo "FAIL  the endpoint exited" >&2; cat "$endpoint_log" >&2; exit 1; }
+  [ ! -e "$out/stop" ] || { echo "FAIL  Unity ended before its clock reached ROS" >&2; cat "$endpoint_log" >&2; exit 1; }
   sleep 2
 done
 echo "ok  /clock is running after $SECONDS s"
