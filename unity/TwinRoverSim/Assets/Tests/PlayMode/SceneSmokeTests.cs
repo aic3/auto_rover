@@ -1,5 +1,6 @@
-// Headless smoke test for the two scenes (issue #112, item 6). CI runs it in
-// the batch-mode editor with GameCI's unity-test-runner, without ROS. Each
+// Headless smoke test for the two scenes (issue #112, item 6). CI's unity
+// workflow runs it in the batch-mode editor, in GameCI's unityci/editor
+// image, without ROS. Each
 // test loads a scene, lets physics run for a few seconds and checks that the
 // rover came up: its profile loaded, it's upright, and it stayed where it was
 // put. The Unity Test Framework also fails a test on any error the scene logs,

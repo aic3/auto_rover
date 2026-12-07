@@ -60,7 +60,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [ ] First gate run: the gate runner drives Nav2 through every iteration-0 course in the sim
 - [ ] Nav2 + slam_toolbox + EKF running against the sim
 - [ ] Print the PLA tolerance coupon; record offsets in the profile (the TPU coupon waits for TPU tires)
-- [ ] CI: profile check, URDF render, prose check, Python tests, ROS 2 build and bringup smoke test (done); headless Unity smoke test (the `unity` workflow, which runs once the Unity license is in the repo secrets, issue #112)
+- [ ] CI: profile check, URDF render, prose check, Python tests, ROS 2 build and bringup smoke test (done); headless Unity smoke test (done: the `unity` workflow loads both scenes without ROS, issue #112). Still open: driving a short Nav2 route in CI, which needs ROS beside Unity
 
 **Gate:** Nav2 finishes the seeded sim courses with no collisions.
 
