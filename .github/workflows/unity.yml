@@ -127,7 +127,12 @@ jobs:
       - name: Return the license seat
         if: always() && steps.license.outputs.kind == 'seat'
         run: |
-          if [ -n "${UNITY_LICENSING_CLIENT:-}" ]; then "$UNITY_LICENSING_CLIENT" --deactivate-all; fi
+          # A seat that isn't returned stays taken until Unity frees it, so warn
+          # loudly, but don't fail a run whose tests passed.
+          if [ -n "${UNITY_LICENSING_CLIENT:-}" ]; then
+            "$UNITY_LICENSING_CLIENT" --deactivate-all --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" \
+              || echo "::warning::Couldn't return the Unity license seat. If later runs can't get one, return it at id.unity.com."
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always() && steps.license.outputs.kind != ''
