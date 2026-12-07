@@ -1,0 +1,74 @@
+// The Unity side of CI's Nav2 route drive (the nav2-route job in
+// .github/workflows/unity.yml). It plays the Course scene with ROS connected,
+// while ros2_ws/scripts/route_drive.sh runs bringup, Nav2 and the gate runner
+// beside it, and holds the scene until that script writes its done file. The
+// gate runner decides whether the route passed. This test only fails if the
+// ROS side never finished, the scene isn't on the course the ROS side drives,
+// the rover tipped, or the scene logged an error.
+//
+// Without TWINROVER_ROUTE_DIR it's ignored, so the smoke test's run, which has
+// no ROS, skips it. ROS-TCP-Connector connects to 127.0.0.1:10000, its default.
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using TwinRover.Sim.Robot;
+using TwinRover.Sim.World;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace TwinRover.Sim.SmokeTests
+{
+    public sealed class Nav2RouteTest
+    {
+        // The up axis's dot product with world up, as in SceneSmokeTests.
+        const float MinUpright = 0.85f;
+        // Seconds of wall time between progress lines in the editor log.
+        const float LogEverySeconds = 15f;
+
+        [UnityTest, Timeout(45 * 60 * 1000)]
+        public IEnumerator HoldTheCourseWhileNav2DrivesIt()
+        {
+            var dir = Environment.GetEnvironmentVariable("TWINROVER_ROUTE_DIR");
+            if (string.IsNullOrEmpty(dir)) Assert.Ignore("TWINROVER_ROUTE_DIR isn't set, so there's no ROS side to drive the rover");
+            var course = Environment.GetEnvironmentVariable("TWINROVER_ROUTE_COURSE");
+            var limit = float.TryParse(Environment.GetEnvironmentVariable("TWINROVER_ROUTE_TIMEOUT_S"), out var s) ? s : 1800f;
+            var done = Path.Combine(dir, "done");
+
+            // Leave CPU for ROS on the same runner. Physics still steps at its
+            // fixed rate, and the lidar and IMU publish from those steps.
+            Application.targetFrameRate = 100;
+            yield return SceneManager.LoadSceneAsync("Course", LoadSceneMode.Single);
+            yield return new WaitForFixedUpdate();
+
+            var builder = UnityEngine.Object.FindAnyObjectByType<WorldBuilder>();
+            Assert.That(builder, Is.Not.Null, "no WorldBuilder in Course");
+            if (!string.IsNullOrEmpty(course))
+                Assert.That(builder.courseName, Is.EqualTo(course), "the scene builds another course than the ROS side drives");
+            var rig = UnityEngine.Object.FindAnyObjectByType<RoverRig>();
+            Assert.That(rig, Is.Not.Null, "no RoverRig in Course");
+            var root = rig.GetComponentsInChildren<ArticulationBody>().First(b => b.isRoot);
+
+            var started = Time.realtimeSinceStartup;
+            var nextLog = started;
+            var minUp = 1f;
+            while (!File.Exists(done))
+            {
+                var now = Time.realtimeSinceStartup;
+                Assert.That(now - started, Is.LessThan(limit), $"the ROS side didn't write {done} in {limit:F0} s");
+                minUp = Mathf.Min(minUp, Vector3.Dot(root.transform.up, Vector3.up));
+                if (now >= nextLog)
+                {
+                    var p = root.transform.position;
+                    Debug.Log($"route: {now - started:F0} s wall, {Time.time:F1} s sim, rover at Unity ({p.x:F2}, {p.z:F2}), lowest up axis {minUp:F2}");
+                    nextLog = now + LogEverySeconds;
+                }
+                yield return null;
+            }
+            Debug.Log($"route: the ROS side finished with exit code {File.ReadAllText(done).Trim()} after {Time.realtimeSinceStartup - started:F0} s, at {Time.time:F1} s sim");
+            Assert.That(minUp, Is.GreaterThan(MinUpright), $"the rover tipped: lowest up axis {minUp:F2}");
+        }
+    }
+}
