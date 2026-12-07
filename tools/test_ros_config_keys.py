@@ -73,5 +73,7 @@ def test_ekf_takes_yaw_rate_from_the_imu_only(path):
             if source.startswith("odom") and config[YAW_RATE]:
                 pytest.fail(f"{node}: {key} fuses wheel yaw rate, use the IMU's")
         if any(k.startswith("odom") and k.endswith("_config") for k in params):
-            assert any(k.startswith("imu") and k.endswith("_config") and params[k][YAW_RATE]
-                       for k in params), f"{node}: no IMU yaw rate fused"
+            imu = [v for k, v in params.items() if k.startswith("imu") and k.endswith("_config")]
+            assert all(isinstance(v, list) and len(v) == 15 for v in imu), (
+                f"{node}: an imu*_config isn't a list of 15 flags")
+            assert any(v[YAW_RATE] for v in imu), f"{node}: no IMU yaw rate fused"
