@@ -5,18 +5,21 @@
 # clock_log. wait_for sets missing, which report reads too.
 
 # Stop every process in the session that launch leads (issue 116). Send INT,
-# then TERM, then KILL, each to the whole session, and wait up to 10 s after
-# each until no process in it is left (SMOKE_STOP_WAIT_S, 10 s by default). We used to wait only for launch itself.
-# When a node ignored INT for 10 s, TERM made launch exit at once, so we never
-# sent the KILL, and the stuck node lived on into the next profile's launch.
-# Each time that happened in CI, the next launch's nodes never answered at all,
-# even without the daemon: runs 47691144303 and 47703339516. A node that hangs
-# while it shuts down is likely stuck inside Fast DDS, holding its shared
-# memory ports, and new nodes on the same host talk over those ports. We kill
-# by session, not by process group, because `timeout` puts each command it runs
-# in a group of its own. The ros2 daemon starts a session of its own, so it's
-# left alone. Zombies don't count: the container's PID 1 doesn't reap
-# orphans, and a zombie holds nothing. Returns 1 if anything is left.
+# then TERM, then KILL, each to the whole session, and wait after each until
+# no process in it is left: SMOKE_STOP_WAIT_S seconds, 10 by default. We used
+# to wait only for launch itself. When a node ignored INT for 10 s, TERM made
+# launch exit at once, so we never sent the KILL, and the stuck node lived on
+# into the next profile's launch. Each time that happened in CI, the next
+# launch's nodes never answered at all, even without the daemon: runs
+# 47691144303 and 47703339516. A node that hangs while it shuts down is likely
+# stuck inside Fast DDS, holding its shared memory ports, and new nodes on the
+# same host talk over those ports. We kill by session, not by process group,
+# because `timeout` puts each command it runs in a group of its own. ros2cli
+# doesn't start its daemon in a new session, so a daemon that a ros2 call in
+# lifecycle_up.sh started is in launch's session and gets stopped too. That's
+# fine: it quits on INT, and the next ros2 call starts a new one. Zombies don't
+# count: the container's PID 1 doesn't reap orphans, and a zombie holds
+# nothing. Returns 1 if anything is left.
 session_running() {
   ps -s "$1" -o stat= 2>/dev/null | grep -qv '^Z'
 }

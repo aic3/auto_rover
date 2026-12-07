@@ -46,8 +46,11 @@ clock_log="$(mktemp)"
 
 clock_pid=""
 if [ "$sim_time" = true ]; then
-  # Stand in for the sim: publish the wall clock on /clock at 100 Hz.
-  python3 - <<'PY' >"$clock_log" 2>&1 &
+  # Stand in for the sim: publish the wall clock on /clock at 100 Hz. It's an
+  # rclpy node, so it could hang while it shuts down too. Start it in its own
+  # session, with SIGINT restored as for launch below, so stop_session can stop it.
+  ( trap - INT
+    exec setsid python3 - <<'PY' >"$clock_log" 2>&1 ) &
 import rclpy
 from rosgraph_msgs.msg import Clock
 rclpy.init()
@@ -76,7 +79,7 @@ stop_launch() {
   stop_session "$launch_pid" || echo "::warning::$profile: processes from its launch outlived a KILL"
   wait "$launch_pid" 2>/dev/null || true
   if [ -n "$clock_pid" ]; then
-    kill "$clock_pid" 2>/dev/null || true
+    stop_session "$clock_pid" || echo "::warning::$profile: the stand-in clock outlived a KILL"
     wait "$clock_pid" 2>/dev/null || true
   fi
   echo "stopped launch for $profile"
