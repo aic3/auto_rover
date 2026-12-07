@@ -24,7 +24,7 @@ openscad --hardwarnings -o P06_tire_rA_PLA.stl P06_tire.scad
 Print one tire with one hub and ring and check the fit before you print four (see the P05 README).
 
 
-- The slot fit is measured: `latch_clearance` is 0.10 mm, from the 2026-12-06 coupon. It was the coupon's narrowest slot, so test-fit one tire first.
+- The slot fit is measured: `latch_clearance` is 0.10 mm, from the 2026-12-06 coupon. The tab fit snugly in the `+10` slot, the narrowest on that coupon, so test-fit one tire first.
 - Grip and slip with PLA tires: iteration 1's system identification measures them.
 - Not printed or weighed yet.
 
