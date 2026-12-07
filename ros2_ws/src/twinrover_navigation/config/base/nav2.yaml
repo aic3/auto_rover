@@ -75,8 +75,8 @@
       # A short lookahead so the rover follows the plan round posts and into
       # doorways instead of cutting the corner. With 0.25 to 0.8 m and 1.5 s,
       # the lookahead reached 0.75 m at 0.5 m/s, and in phase E the rover's
-      # center ended 0.19 to 0.26 m from a post or door jamb over two runs, where RPP
-      # refused every move as a collision (issue #9).
+      # center ended 0.19 to 0.26 m from a post or door jamb (two branches),
+      # where RPP refused every move as a collision (issue #9).
       lookahead_dist: 0.3
       min_lookahead_dist: 0.2
       max_lookahead_dist: 0.45
