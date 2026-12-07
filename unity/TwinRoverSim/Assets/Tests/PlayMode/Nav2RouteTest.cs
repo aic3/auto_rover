@@ -6,10 +6,19 @@
 // ROS side never finished, the scene isn't on the course the ROS side drives,
 // the rover tipped, or the scene logged an error.
 //
+// One error is allowed while the bridge starts up. Each twin advertises its
+// topic and starts publishing at once, and ROS-TCP-Endpoint answers "Not
+// registered to publish topic" for the first messages it gets before it has
+// made that topic's publisher. In CI it did so for ground_truth/pose and the
+// ToF topics in the first seconds. Those messages are lost, and later ones get
+// through. The same error after StartupGraceSeconds fails the test, as does any
+// other error.
+//
 // Without TWINROVER_ROUTE_DIR it's ignored, so the smoke test's run, which has
 // no ROS, skips it. ROS-TCP-Connector connects to 127.0.0.1:10000, its default.
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -27,6 +36,10 @@ namespace TwinRover.Sim.SmokeTests
         const float MinUpright = 0.85f;
         // Seconds of wall time between progress lines in the editor log.
         const float LogEverySeconds = 15f;
+        // Wall seconds after the scene loads in which the endpoint may still
+        // be making publishers. In CI the errors came in the first 2 s.
+        const float StartupGraceSeconds = 30f;
+        const string NotRegistered = "Not registered to publish topic";
 
         [UnityTest, Timeout(45 * 60 * 1000)]
         public IEnumerator HoldTheCourseWhileNav2DrivesIt()
@@ -40,35 +53,62 @@ namespace TwinRover.Sim.SmokeTests
             // Leave CPU for ROS on the same runner. Physics still steps at its
             // fixed rate, and the lidar and IMU publish from those steps.
             Application.targetFrameRate = 100;
-            yield return SceneManager.LoadSceneAsync("Course", LoadSceneMode.Single);
-            yield return new WaitForFixedUpdate();
 
-            var builder = UnityEngine.Object.FindAnyObjectByType<WorldBuilder>();
-            Assert.That(builder, Is.Not.Null, "no WorldBuilder in Course");
-            if (!string.IsNullOrEmpty(course))
-                Assert.That(builder.courseName, Is.EqualTo(course), "the scene builds another course than the ROS side drives");
-            var rig = UnityEngine.Object.FindAnyObjectByType<RoverRig>();
-            Assert.That(rig, Is.Not.Null, "no RoverRig in Course");
-            var root = rig.GetComponentsInChildren<ArticulationBody>().First(b => b.isRoot);
-
-            var started = Time.realtimeSinceStartup;
-            var nextLog = started;
-            var minUp = 1f;
-            while (!File.Exists(done))
+            // Collect errors here instead of failing on the first, so the
+            // startup ones can be let through.
+            var errors = new List<string>();
+            var startupErrors = 0;
+            var loaded = Time.realtimeSinceStartup;
+            Application.LogCallback onLog = (message, stack, type) =>
             {
-                var now = Time.realtimeSinceStartup;
-                Assert.That(now - started, Is.LessThan(limit), $"the ROS side didn't write {done} in {limit:F0} s");
-                minUp = Mathf.Min(minUp, Vector3.Dot(root.transform.up, Vector3.up));
-                if (now >= nextLog)
+                if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
+                if (message.Contains(NotRegistered) && Time.realtimeSinceStartup - loaded < StartupGraceSeconds)
+                    startupErrors++;
+                else
+                    errors.Add($"{type}: {message}");
+            };
+            LogAssert.ignoreFailingMessages = true;
+            Application.logMessageReceived += onLog;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Course", LoadSceneMode.Single);
+                yield return new WaitForFixedUpdate();
+
+                var builder = UnityEngine.Object.FindAnyObjectByType<WorldBuilder>();
+                Assert.That(builder, Is.Not.Null, "no WorldBuilder in Course");
+                if (!string.IsNullOrEmpty(course))
+                    Assert.That(builder.courseName, Is.EqualTo(course), "the scene builds another course than the ROS side drives");
+                var rig = UnityEngine.Object.FindAnyObjectByType<RoverRig>();
+                Assert.That(rig, Is.Not.Null, "no RoverRig in Course");
+                var root = rig.GetComponentsInChildren<ArticulationBody>().First(b => b.isRoot);
+
+                var started = Time.realtimeSinceStartup;
+                var nextLog = started;
+                var minUp = 1f;
+                while (!File.Exists(done))
                 {
-                    var p = root.transform.position;
-                    Debug.Log($"route: {now - started:F0} s wall, {Time.time:F1} s sim, rover at Unity ({p.x:F2}, {p.z:F2}), lowest up axis {minUp:F2}");
-                    nextLog = now + LogEverySeconds;
+                    var now = Time.realtimeSinceStartup;
+                    Assert.That(now - started, Is.LessThan(limit), $"the ROS side didn't write {done} in {limit:F0} s");
+                    Assert.That(errors, Is.Empty, "the scene logged errors");
+                    minUp = Mathf.Min(minUp, Vector3.Dot(root.transform.up, Vector3.up));
+                    if (now >= nextLog)
+                    {
+                        var p = root.transform.position;
+                        Debug.Log($"route: {now - started:F0} s wall, {Time.time:F1} s sim, rover at Unity ({p.x:F2}, {p.z:F2}), lowest up axis {minUp:F2}");
+                        nextLog = now + LogEverySeconds;
+                    }
+                    yield return null;
                 }
-                yield return null;
+                Debug.Log($"route: the ROS side finished with exit code {File.ReadAllText(done).Trim()} after {Time.realtimeSinceStartup - started:F0} s, at {Time.time:F1} s sim");
+                Debug.Log($"route: {startupErrors} \"{NotRegistered}\" errors while the bridge started up, {errors.Count} other errors");
+                Assert.That(errors, Is.Empty, "the scene logged errors");
+                Assert.That(minUp, Is.GreaterThan(MinUpright), $"the rover tipped: lowest up axis {minUp:F2}");
             }
-            Debug.Log($"route: the ROS side finished with exit code {File.ReadAllText(done).Trim()} after {Time.realtimeSinceStartup - started:F0} s, at {Time.time:F1} s sim");
-            Assert.That(minUp, Is.GreaterThan(MinUpright), $"the rover tipped: lowest up axis {minUp:F2}");
+            finally
+            {
+                Application.logMessageReceived -= onLog;
+                LogAssert.ignoreFailingMessages = false;
+            }
         }
     }
 }
