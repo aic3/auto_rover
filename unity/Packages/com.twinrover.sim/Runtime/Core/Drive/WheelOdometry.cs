@@ -19,8 +19,8 @@
 // Iteration 1 system identification measures the effective track. In the sim
 // the wheels slip too, and ground_truth/pose shows how far the odometry drifts.
 //
-// The covariances are proposed. The EKF only reads vx and the yaw rate
-// (twinrover_bringup/config/base/ekf.yaml). Values the wheels don't measure,
+// The covariances are proposed. The EKF only reads vx, and takes the yaw rate
+// from the IMU (twinrover_bringup/config/base/ekf.yaml, issue #112). Values the wheels don't measure,
 // vy included because the wheels slip sideways, get a variance of 1e3, so
 // nothing reads them as known. The pose covariance is a fixed placeholder that
 // nothing fuses. A real one would grow with the distance driven.
