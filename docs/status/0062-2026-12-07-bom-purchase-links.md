@@ -6,7 +6,7 @@
 
 ## Accomplished
 
-- **`docs/bom.md` links a listing for every item.** We chose the cheapest listing that fits each row and took Amazon when its price was close. The table gains a "Where to buy" column, and the M3 hardware and power rows are split into one row per part, so the BOM goes from 21 rows to 32.
+- **`docs/bom.md` links a listing for every item.** We chose the cheapest listing that fits each row and took Amazon when its price was close. The table gains a "Where to buy" column, and the M3 hardware and power rows are split into one row per part, so the BOM goes from 21 rows to 34.
 - **Each price says how we know it.** "Checked" prices were read on the seller's page between 2026-10-26 and 2026-12-07. "About" prices are estimates, because our tools can't load Amazon listings. Most Amazon rows are estimates.
 - **The total is fixed.** A v1 rover now comes to about $766, up from $660. The old rows summed to $687, so the old total was $27 short. Most of the rise is the Raspberry Pi 5 (8 GB), now $175 at PiShop.us and $199.76 on Amazon after the 2026 memory price rises. The GNSS add-on rises from about $250 to about $300 with its antenna. The reviewer recomputed every figure from the table rows.
 - **Non-Amazon picks where they were clearly cheaper or Amazon didn't stock it:** the Pi 5 and Camera Module 3 (PiShop.us), 2 × VL53L5CX (Pololu, $19.95 each against SparkFun's $32.50), the BNO085 and the Pi cooler (Adafruit), the ReSpeaker Lite (Seeed) and the ZED-F9P board (SparkFun).
