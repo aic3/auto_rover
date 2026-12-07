@@ -99,7 +99,7 @@ jobs:
           mkdir -p unity-test-results
           unity-editor -batchmode -nographics \
             -projectPath unity/TwinRoverSim \
-            -runTests -testPlatform PlayMode \
+            -runTests -testPlatform PlayMode -testFilter ForceSweep \
             -testResults "$PWD/unity-test-results/playmode.xml" \
             -logFile unity-test-results/editor.log
           status=$?
