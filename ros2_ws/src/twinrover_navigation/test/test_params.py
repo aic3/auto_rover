@@ -205,7 +205,7 @@ BREAKAWAY_YAW_RATE = 0.4    # rad/s
 
 @pytest.mark.parametrize("environment", ["indoor", "outdoor"])
 def test_the_first_turn_command_breaks_the_rover_loose(v1, environment):
-    # From a standstill, RPP's dynamic window allows max_angular_accel / frequency
+    # From a standstill, RPP's turn in place (rotateToHeading) allows max_angular_accel / frequency
     # in the first step. Below the breakaway rate the rover never turns, the
     # measured rate stays 0, and every goal aborts for lack of progress.
     nav = params.merged(nav_files(environment), v1)

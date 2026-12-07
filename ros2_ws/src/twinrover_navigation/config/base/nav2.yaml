@@ -60,12 +60,13 @@
       max_linear_decel: -1.0
       # A skid-steer won't start turning in place until the command beats the
       # tires' scrub. In the sim it doesn't turn below 0.2 rad/s and turns at
-      # about 0.6 rad/s from 0.4 rad/s up (phase E, issue #9). The dynamic
-      # window raises each command at most max_angular_accel / 20 Hz above the
-      # measured yaw rate. At 3.0 that was 0.15 rad/s, so from a standstill the
-      # rover never turned and the progress checker aborted every goal. 10.0
-      # gives 0.5 rad/s in the first step. Iteration 1 measures the real
-      # rover's breakaway rate.
+      # about 0.6 rad/s from 0.4 rad/s up (phase E, issue #9). RPP's turn in
+      # place (rotateToHeading) raises each command at most
+      # max_angular_accel / 20 Hz above the measured yaw rate. At 3.0 that was
+      # 0.15 rad/s, so from a standstill the rover never turned and the
+      # progress checker aborted every goal. 10.0 gives 0.5 rad/s in the first
+      # step. The same limits apply while following a path. Iteration 1
+      # measures the real rover's breakaway rate.
       max_angular_accel: 10.0       # rad/s^2
       max_angular_decel: -10.0
       lookahead_dist: 0.4
