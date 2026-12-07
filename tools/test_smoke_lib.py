@@ -322,3 +322,16 @@ def test_stop_session_returns_at_once_when_everything_stops_on_int(tmp_path):
     result = run(tmp_path, script, SMOKE_STOP_WAIT_S="5")
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "code 0"
+
+
+def test_stop_session_looks_again_after_its_last_wait(tmp_path):
+    # A session that stops during the last 1 s wait has stopped. In CI on PR 123,
+    # the check before the sleep saw it running, and stop_session reported it
+    # "still running" with an empty process list and returned 1.
+    script = ('( trap - INT; exec setsid bash -c \'trap "" INT; trap "sleep 0.3; exit 0" TERM; '
+              'while :; do sleep 0.1; done\' ) & '
+              'leader=$!; sleep 0.3; stop_session "$leader"; echo "code $?"')
+    result = run(tmp_path, script, SMOKE_STOP_WAIT_S="1")
+    assert result.returncode == 0, result.stderr
+    assert "after SIGTERM" not in result.stdout
+    assert result.stdout.strip().endswith("code 0")

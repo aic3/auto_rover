@@ -213,3 +213,20 @@ def test_the_first_turn_command_breaks_the_rover_loose(v1, environment):
         value(nav, "/**/controller_server", "controller_frequency")
     assert step >= BREAKAWAY_YAW_RATE
     assert value(nav, "/**/controller_server", "FollowPath.rotate_to_heading_angular_vel") >= BREAKAWAY_YAW_RATE
+
+
+# The iteration-0 courses keep a path to every goal at least this far past the
+# rover's circumscribed radius (twinrover_eval.course.MARGIN).
+COURSE_MARGIN = 0.05    # m
+
+
+@pytest.mark.parametrize("environment", ["indoor", "outdoor"])
+def test_tight_spots_settings_that_passed_the_gate(v1, environment):
+    # Phase E (issue #9): with A*, NavFn failed to trace a path through unmapped
+    # space. With a 0.8 m lookahead RPP cut corners and stopped 2 to 6 cm from
+    # posts, where a 5 cm local costmap cell couldn't tell the corner from the
+    # post. Together these took the gate from 19 to 24 of 24 goals.
+    nav = params.merged(nav_files(environment), v1)
+    assert value(nav, "/**/planner_server", "GridBased.use_astar") is False
+    assert value(nav, "/**/controller_server", "FollowPath.max_lookahead_dist") <= 0.45
+    assert value(nav, "/**/local_costmap/local_costmap", "resolution") <= COURSE_MARGIN / 2
