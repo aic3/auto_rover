@@ -63,6 +63,13 @@ check_ok() {
     *) echo "unknown check: $2" >&2; return 1 ;;
   esac
   info="$(timeout -k 2 10 ros2 topic info "$1" 2>/dev/null || true)"
+  grep -Eq "^[[:space:]]*$pattern" <<<"$info" && return
+  # The daemon's cached graph can miss a launch's topics for the whole wait.
+  # In CI runs 47704633780 and 47729375155 it answered "Unknown topic" or a
+  # count of 0 for publishers that were running, and its topic list still held
+  # the previous launch's Nav2 topics. So when the daemon says no, ask again
+  # without it. A direct answer only adds what's really on the graph.
+  info="$(timeout -k 2 10 ros2 topic info "$1" --no-daemon 2>/dev/null || true)"
   grep -Eq "^[[:space:]]*$pattern" <<<"$info"
 }
 
