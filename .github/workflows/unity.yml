@@ -42,9 +42,12 @@ on:
   workflow_dispatch:
 
 # One seat at a time. A canceled run still returns its seat, so a queued run
-# waits for it instead of canceling it.
+# waits for it instead of canceling it. A pull request from this repo skips
+# every job, since its push run tests the same commit, so it gets a group of
+# its own. In the shared group it could take the place of that pending push
+# run and leave the commit untested (PR 124 review, F2).
 concurrency:
-  group: unity-license
+  group: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && format('unity-skipped-{0}', github.run_id) || 'unity-license' }}
   cancel-in-progress: false
 
 jobs:
@@ -63,22 +66,11 @@ jobs:
       run:
         shell: bash
     steps:
+      - uses: actions/checkout@v4
+
       - name: Check for the Unity license
         id: license
-        run: |
-          if [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          elif [ "$GITHUB_REPOSITORY" = aic3/auto_rover ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            # Here a missing secret must not pass as a skipped test. Pull
-            # requests from forks get no secrets, so they skip.
-            echo "::error::UNITY_EMAIL or UNITY_PASSWORD isn't set, so the smoke test can't run (unity/README.md)"
-            exit 1
-          else
-            echo "::warning::No Unity license secrets in this fork or fork pull request, so the smoke test was skipped"
-          fi
-
-      - uses: actions/checkout@v4
-        if: steps.license.outputs.present == 'true'
+        run: tools/unity_license.sh check
 
       # The Library folder holds Unity's imported assets. Without it, the first
       # import takes several minutes.
@@ -164,20 +156,11 @@ jobs:
       ENDPOINT_COMMIT: 54c1a64b6d5ef6ffa0a0431570bb74329b79b15b
       COURSE: clutter_s1
     steps:
+      - uses: actions/checkout@v4
+
       - name: Check for the Unity license
         id: license
-        run: |
-          if [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          elif [ "$GITHUB_REPOSITORY" = aic3/auto_rover ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            echo "::error::UNITY_EMAIL or UNITY_PASSWORD isn't set, so the route can't run (unity/README.md)"
-            exit 1
-          else
-            echo "::warning::No Unity license secrets in this fork or fork pull request, so the route was skipped"
-          fi
-
-      - uses: actions/checkout@v4
-        if: steps.license.outputs.present == 'true'
+        run: tools/unity_license.sh check
 
       - name: Pull the Unity image
         if: steps.license.outputs.present == 'true'

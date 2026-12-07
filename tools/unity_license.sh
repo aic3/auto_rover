@@ -2,13 +2,31 @@
 # Take or return a Unity Personal license seat in CI, with the licensing client
 # in GameCI's unityci/editor image:
 #
+#   tools/unity_license.sh check
 #   tools/unity_license.sh activate
 #   tools/unity_license.sh deactivate
 #
-# Both read UNITY_EMAIL and UNITY_PASSWORD. The account can't use MFA, since
+# check runs on any runner and sets the step output present=true when the
+# secrets are there. In this repo, outside a pull request, it fails without
+# them, so a missing secret can't pass as a skipped test. Pull requests from
+# forks get no secrets, so there it warns and the Unity steps skip.
+#
+# All three read UNITY_EMAIL and UNITY_PASSWORD. The account can't use MFA, since
 # the client can't answer the prompt. Both jobs in .github/workflows/unity.yml
 # use this, inside the editor image.
 set -euo pipefail
+
+if [ "${1:-}" = check ]; then
+  if [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
+    echo "present=true" >> "$GITHUB_OUTPUT"
+  elif [ "$GITHUB_REPOSITORY" = aic3/auto_rover ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+    echo "::error::UNITY_EMAIL or UNITY_PASSWORD isn't set, so the Unity jobs can't run (unity/README.md)"
+    exit 1
+  else
+    echo "::warning::No Unity license secrets in this fork or fork pull request, so the Unity jobs were skipped"
+  fi
+  exit 0
+fi
 
 client="$(find /opt/unity -type f -name Unity.Licensing.Client 2>/dev/null | head -n 1)"
 case "${1:-}" in
@@ -27,7 +45,7 @@ case "${1:-}" in
       || echo "::warning::Couldn't return the Unity license seat. If later runs can't get one, return it at id.unity.com."
     ;;
   *)
-    echo "usage: tools/unity_license.sh activate|deactivate" >&2
+    echo "usage: tools/unity_license.sh check|activate|deactivate" >&2
     exit 2
     ;;
 esac

@@ -28,14 +28,9 @@ course="${1:?usage: route_drive.sh COURSE OUT_DIR}"
 out="${2:?usage: route_drive.sh COURSE OUT_DIR}"
 mkdir -p "$out"
 rm -f "$out/done" "$out/stop"
-course_file="$(ros2 pkg prefix twinrover_eval)/share/twinrover_eval/courses/iteration0/$course.json"
-gate_file="$(ros2 pkg prefix twinrover_eval)/share/twinrover_eval/gates/iteration0.yaml"
-[ -f "$course_file" ] || { echo "no course $course_file" >&2; echo 2 > "$out/done"; exit 2; }
-namespace="$(python3 -m twinrover_description.profile \
-  "$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles/twinrover_v1.yaml" --get namespace)"
 
 # report() and crash_report() in smoke_lib.sh read these.
-profile="twinrover_v1.yaml ($course)"
+profile="($course)"
 log="$out/launch.log"
 endpoint_log="$out/endpoint.log"
 sim_time=false
@@ -43,6 +38,8 @@ status=1
 endpoint_pid=""
 launch_pid=""
 
+# Set before anything that can fail, so every exit writes the done file and
+# Unity stops waiting (PR 124 review, F1).
 finish() {
   echo "$status" > "$out/done"
   if [ "$status" -eq 0 ] || [ -s "$out/$course.json" ]; then
@@ -60,6 +57,16 @@ finish() {
   [ ! -s "$log" ] || crash_report
 }
 trap finish EXIT
+
+course_file="$(ros2 pkg prefix twinrover_eval)/share/twinrover_eval/courses/iteration0/$course.json"
+gate_file="$(ros2 pkg prefix twinrover_eval)/share/twinrover_eval/gates/iteration0.yaml"
+[ -f "$course_file" ] || { echo "no course $course_file" >&2; exit 2; }
+# The rover is the gate's profile, as for the gate runner, and bringup gets it
+# by path (PR 124 review, F4).
+gate_profile="$(python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["profile"])' "$gate_file")"
+profile_file="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles/$gate_profile"
+namespace="$(python3 -m twinrover_description.profile "$profile_file" --get namespace)"
+profile="$gate_profile ($course)"
 
 # Each in its own session, with SIGINT restored, as in smoke_bringup.sh, so
 # stop_session can stop it and every node it started.
@@ -84,7 +91,7 @@ done
 echo "ok  /clock is running after $SECONDS s"
 
 ( trap - INT
-  exec setsid ros2 launch twinrover_bringup bringup.launch.py navigation:=true use_sim_time:=true >"$log" 2>&1 ) &
+  exec setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$profile_file" navigation:=true use_sim_time:=true >"$log" 2>&1 ) &
 launch_pid=$!
 
 # bt_navigator is the last Nav2 server to activate, and it waits for the
