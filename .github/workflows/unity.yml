@@ -147,7 +147,10 @@ jobs:
     # and the gate runner on clutter_s1. The Unity side is the Play mode test
     # Nav2RouteTest, which holds the Course scene until the ROS side is done.
     # The gate runner's verdict is the job's. It runs after smoke-test, so the
-    # two never hold a seat each, and the Library cache is already saved.
+    # two never hold a seat each. It doesn't use smoke-test's Library cache:
+    # that job's container saves it with gzip and this runner looks for zstd,
+    # so the cache versions differ. Unity imports the project here instead,
+    # which the ROS side waits for.
     needs: smoke-test
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
@@ -176,14 +179,6 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.license.outputs.present == 'true'
 
-      - uses: actions/cache/restore@v4
-        if: steps.license.outputs.present == 'true'
-        with:
-          path: unity/TwinRoverSim/Library
-          key: unity-library-${{ hashFiles('unity/TwinRoverSim/Packages/packages-lock.json', 'unity/TwinRoverSim/ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('unity/TwinRoverSim/Assets/**', 'unity/Packages/**') }}
-          restore-keys: |
-            unity-library-${{ hashFiles('unity/TwinRoverSim/Packages/packages-lock.json', 'unity/TwinRoverSim/ProjectSettings/ProjectVersion.txt') }}-
-
       - name: Pull the Unity image
         if: steps.license.outputs.present == 'true'
         # In the background, while ROS builds.
@@ -197,8 +192,9 @@ jobs:
           git -C ros2_ws/src/ROS-TCP-Endpoint checkout -q "$ENDPOINT_COMMIT"
           docker run -d --name ros --network host -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
             -w "$GITHUB_WORKSPACE/ros2_ws" "$ROS_IMAGE" sleep infinity
+          # No set -u inside: ROS's setup.bash reads unset variables.
           docker exec ros bash -c '
-            set -euo pipefail
+            set -eo pipefail
             echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci-unsafe-io
             printf "path-exclude=/usr/share/doc/*\npath-exclude=/usr/share/man/*\n" > /etc/dpkg/dpkg.cfg.d/ci-no-docs
             apt-get update -q

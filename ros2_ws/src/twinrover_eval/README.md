@@ -54,6 +54,8 @@ ros2 run twinrover_eval score_gate gates/iteration0.yaml runs/*.json
 
 A course passes when every goal succeeds within its time limit and tolerance and the rover hits nothing. The gate passes when every course passes. The limits live in the gate file's `pass` section. The number of goals each course should have comes from the course files in `courses/<gate name>/`.
 
+**In CI,** the `unity` workflow's `nav2-route` job drives `clutter_s1` this way with `ros2_ws/scripts/route_drive.sh`, Unity and ROS side by side on one runner. It runs one course, not the whole gate, so it shows that the sim, the bridge, bringup and Nav2 still work together. The gate itself still runs on a PC (`unity/README.md` has the job's details).
+
 ## Tests
 
 ```bash
