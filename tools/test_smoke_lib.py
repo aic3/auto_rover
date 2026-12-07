@@ -99,6 +99,23 @@ def test_the_sim_time_check_asks_directly_only_when_the_daemon_misses_the_node(t
     assert result.stdout.strip() == "fail"
 
 
+@pytest.mark.parametrize("daemon_answer", ["", TOPIC.format(0, 1)])
+def test_a_topic_check_asks_directly_when_the_daemon_misses_the_topic(tmp_path, daemon_answer):
+    # CI runs 47704633780 and 47729375155: the daemon answered "Unknown topic" or
+    # a count of 0 for publishers that were running.
+    answers = {"topic info /r/odom": daemon_answer, "topic info /r/odom --no-daemon": TOPIC.format(1, 1)}
+    result = run(tmp_path, 'if check_ok /r/odom publisher; then echo pass; else echo fail; fi', answers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "pass"
+
+
+def test_a_topic_check_fails_when_neither_answer_matches(tmp_path):
+    answers = {"topic info /r/odom": TOPIC.format(0, 1), "topic info /r/odom --no-daemon": TOPIC.format(0, 1)}
+    result = run(tmp_path, 'if check_ok /r/odom publisher; then echo pass; else echo fail; fi', answers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "fail"
+
+
 def test_check_ok_refuses_an_unknown_kind(tmp_path):
     result = run(tmp_path, 'if check_ok /r/x listener; then echo pass; else echo fail; fi')
     assert result.stdout.strip() == "fail"
@@ -155,7 +172,8 @@ def test_report_shows_topic_details_without_an_action_list(tmp_path):
     err = result.stderr
     assert "/r/action_cmd needs a publisher" in err
     assert "/r/ekf doesn't have use_sim_time set" in err
-    assert "--- ros2 topic info /r/action_cmd ---" in err
+    assert "--- ros2 topic info /r/action_cmd --no-daemon ---" in err
+    assert "--- ros2 topic info /r/action_cmd, through the daemon ---" in err
     assert "--- ros2 param get /r/ekf use_sim_time --no-daemon ---" in err
     assert "--- ros2 param get /r/ekf use_sim_time, through the daemon ---" in err
     assert "--- actions ---" not in err
