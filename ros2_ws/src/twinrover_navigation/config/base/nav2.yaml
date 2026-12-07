@@ -24,7 +24,10 @@
     GridBased:
       plugin: nav2_navfn_planner::NavfnPlanner
       tolerance: 0.25               # m, how far from an occupied goal the plan may end
-      use_astar: true
+      # Dijkstra, not A*. With A*, NavFn found a route to rooms_s2 goal 0 but
+      # couldn't trace a path back along it within its 700-step limit, while
+      # the map barely covered the far room (phase E, issue #9).
+      use_astar: false
       allow_unknown: true           # plan through space the map hasn't seen yet
 
 /**/controller_server:
@@ -125,7 +128,13 @@
         raytrace_max_range: 3.0
     inflation_layer:
       plugin: nav2_costmap_2d::InflationLayer
-      cost_scaling_factor: 5.0      # inflation_radius comes from the profile
+      # inflation_radius comes from the profile. A cost_scaling_factor of 5.0
+      # let cost fall off so fast that plans hugged obstacles. In phase E the
+      # rover's center ended 0.19 to 0.23 m from a post, box or door jamb, 2 to
+      # 6 cm past the footprint's corner, and RPP refused every move as a
+      # collision (issue #9). At 2.0 the cost 0.1 m past the inscribed radius
+      # is 82 % of lethal instead of 61 %, so plans keep to the middle.
+      cost_scaling_factor: 2.0
 
 /**/global_costmap/global_costmap:
   ros__parameters:
@@ -150,4 +159,4 @@
         raytrace_max_range: 3.0
     inflation_layer:
       plugin: nav2_costmap_2d::InflationLayer
-      cost_scaling_factor: 5.0
+      cost_scaling_factor: 2.0      # see the local costmap
