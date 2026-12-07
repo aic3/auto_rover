@@ -37,6 +37,7 @@ namespace UnityEngine
         public GameObject(string name) { }
         public Transform transform => null;
         public bool isStatic { get; set; }
+        public int layer { get; set; }
         public T AddComponent<T>() where T : Component => null;
         public T GetComponent<T>() => default;
         public static GameObject CreatePrimitive(PrimitiveType type) => null;

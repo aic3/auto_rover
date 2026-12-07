@@ -106,6 +106,9 @@ jobs:
           grep -m1 'Initialize engine version' unity-test-results/editor.log
           grep -E 'error CS[0-9]+' unity-test-results/editor.log
           grep -o '<test-case [^>]*' unity-test-results/playmode.xml | grep -o 'fullname="[^"]*"\|result="[^"]*"'
+          # A failed assert's message, so a run shows why without the artifact
+          # (PR 119 review, F4).
+          sed -n '/<failure>/,/<\/failure>/p' unity-test-results/playmode.xml | grep -v '^\s*$' | head -n 60
           if [ "$status" -ne 0 ]; then
             # Unity exits with 198 when it has no valid license.
             echo "::group::Licensing lines from the editor log"

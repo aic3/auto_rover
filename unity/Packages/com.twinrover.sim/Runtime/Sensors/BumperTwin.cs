@@ -34,6 +34,9 @@ namespace TwinRover.Sim.Sensors
                 body.gameObject.AddComponent<ContactRelay>().twin = this;
         }
 
+        /// <summary>True while any rover collider touches something other than the floor. For tests.</summary>
+        public bool Touching => latch.Touching;
+
         internal void Report(ContactRelay body, Collision collision, bool ended)
         {
             var other = collision.collider;

@@ -6,6 +6,7 @@
     "UnityEditor.TestRunner",
     "TwinRover.Sim.Core",
     "TwinRover.Sim.Robot",
+    "TwinRover.Sim.Sensors",
     "TwinRover.Sim.World"
   ],
   "includePlatforms": [],

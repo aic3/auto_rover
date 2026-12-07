@@ -8,11 +8,16 @@
 //
 // It runs in the editor, not a player build: WorldBuilder reads the course
 // from ros2_ws, relative to the project folder (item 8).
+//
+// Two more tests drive the rover through DriveTwin.Command, without ROS. One
+// pushes it into a wall, which flipped it in phase C (item 1), and checks the
+// bumper (item 2). The other checks that it holds still with no command (item 3).
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Robot;
+using TwinRover.Sim.Sensors;
 using TwinRover.Sim.World;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -30,6 +35,29 @@ namespace TwinRover.Sim.SmokeTests
         // With no command, the rover creeps about 0.3 mm/s (item 3), so 3 s
         // moves it about 1 mm. 5 cm means something pushed it.
         const float MaxDriftMeters = 0.05f;
+
+        // Phase C's push: 0.3 m/s straight at an obstacle that skips the
+        // collision monitor. It flipped the rover within 1 s, so 4 s of
+        // pushing is plenty.
+        const double PushSpeed = 0.3;
+        const float PushSeconds = 4f;
+        // The wall's near face, ahead of base_link. The front of the rover's
+        // footprint is about 0.12 m ahead and the wheel spheres reach 0.13 m.
+        const float WallAheadMeters = 0.30f;
+        // A rover pushing a wall may rear up a little, but phase C went
+        // through 0.40 on its way over.
+        const float MinUprightWhilePushing = 0.85f;
+        // At 0.3 m/s the rover covers the gap in well under 1 s. Less than
+        // this means it never got to the wall, so the test proved nothing.
+        const float MinTravelToWall = 0.10f;
+
+        // Slower than this means the force limit holds the rover back.
+        const float MinTurnRate = 0.5f;          // rad/s, told 1.0
+        const float MinStraightSpeed = 0.45f;    // m/s, told 0.5
+
+        // Item 3: about 0.3 mm/s, so 3 mm in 10 s, before the hold at 0.
+        const float HoldSeconds = 10f;
+        const float MaxCreepMeters = 0.001f;
 
         [UnityTest]
         public IEnumerator CourseSceneBuildsTheCourseAndPlacesTheRover()
@@ -73,6 +101,132 @@ namespace TwinRover.Sim.SmokeTests
             offset.y = 0;
             Assert.That(offset.magnitude, Is.LessThan(MaxDriftMeters),
                         $"the rover moved {offset.magnitude:F3} m with no command");
+        }
+
+        [UnityTest]
+        public IEnumerator RoverPushingIntoAWallStaysUprightAndPressesTheBumper()
+        {
+            yield return Load("Course");
+            var rig = LoadedRig("twinrover_v1");
+            var drive = rig.GetComponent<DriveTwin>();
+            var bumper = rig.GetComponentInChildren<BumperTwin>();
+            Assert.That(bumper, Is.Not.Null, "SensorRig adds BumperTwin in Course");
+            var root = Root(rig);
+            yield return new WaitForSeconds(SettleSeconds);
+            AssertUpright(root);
+
+            // A wall across the rover's path, built here so the test doesn't
+            // depend on the course layout. ROS +x is the rover's forward.
+            var baseLink = rig.FindLink("base_link");
+            Assert.That(baseLink, Is.Not.Null, "no base_link");
+            var forward = baseLink.TransformDirection(new Vector3d(1, 0, 0).ToUnity());
+            forward.y = 0;
+            forward.Normalize();
+            var start = root.transform.position;
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.name = "SmokeTestWall";
+            wall.transform.localScale = new Vector3(0.8f, 0.3f, 0.1f);
+            wall.transform.SetPositionAndRotation(
+                new Vector3(start.x, 0.15f, start.z) + forward * (WallAheadMeters + 0.05f),
+                Quaternion.LookRotation(forward, Vector3.up));
+
+            var minUp = 1f;
+            var pressed = false;
+            for (var t = 0f; t < PushSeconds; t += Time.fixedDeltaTime)
+            {
+                drive.Command(PushSpeed, 0);
+                yield return new WaitForFixedUpdate();
+                minUp = Mathf.Min(minUp, Vector3.Dot(root.transform.up, Vector3.up));
+                pressed |= bumper.Touching;
+            }
+            var travel = Vector3.Dot(root.transform.position - start, forward);
+            var touchingAtEnd = bumper.Touching;
+            drive.Command(0, 0);
+            yield return new WaitForSeconds(1f);
+            var upAtEnd = Vector3.Dot(root.transform.up, Vector3.up);
+
+            // Every message carries every measurement, so one failed run in CI
+            // tells the whole story.
+            var run = $"travel {travel:F3} m, lowest up axis {minUp:F2}, up axis after stopping {upAtEnd:F2}, " +
+                      $"bumper pressed {pressed}, still pressed at the end {touchingAtEnd}";
+            Assert.That(travel, Is.GreaterThan(MinTravelToWall), $"the rover didn't reach the wall: {run}");
+            Assert.That(minUp, Is.GreaterThan(MinUprightWhilePushing), $"the rover reared up against the wall: {run}");
+            Assert.That(upAtEnd, Is.GreaterThan(MinUpright), $"the rover tipped: {run}");
+            Assert.That(pressed, Is.True, $"the bumper never read a contact: {run}");
+            Assert.That(touchingAtEnd, Is.True, $"the bumper let go while the rover still pushed the wall: {run}");
+        }
+
+        // The lower ForceLimit must still drive the rover (PR 119 review, F2).
+        // At 0.15 N·m it could no longer turn in place.
+        // In phase C at 4 N·m, twinrover_v1 turned at 0.65 rad/s when told 1.0
+        // and the chassis reached 0.497 m/s when told 0.5.
+        [UnityTest]
+        public IEnumerator RoverStillDrivesAndTurnsInPlace()
+        {
+            yield return Load("Course");
+            var rig = LoadedRig("twinrover_v1");
+            var drive = rig.GetComponent<DriveTwin>();
+            var root = Root(rig);
+            yield return new WaitForSeconds(SettleSeconds);
+
+            // Straight ahead at 0.5 m/s for 3 s, timing the last 1 s. Drive straight
+            // first: the start of clutter_s1 faces 4.6 m of open floor, and
+            // after the turn the rover would face the west wall.
+            Vector3 from = default;
+            for (var t = 0f; t < 3f; t += Time.fixedDeltaTime)
+            {
+                if (t < 2f) from = root.transform.position;
+                drive.Command(0.5, 0);
+                yield return new WaitForFixedUpdate();
+            }
+            var step = root.transform.position - from;
+            step.y = 0;
+            var speed = step.magnitude / 1f;
+            drive.Command(0, 0);
+            yield return new WaitForSeconds(1f);
+
+            // Then turn in place at 1.0 rad/s for 3 s, timing the last 2 s.
+            var yaw = 0f;
+            var heading = Heading(root);
+            for (var t = 0f; t < 3f; t += Time.fixedDeltaTime)
+            {
+                drive.Command(0, 1.0);
+                yield return new WaitForFixedUpdate();
+                var now = Heading(root);
+                if (t >= 1f) yaw += Mathf.Abs(Vector3.SignedAngle(heading, now, Vector3.up)) * Mathf.Deg2Rad;
+                heading = now;
+            }
+            var turnRate = yaw / 2f;
+            drive.Command(0, 0);
+
+            var run = $"turned at {turnRate:F2} rad/s when told 1.0, drove at {speed:F3} m/s when told 0.5";
+            Assert.That(turnRate, Is.GreaterThan(MinTurnRate), $"the rover turned too slowly: {run}");
+            Assert.That(speed, Is.GreaterThan(MinStraightSpeed), $"the rover drove too slowly: {run}");
+            AssertUpright(root);
+        }
+
+        static Vector3 Heading(ArticulationBody root)
+        {
+            var f = root.transform.forward;
+            f.y = 0;
+            return f;
+        }
+
+        [UnityTest]
+        public IEnumerator RoverHoldsStillWithNoCommand()
+        {
+            yield return Load("Course");
+            var rig = LoadedRig("twinrover_v1");
+            var root = Root(rig);
+            yield return new WaitForSeconds(SettleSeconds);
+
+            var before = root.transform.position;
+            yield return new WaitForSeconds(HoldSeconds);
+
+            var offset = root.transform.position - before;
+            offset.y = 0;
+            Assert.That(offset.magnitude, Is.LessThan(MaxCreepMeters),
+                        $"the rover crept {offset.magnitude * 1000:F2} mm in {HoldSeconds} s with no command");
         }
 
         static IEnumerator Load(string scene)
