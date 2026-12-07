@@ -18,12 +18,16 @@
     base_link_frame_output: base_footprint
     world_frame: odom
 
-    # Wheel odometry: trust forward velocity and yaw rate (skid-steer slips sideways).
+    # Wheel odometry: forward velocity only. A skid-steer slips sideways in a
+    # turn, so its wheel yaw rate overstates the turn. In the sim a turn in
+    # place read 10.150 rad on wheel/odom against 6.861 rad by ground truth,
+    # 48 % over, while the IMU's yaw rate matched (issue #112, item 4). The
+    # IMU below is the only yaw-rate source.
     odom0: wheel/odom
     odom0_config: [false, false, false,
                    false, false, false,
                    true,  false, false,
-                   false, false, true,
+                   false, false, false,
                    false, false, false]
     odom0_differential: false
 
