@@ -23,7 +23,7 @@ tol_ASA_insert_bore = undef;
 tol_ASA_latch_clearance = undef;
 tol_PLA_hole_offset = undef;
 tol_PLA_insert_bore = undef;
-tol_PLA_latch_clearance = undef;
+tol_PLA_latch_clearance = 0.1;
 tol_TPU95A_key_clearance = undef;
 
 // Sensor poses in base_link: xyz in mm, rpy in degrees.

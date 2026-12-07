@@ -40,9 +40,10 @@ materials:
   rigid: PLA                   # PLA for iterations 0-6, ASA for iteration 7
   flexible: PLA                # PLA for now, TPU95A later (ADR 0009); the parts that flex print in it
   # Per-material fits, in mm, measured with cad/coupons (procedure in its README).
-  # null until a coupon is printed and measured on our printer.
+  # null until a coupon is printed and measured on our printer. PLA latch_clearance
+  # is from the 2026-12-06 coupon on the Prusa i3 MK3.
   tolerances:
-    PLA: {hole_offset: null, insert_bore: null, latch_clearance: null}
+    PLA: {hole_offset: null, insert_bore: null, latch_clearance: 0.10}
     ASA: {hole_offset: null, insert_bore: null, latch_clearance: null}
     TPU95A: {key_clearance: null}
 
