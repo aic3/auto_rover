@@ -21,7 +21,9 @@ key_w = 4.0;                // a hub lug between two tire keys, as in joint D
 /* [Steps] */
 hole_offsets = [-0.10, 0.00, 0.10, 0.20, 0.30, 0.40];
 insert_offsets = [-0.20, -0.10, 0.00, 0.10, 0.20, 0.30];
-slot_clearances = [0.10, 0.20, 0.30, 0.40, 0.50, 0.60];
+// Starts at 0.00 so a tab that fits snugly in the first slot has a tighter one to try
+// (PR 117 review, F3). The 2026-12-06 coupon started at 0.10.
+slot_clearances = [0.00, 0.10, 0.20, 0.30, 0.40, 0.50];
 key_clearances = [-0.20, -0.10, 0.00, 0.10, 0.20, 0.30];
 
 pitch = 12;                 // feature spacing along a row
@@ -33,6 +35,13 @@ label_size = 3;
 $fn = 64;
 
 function x_at(i) = 9 + i * pitch;
+// Row centers along Y, and the top of the insert bosses. media/coupon_steps.scad
+// uses these too, so the animations follow the coupon.
+function hole_y() = 9;
+function bore_y() = 25;
+function slot_y() = 37;
+function boss_top() = insert_depth + 1.5;
+function loose_tab() = [tab_w, 20, 3];   // the loose tab for the slots, flat on the bed
 function label(v) = str(v > 0 ? "+" : "", round(v * 100));
 
 module engrave(txt, pos) {
@@ -46,22 +55,22 @@ module rigid_coupon() {
         union() {
             cube(plate);
             // Bosses for the insert bores, tall enough for a 5.7 mm insert.
-            for (i = [0:5]) translate([x_at(i), 25, 0]) cylinder(d = 9, h = insert_depth + 1.5);
+            for (i = [0:5]) translate([x_at(i), bore_y(), 0]) cylinder(d = 9, h = boss_top());
         }
         // Row 1: through holes, M3 + offset.
         for (i = [0:5]) {
-            translate([x_at(i), 9, -1]) cylinder(d = screw_d + hole_offsets[i], h = plate[2] + 2);
+            translate([x_at(i), hole_y(), -1]) cylinder(d = screw_d + hole_offsets[i], h = plate[2] + 2);
             engrave(label(hole_offsets[i]), [x_at(i), 2.8]);
         }
         // Row 2: blind insert bores, insert_depth deep from the top of each boss.
         for (i = [0:5]) {
-            translate([x_at(i), 25, 1.5]) cylinder(d = insert_d + insert_offsets[i], h = insert_depth + 1);
+            translate([x_at(i), bore_y(), boss_top() - insert_depth]) cylinder(d = insert_d + insert_offsets[i], h = insert_depth + 1);
             engrave(label(insert_offsets[i]), [x_at(i), 18.5]);
         }
         // Row 3: slots, tab width + clearance. Only the width is tested, so the
         // slot is 1 mm longer than the tab is thick.
         for (i = [0:5]) {
-            translate([x_at(i) - (tab_w + slot_clearances[i]) / 2, 35, -1])
+            translate([x_at(i) - (tab_w + slot_clearances[i]) / 2, slot_y() - 2, -1])
                 cube([tab_w + slot_clearances[i], 4, plate[2] + 2]);
             engrave(label(slot_clearances[i]), [x_at(i), 43]);
         }
@@ -69,7 +78,7 @@ module rigid_coupon() {
     }
     // Loose pieces. The tab goes end first into each slot, and the lug
     // presses down into each slot of the TPU strip.
-    translate([4, -24, 0]) cube([tab_w, 20, 3]);
+    translate([4, -24, 0]) cube(loose_tab());
     translate([16, -16, 0]) cube([key_w, 12, 4]);
 }
 

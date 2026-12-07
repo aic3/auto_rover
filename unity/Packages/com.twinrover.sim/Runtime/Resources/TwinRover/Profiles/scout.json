@@ -41,7 +41,7 @@
       "PLA": {
         "hole_offset": null,
         "insert_bore": null,
-        "latch_clearance": null
+        "latch_clearance": 0.1
       },
       "ASA": {
         "hole_offset": null,

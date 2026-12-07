@@ -71,3 +71,32 @@ def test_profile_has_a_slot_for_every_coupon_measurement():
     for rigid in ("PLA", "ASA"):
         assert set(tolerances[rigid]) == {"hole_offset", "insert_bore", "latch_clearance"}
     assert set(tolerances["TPU95A"]) == {"key_clearance"}
+
+
+MEDIA = ROOT / "cad" / "coupons" / "media"
+
+
+@needs_openscad
+@pytest.mark.parametrize("step", ["holes", "slots", "inserts"])
+def test_animation_scene_evaluates(step, tmp_path):
+    # The README's animations draw the coupon from its own functions, so a
+    # renamed or removed one fails here, not in a GIF nobody re-rendered
+    # (PR 117 review, F4). Evaluating the script is enough. A PNG needs a display.
+    result = subprocess.run(["openscad", "--hardwarnings", "-D", f'step="{step}"', "-D", "bulge=true",
+                             "-o", str(tmp_path / f"{step}.csg"), str(MEDIA / "coupon_steps.scad")],
+                            capture_output=True, text=True, timeout=300)
+    assert_clean(result)
+
+
+def test_animation_captions_follow_the_coupon():
+    # render.py reads the step lists from tolerance_coupon.scad. Each animation
+    # must find the README's example fit in its row and name it in the last caption.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("coupon_render", MEDIA / "render.py")
+    render = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(render)
+    expected = {"holes": "hole_offset: 0.20", "slots": "latch_clearance: 0.30", "inserts": "insert_bore: 4.10"}
+    for name, build in render.ANIMATIONS.items():
+        shots, camera = build()
+        assert expected[name] in shots[-1]["caption"]
+        assert all(len(camera(s["start"])) == 6 for s in shots)

@@ -24,7 +24,7 @@ Print one hub, one ring and one tire and check they fit before you print four. T
 
 
 - The shaft is a placeholder: a 4 mm D-shaft, 3.5 mm across the flat, 12 mm into the boss (`SHAFT_*` in `joint_D.scad`). It's common on JGA25-370 gearmotors. Measure ours before printing four.
-- The fits are placeholders until the PLA coupon is measured: 0.20 mm on holes, a 4.10 mm insert bore and 0.30 mm on the tire's key slots (`cad/lib/fits.scad`). The render says so.
+- The hole and insert fits are placeholders until the PLA coupon's holes and bores are measured: 0.20 mm on holes and a 4.10 mm insert bore (`cad/lib/fits.scad`). The render says so. The slot fit, `latch_clearance`, is measured: 0.10 mm, from the 2026-12-06 coupon. The tab fit snugly in the `+10` slot, the narrowest on that coupon, so test-fit one tire on one hub before you print four.
 - Not printed or weighed yet.
 
 ## Revisions
