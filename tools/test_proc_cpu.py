@@ -21,6 +21,8 @@ spec.loader.exec_module(proc_cpu)
     (["/usr/bin/python3", "/ws/install/twinrover_eval/lib/twinrover_eval/gate_runner", "--course", "c.json"],
      "gate_runner"),
     (["python3", "-u", "/opt/ros/lyrical/bin/ros2", "launch"], "ros2"),
+    (["/usr/bin/python3", "-c", "from ros2cli.daemon.daemonize import main; main()"], "python3 -c"),
+    (["python3", "-m", "twinrover_description.profile", "--list"], "twinrover_description.profile"),
     (["python3"], "python3"),
     ([], None),
 ])

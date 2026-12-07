@@ -27,14 +27,20 @@ PYTHONS = ("python", "python3")
 
 
 def process_name(argv):
-    """The executable's name, or the script's for an interpreter such as python3."""
+    """The executable's name, or for python3, the script's or module's."""
     if not argv:
         return None
     name = os.path.basename(argv[0])
-    if name.startswith(PYTHONS) and len(argv) > 1:
-        script = next((a for a in argv[1:] if not a.startswith("-")), None)
-        if script:
-            return os.path.basename(script)
+    if not name.startswith(PYTHONS):
+        return name
+    args = iter(argv[1:])
+    for arg in args:
+        if arg == "-c":
+            return f"{name} -c"   # the code is no name, such as the ros2 daemon's
+        if arg == "-m":
+            return next(args, name)
+        if not arg.startswith("-"):
+            return os.path.basename(arg)
     return name
 
 
