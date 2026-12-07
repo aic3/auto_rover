@@ -1,8 +1,8 @@
-# Status review 0067: Stop every process of a smoke test launch, one ROS domain per profile
+# Status review 0068: Stop every process of a smoke test launch, one ROS domain per profile
 
 - **Date:** 2026-12-07
 - **Stage:** [PR 120](https://github.com/aic3/auto_rover/pull/120), 2 commits before this review, 5 files, +116 / -12 lines
-- **Previous review:** [0066](0066-2026-12-07-ekf-imu-yaw-rate.md)
+- **Previous review:** [0067](0067-2026-12-07-drivetwin-force-limit.md)
 
 ## Accomplished
 
@@ -139,12 +139,12 @@ Still open in Iteration 0 — Sim first:
 ## Next up
 
 1. Watch the next `ros2-build` runs on `main`. A stop with "still running" lines names the node that hangs on INT, which we can then fix at its source.
-2. Finish the first phase E gate run on the owner's PC and record where Nav2 fails.
-3. Rerun the six iteration-0 courses once the `DriveTwin.ForceLimit` fix for #112 item 1 is on `main`, and compare the heading drift against ground truth.
-4. Fix what the gate run turns up, then record the measured gate numbers on #9 and in the CHANGELOG.
+2. Rerun the phase E gate on the owner's PC with PRs 118 and 119 on `main`, and record where Nav2 fails (#9).
+3. Fix what the gate run turns up, then record the gate numbers on #9 and in the CHANGELOG.
+4. In iteration 1, measure the gearmotor's stall torque and put it in the profile (#121).
 
 ## Risks and open questions
 
 - No run since the fix has hit the hang, so CI hasn't yet shown the fix working on a real hang. The tests show the new stop kills a process that ignores INT and TERM, and the domain per profile isolates each launch even if something survives.
 - We haven't found which node hangs on INT, or why. Fast DDS shared memory is our best guess, not a measurement.
-- Until #112 item 1 merges, a Nav2 run that clips a post can flip the sim rover, as review 0066 says.
+- Review 0067's risks still hold: the sim's safe wheel force window is only 0.2 to 0.3 N·m, and the real gearmotor's stall torque is unmeasured.
