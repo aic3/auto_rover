@@ -172,7 +172,8 @@ def test_report_shows_topic_details_without_an_action_list(tmp_path):
     err = result.stderr
     assert "/r/action_cmd needs a publisher" in err
     assert "/r/ekf doesn't have use_sim_time set" in err
-    assert "--- ros2 topic info /r/action_cmd ---" in err
+    assert "--- ros2 topic info /r/action_cmd --no-daemon ---" in err
+    assert "--- ros2 topic info /r/action_cmd, through the daemon ---" in err
     assert "--- ros2 param get /r/ekf use_sim_time --no-daemon ---" in err
     assert "--- ros2 param get /r/ekf use_sim_time, through the daemon ---" in err
     assert "--- actions ---" not in err

@@ -65,10 +65,11 @@ check_ok() {
   info="$(timeout -k 2 10 ros2 topic info "$1" 2>/dev/null || true)"
   grep -Eq "^[[:space:]]*$pattern" <<<"$info" && return
   # The daemon's cached graph can miss a launch's topics for the whole wait.
-  # In CI runs 47704633780 and 47729375155 it answered "Unknown topic" or a
-  # count of 0 for publishers that were running, and its topic list still held
-  # the previous launch's Nav2 topics. So when the daemon says no, ask again
-  # without it. A direct answer only adds what's really on the graph.
+  # In CI run 47704633780 every node of twinrover_v1_outdoor was up, yet the
+  # daemon answered "Unknown topic" or a count of 0 for its publishers, and its
+  # topic list still held the previous launch's Nav2 topics. So when the daemon
+  # says no, ask again without it. A direct answer only adds what's really on
+  # the graph.
   info="$(timeout -k 2 10 ros2 topic info "$1" --no-daemon 2>/dev/null || true)"
   grep -Eq "^[[:space:]]*$pattern" <<<"$info"
 }
@@ -77,8 +78,9 @@ check_ok() {
 # by default), leaving any that never passed in `missing`. Each pass re-runs
 # only the checks still missing. A check can take up to 12 s when a service
 # doesn't answer, counting the KILL 2 s after the timeout, or 24 s for a
-# lifecycle or sim_time check that tries again without the daemon. So the loop stops at a
-# deadline instead of after a count of passes.
+# check that tries again without the daemon. Lifecycle and sim_time checks do
+# that on "Node not found", and topic checks on every miss. So the loop stops
+# at a deadline instead of after a count of passes.
 wait_for() {
   local deadline=$((SECONDS + ${SMOKE_WAIT_S:-90})) check still
   missing=("$@")
@@ -123,7 +125,8 @@ report() {
         # An action isn't a topic, so `ros2 topic info` would only say it's unknown.
         echo "--- ros2 action info $name ---" >&2; timeout -k 2 10 ros2 action info "$name" >&2 || true ;;
       *)
-        echo "--- ros2 topic info $name ---" >&2; timeout -k 2 10 ros2 topic info "$name" >&2 || true ;;
+        echo "--- ros2 topic info $name --no-daemon ---" >&2; timeout -k 2 10 ros2 topic info "$name" --no-daemon >&2 || true
+        echo "--- ros2 topic info $name, through the daemon ---" >&2; timeout -k 2 10 ros2 topic info "$name" >&2 || true ;;
     esac
   done
   echo "--- launch log ---" >&2; cat "$log" >&2
