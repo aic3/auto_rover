@@ -9,9 +9,9 @@ name: unity
 # The license comes from repo secrets. UNITY_EMAIL and UNITY_PASSWORD are
 # enough for a Personal license: the job asks Unity's licensing client for a
 # seat and returns it at the end, even if the run fails or is canceled.
-# UNITY_LICENSE, a Unity_lic.ulf file, is used instead when it's set. Unity
-# Hub 3 and Unity 6 write an entitlement license, not a .ulf, so most PCs
-# won't have one. Without any of them, the job skips the test with a warning,
+# They're used first when set. Otherwise UNITY_LICENSE, a Unity_lic.ulf
+# file, is tried. A Personal .ulf failed here on 2026-12-07: Unity 6 found no
+# 'com.unity.editor.headless' entitlement in it and exited with 198. Without any of them, the job skips the test with a warning,
 # so forks and branches from before the secrets still pass.
 
 on:
@@ -53,10 +53,10 @@ jobs:
       - name: Check for the Unity license
         id: license
         run: |
-          if [ -n "$UNITY_LICENSE" ]; then
-            echo "kind=ulf" >> "$GITHUB_OUTPUT"
-          elif [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+          if [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
             echo "kind=seat" >> "$GITHUB_OUTPUT"
+          elif [ -n "$UNITY_LICENSE" ]; then
+            echo "kind=ulf" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::No Unity license in this repo's secrets, so the smoke test was skipped (issue #112)"
           fi
