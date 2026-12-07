@@ -20,15 +20,23 @@ namespace TwinRover.Sim.Robot
         //
         // The cap was 4 N·m per wheel until issue #112. Four wheels at 4 N·m
         // and r 0.05 m push with about 320 N against a weight of about 32 N
-        // (3.27 kg in the URDF), so in phase C the wheels drove up an obstacle
-        // and flipped twinrover_v1 onto its back. 0.4 N·m is near the stall
-        // torque of a JGA25-370 class gearmotor (docs/bom.md), so the four
-        // wheels push with about 32 N in all. Turning in place needs about
-        // 0.16 N·m per wheel at Unity's default friction of 0.6 (PR 119
-        // review), and the smoke test checks the rover still turns and drives.
-        // Iteration 1 measures the real stall torque.
+        // (3.27 kg in the URDF). In phase C, pushing into an obstacle at
+        // 0.3 m/s flipped twinrover_v1 over backward: with the front blocked,
+        // the wheels' reaction torque and the obstacle's push pitch the nose
+        // up. A CI sweep on clutter_s1 (PR 119) measured the window:
+        //
+        //   N·m per wheel   0.40   0.30   0.25   0.20   0.15   0.10
+        //   flips at wall   yes    no     no     no     no     no
+        //   turn, rad/s     0.65   0.65   0.65   0.65   0     0
+        //
+        // Every cap drove straight at 0.509 m/s when told 0.5, and the turn
+        // was 0.65 rad/s when told 1.0, as at 4 N·m. We take 0.25 N·m, in the
+        // middle of the window. It's proposed: a JGA25-370 class gearmotor
+        // stalls near 0.3 to 0.5 N·m (docs/bom.md), and iteration 1 measures
+        // it. If the real stall torque is above 0.3 N·m, the real rover may
+        // flip the same way, so check it on the rover too.
         public const float Damping = 2.0f;       // N·m per rad/s
-        public const float ForceLimit = 0.4f;    // N·m per wheel, proposed until iteration 1
+        public const float ForceLimit = 0.25f;   // N·m per wheel, proposed until iteration 1
 
         // With a target of 0 and only damping, the chassis crept forward at
         // about 0.3 mm/s (issue #112, item 3). The real TB6612 driver brakes

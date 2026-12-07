@@ -157,6 +157,7 @@ namespace TwinRover.Sim.SmokeTests
         }
 
         // The lower ForceLimit must still drive the rover (PR 119 review, F2).
+        // At 0.15 N·m it could no longer turn in place.
         // In phase C at 4 N·m, twinrover_v1 turned at 0.65 rad/s when told 1.0
         // and the chassis reached 0.497 m/s when told 0.5.
         [UnityTest]
@@ -168,7 +169,23 @@ namespace TwinRover.Sim.SmokeTests
             var root = Root(rig);
             yield return new WaitForSeconds(SettleSeconds);
 
-            // Turn in place at 1.0 rad/s for 3 s and time the last 2 s.
+            // Straight ahead at 0.5 m/s for 3 s, timing the last 1 s. Drive straight
+            // first: the start of clutter_s1 faces 4.6 m of open floor, and
+            // after the turn the rover would face the west wall.
+            Vector3 from = default;
+            for (var t = 0f; t < 3f; t += Time.fixedDeltaTime)
+            {
+                if (t < 2f) from = root.transform.position;
+                drive.Command(0.5, 0);
+                yield return new WaitForFixedUpdate();
+            }
+            var step = root.transform.position - from;
+            step.y = 0;
+            var speed = step.magnitude / 1f;
+            drive.Command(0, 0);
+            yield return new WaitForSeconds(1f);
+
+            // Then turn in place at 1.0 rad/s for 3 s, timing the last 2 s.
             var yaw = 0f;
             var heading = Heading(root);
             for (var t = 0f; t < 3f; t += Time.fixedDeltaTime)
@@ -180,20 +197,6 @@ namespace TwinRover.Sim.SmokeTests
                 heading = now;
             }
             var turnRate = yaw / 2f;
-            drive.Command(0, 0);
-            yield return new WaitForSeconds(1f);
-
-            // Then straight ahead at 0.5 m/s for 3 s and time the last 1 s.
-            Vector3 from = default;
-            for (var t = 0f; t < 3f; t += Time.fixedDeltaTime)
-            {
-                if (t < 2f) from = root.transform.position;
-                drive.Command(0.5, 0);
-                yield return new WaitForFixedUpdate();
-            }
-            var step = root.transform.position - from;
-            step.y = 0;
-            var speed = step.magnitude / 1f;
             drive.Command(0, 0);
 
             var run = $"turned at {turnRate:F2} rad/s when told 1.0, drove at {speed:F3} m/s when told 0.5";
