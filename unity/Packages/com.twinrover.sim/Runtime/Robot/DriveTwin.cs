@@ -18,13 +18,35 @@ namespace TwinRover.Sim.Robot
         // showed it acts per rad/s: a wheel 116 deg/s (2 rad/s) off target got
         // about 0.1 N·m. At 2 N·m per rad/s, the same wheel asks for 4 N·m.
         //
-        // We raised the 1 N·m cap to 4 N·m after the owner's PR 85 run. It
-        // made no measurable difference, and nor did 8 or 16 (PR 107 runs).
-        // What held the rover back on straight runs was sleep and the wheel
-        // colliders, and for turning in place the solver iterations, all set
-        // in Init. We keep 4 N·m, which is a placeholder either way.
+        // The cap was 4 N·m per wheel until issue #112. Four wheels at 4 N·m
+        // and r 0.05 m push with about 320 N against a weight of about 32 N
+        // (3.27 kg in the URDF). In phase C, pushing into an obstacle at
+        // 0.3 m/s flipped twinrover_v1 over backward: with the front blocked,
+        // the wheels' reaction torque and the obstacle's push pitch the nose
+        // up. A CI sweep on clutter_s1 (PR 119) measured the window:
+        //
+        //   N·m per wheel   0.40   0.30   0.25   0.20   0.15   0.10
+        //   flips at wall   yes    no     no     no     no     no
+        //   turn, rad/s     0.65   0.65   0.65   0.65   0     0
+        //
+        // Every cap drove straight at 0.509 m/s when told 0.5, and the turn
+        // was 0.65 rad/s when told 1.0, as at 4 N·m. We take 0.25 N·m, in the
+        // middle of the window. It's proposed, not measured. We have no stall
+        // torque for the gearmotor yet: docs/bom.md lists its RPM against
+        // torque as unconfirmed, and the RobotShop listing names 1 kg·cm
+        // (about 0.1 N·m), likely its rated torque, not its stall torque.
+        // Iteration 1 measures it. If the real stall torque is above 0.3 N·m,
+        // the real rover may flip the same way, so check that on the rover.
         public const float Damping = 2.0f;       // N·m per rad/s
-        public const float ForceLimit = 4.0f;    // N·m per wheel, a placeholder for the stall torque
+        public const float ForceLimit = 0.25f;   // N·m per wheel, proposed until iteration 1
+
+        // With a target of 0 and only damping, the chassis crept forward at
+        // about 0.3 mm/s (issue #112, item 3). The real TB6612 driver brakes
+        // the motor at 0. So once a wheel's target is 0 and it has nearly
+        // stopped, we hold it at its angle with a stiff drive, capped at the
+        // same ForceLimit.
+        public const float HoldStiffness = 10f;   // N·m per rad, as Unity applies it
+        public const float HoldBelowRadiansPerSecond = 0.05f;
 
         public const int SolverIterations = 32, SolverVelocityIterations = 16;
 
@@ -69,7 +91,8 @@ namespace TwinRover.Sim.Robot
             subscription = bridge.Subscribe<TwistStampedMsg>(RosNames.Resolve(profile.Namespace, "cmd_vel"), Qos.Default, OnCommand);
         }
 
-        // Stiffness 0 so nothing pulls the wheel back to an angle. The drive
+        // Stiffness 0 so nothing pulls a turning wheel back to an angle. SetRate
+        // only adds it to hold a stopped wheel. The drive
         // type is set to Force, which uses our damping and force limit, so it
         // doesn't depend on what the importer leaves there.
         static void MakeVelocityDrive(ArticulationBody body)
@@ -98,11 +121,36 @@ namespace TwinRover.Sim.Robot
         // can touch a post the real rover would miss, and BumperTwin counts
         // that. It only makes the gate stricter. Check it before the first
         // gate run (PR 107 review, F2).
+        //
+        // The sphere goes on a child on the layer of the importer's collider,
+        // so a scene that puts the rover's colliders on Ignore Raycast keeps
+        // the lidar and ToF twins from seeing the wheels too (issue #112,
+        // item 9). Unity still reports its contacts to the wheel's body.
         static void MakeRound(ArticulationBody body, double radius)
         {
-            foreach (var c in body.GetComponentsInChildren<Collider>()) c.enabled = false;
-            body.gameObject.AddComponent<SphereCollider>().radius = (float)radius;
+            var layer = body.gameObject.layer;
+            foreach (var c in body.GetComponentsInChildren<Collider>())
+            {
+                layer = c.gameObject.layer;
+                c.enabled = false;
+            }
+            var tire = new GameObject("tire_sphere");
+            tire.layer = layer;
+            tire.transform.SetParent(body.transform, false);
+            tire.AddComponent<SphereCollider>().radius = (float)radius;
         }
+
+        /// <summary>
+        /// Drives as if this cmd_vel had just arrived, stamped now. For tests
+        /// and scripts that run without ROS, such as the Play mode smoke test.
+        /// </summary>
+        public void Command(double linear, double angular) =>
+            OnCommand(new TwistStampedMsg
+            {
+                Header = new Header { Stamp = SimClock.Now, FrameId = "base_link" },
+                Linear = new Vector3d(linear, 0, 0),
+                Angular = new Vector3d(0, 0, angular),
+            });
 
         void OnCommand(TwistStampedMsg cmd)
         {
@@ -123,8 +171,8 @@ namespace TwinRover.Sim.Robot
         {
             if (command == null) return;
             var rates = command.WheelRates(SimClock.Now);
-            SetRate(leftWheels, rates.Left);
-            SetRate(rightWheels, rates.Right);
+            SetRate(leftWheels, rates.Left, wheelSign);
+            SetRate(rightWheels, rates.Right, wheelSign);
             if (logWheelDrive && Time.time - lastWheelLogAt >= 1f)
             {
                 lastWheelLogAt = Time.time;
@@ -145,13 +193,22 @@ namespace TwinRover.Sim.Robot
             return string.Join(", ", parts);
         }
 
-        void SetRate(ArticulationBody[] bodies, double radiansPerSecond)
+        // A target of 0 holds the wheel at its angle once it has nearly
+        // stopped. Until then the hold target follows the wheel, so a stop
+        // doesn't spring it back to where the stop began.
+        static void SetRate(ArticulationBody[] bodies, double radiansPerSecond, float sign)
         {
-            var degreesPerSecond = (float)(radiansPerSecond * Mathf.Rad2Deg) * wheelSign;
+            var degreesPerSecond = (float)(radiansPerSecond * Mathf.Rad2Deg) * sign;
             foreach (var body in bodies)
             {
                 var d = body.xDrive;
                 d.targetVelocity = degreesPerSecond;
+                if (radiansPerSecond != 0) d.stiffness = 0;
+                else if (d.stiffness == 0)
+                {
+                    d.target = body.jointPosition[0] * Mathf.Rad2Deg;
+                    if (Mathf.Abs(body.jointVelocity[0]) < HoldBelowRadiansPerSecond) d.stiffness = HoldStiffness;
+                }
                 body.xDrive = d;
             }
         }
