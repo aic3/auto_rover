@@ -59,7 +59,7 @@ PY
   clock_pid=$!
 fi
 
-# Launch in its own process group, so stopping it also stops every node it started.
+# Launch in its own session, so stopping it also stops every node it started.
 # Bash starts a background job with SIGINT ignored, and launch keeps it that way,
 # so it would ignore our INT and wait 10 s for TERM, which skips its clean
 # shutdown. A subshell can restore SIGINT before it runs launch, and $! is
@@ -71,17 +71,14 @@ fi
 launch_pid=$!
 
 stop_launch() {
-  # Ask nicely, then firmly, then force it. Never wait more than 10 s at each step.
+  # Never more than 10 s at each of INT, TERM and KILL. See stop_session.
   echo "stopping launch for $profile"
-  for signal in INT TERM KILL; do
-    kill -"$signal" -- -"$launch_pid" 2>/dev/null || break
-    for _ in $(seq 1 10); do
-      kill -0 "$launch_pid" 2>/dev/null || break 2
-      sleep 1
-    done
-  done
+  stop_session "$launch_pid" || echo "::warning::$profile: processes from its launch outlived a KILL"
   wait "$launch_pid" 2>/dev/null || true
-  [ -z "$clock_pid" ] || kill "$clock_pid" 2>/dev/null || true
+  if [ -n "$clock_pid" ]; then
+    kill "$clock_pid" 2>/dev/null || true
+    wait "$clock_pid" 2>/dev/null || true
+  fi
   echo "stopped launch for $profile"
   crash_report
 }

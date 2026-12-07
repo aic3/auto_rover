@@ -262,3 +262,45 @@ def test_crash_report_stops_at_the_respawned_process(tmp_path):
     assert "Ekf::predict" in result.stdout
     assert "Activating" not in result.stdout
     assert result.stdout.count("gdb is running") == 0
+
+
+# A stand-in for `ros2 launch`, started the way smoke_bringup.sh starts it: in
+# its own session, with SIGINT restored. It exits on INT. Its child stands in
+# for a node that hangs while it shuts down, so it ignores INT and TERM. In
+# issue 116 a node like that outlived its launch and broke the next one.
+# $CHILD_GROUP set runs the child under `timeout`, which puts it in a process
+# group of its own, as lifecycle_up.sh's ros2 calls are.
+FAKE_LAUNCH = """
+( trap - INT
+  exec setsid bash -c '
+    if [ -n "${CHILD_GROUP:-}" ]; then wrap=(timeout 60); else wrap=(); fi
+    "${wrap[@]}" bash -c "trap \\"\\" INT TERM; echo \\$\\$ > $CHILD_PID_FILE; while :; do sleep 0.1; done" &
+    trap "exit 0" INT
+    while :; do sleep 0.1; done' ) &
+leader=$!
+for _ in $(seq 50); do [ -s "$CHILD_PID_FILE" ] && break; sleep 0.1; done
+"""
+
+
+@pytest.mark.parametrize("child_group", ["", "1"])
+def test_stop_session_kills_a_node_that_outlives_its_launch(tmp_path, child_group):
+    pid_file = tmp_path / "child.pid"
+    script = FAKE_LAUNCH + 'stop_session "$leader"; echo "code $?"; wait "$leader" || true'
+    result = run(tmp_path, script, SMOKE_STOP_WAIT_S="1", CHILD_PID_FILE=str(pid_file),
+                 CHILD_GROUP=child_group)
+    assert result.returncode == 0, result.stderr
+    child = int(pid_file.read_text())
+    assert not pathlib.Path(f"/proc/{child}").exists() or "Z" in pathlib.Path(
+        f"/proc/{child}/stat").read_text().split(")")[1].split()[0]
+    assert "still running 1 s after SIGINT:" in result.stdout
+    assert "still running 1 s after SIGTERM:" in result.stdout
+    assert "after SIGKILL" not in result.stdout
+    assert result.stdout.strip().endswith("code 0")
+
+
+def test_stop_session_returns_at_once_when_everything_stops_on_int(tmp_path):
+    script = ('( trap - INT; exec setsid bash -c \'trap "exit 0" INT; while :; do sleep 0.1; done\' ) & '
+              'leader=$!; sleep 0.3; stop_session "$leader"; echo "code $?"')
+    result = run(tmp_path, script, SMOKE_STOP_WAIT_S="5")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "code 0"
