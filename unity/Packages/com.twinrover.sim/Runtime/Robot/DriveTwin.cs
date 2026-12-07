@@ -19,13 +19,14 @@ namespace TwinRover.Sim.Robot
         // about 0.1 N·m. At 2 N·m per rad/s, the same wheel asks for 4 N·m.
         //
         // The cap was 4 N·m per wheel until issue #112. Four wheels at 4 N·m
-        // and r 0.05 m push with about 320 N against a weight of about 27 N,
-        // so in phase C the wheels drove up an obstacle and flipped
-        // twinrover_v1 onto its back. 0.4 N·m is near the stall torque of a
-        // JGA25-370 class gearmotor (docs/bom.md), so the four wheels push
-        // with about 32 N in all. That's still about 10 times what the rover
-        // needs to roll and to turn in place on the floor. Iteration 1 measures
-        // the real stall torque.
+        // and r 0.05 m push with about 320 N against a weight of about 32 N
+        // (3.27 kg in the URDF), so in phase C the wheels drove up an obstacle
+        // and flipped twinrover_v1 onto its back. 0.4 N·m is near the stall
+        // torque of a JGA25-370 class gearmotor (docs/bom.md), so the four
+        // wheels push with about 32 N in all. Turning in place needs about
+        // 0.16 N·m per wheel at Unity's default friction of 0.6 (PR 119
+        // review), and the smoke test checks the rover still turns and drives.
+        // Iteration 1 measures the real stall torque.
         public const float Damping = 2.0f;       // N·m per rad/s
         public const float ForceLimit = 0.4f;    // N·m per wheel, proposed until iteration 1
 

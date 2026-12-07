@@ -51,6 +51,10 @@ namespace TwinRover.Sim.SmokeTests
         // this means it never got to the wall, so the test proved nothing.
         const float MinTravelToWall = 0.10f;
 
+        // Slower than this means the force limit holds the rover back.
+        const float MinTurnRate = 0.5f;          // rad/s, told 1.0
+        const float MinStraightSpeed = 0.45f;    // m/s, told 0.5
+
         // Item 3: about 0.3 mm/s, so 3 mm in 10 s, before the hold at 0.
         const float HoldSeconds = 10f;
         const float MaxCreepMeters = 0.001f;
@@ -139,12 +143,70 @@ namespace TwinRover.Sim.SmokeTests
             var touchingAtEnd = bumper.Touching;
             drive.Command(0, 0);
             yield return new WaitForSeconds(1f);
+            var upAtEnd = Vector3.Dot(root.transform.up, Vector3.up);
 
-            Assert.That(travel, Is.GreaterThan(MinTravelToWall), $"the rover only went {travel:F3} m toward the wall");
-            Assert.That(minUp, Is.GreaterThan(MinUprightWhilePushing), $"the rover reared up against the wall: up axis {minUp:F2}");
+            // Every message carries every measurement, so one failed run in CI
+            // tells the whole story.
+            var run = $"travel {travel:F3} m, lowest up axis {minUp:F2}, up axis after stopping {upAtEnd:F2}, " +
+                      $"bumper pressed {pressed}, still pressed at the end {touchingAtEnd}";
+            Assert.That(travel, Is.GreaterThan(MinTravelToWall), $"the rover didn't reach the wall: {run}");
+            Assert.That(minUp, Is.GreaterThan(MinUprightWhilePushing), $"the rover reared up against the wall: {run}");
+            Assert.That(upAtEnd, Is.GreaterThan(MinUpright), $"the rover tipped: {run}");
+            Assert.That(pressed, Is.True, $"the bumper never read a contact: {run}");
+            Assert.That(touchingAtEnd, Is.True, $"the bumper let go while the rover still pushed the wall: {run}");
+        }
+
+        // The lower ForceLimit must still drive the rover (PR 119 review, F2).
+        // In phase C at 4 N·m, twinrover_v1 turned at 0.65 rad/s when told 1.0
+        // and the chassis reached 0.497 m/s when told 0.5.
+        [UnityTest]
+        public IEnumerator RoverStillDrivesAndTurnsInPlace()
+        {
+            yield return Load("Course");
+            var rig = LoadedRig("twinrover_v1");
+            var drive = rig.GetComponent<DriveTwin>();
+            var root = Root(rig);
+            yield return new WaitForSeconds(SettleSeconds);
+
+            // Turn in place at 1.0 rad/s for 3 s and time the last 2 s.
+            var yaw = 0f;
+            var heading = Heading(root);
+            for (var t = 0f; t < 3f; t += Time.fixedDeltaTime)
+            {
+                drive.Command(0, 1.0);
+                yield return new WaitForFixedUpdate();
+                var now = Heading(root);
+                if (t >= 1f) yaw += Mathf.Abs(Vector3.SignedAngle(heading, now, Vector3.up)) * Mathf.Deg2Rad;
+                heading = now;
+            }
+            var turnRate = yaw / 2f;
+            drive.Command(0, 0);
+            yield return new WaitForSeconds(1f);
+
+            // Then straight ahead at 0.5 m/s for 3 s and time the last 1 s.
+            Vector3 from = default;
+            for (var t = 0f; t < 3f; t += Time.fixedDeltaTime)
+            {
+                if (t < 2f) from = root.transform.position;
+                drive.Command(0.5, 0);
+                yield return new WaitForFixedUpdate();
+            }
+            var step = root.transform.position - from;
+            step.y = 0;
+            var speed = step.magnitude / 1f;
+            drive.Command(0, 0);
+
+            var run = $"turned at {turnRate:F2} rad/s when told 1.0, drove at {speed:F3} m/s when told 0.5";
+            Assert.That(turnRate, Is.GreaterThan(MinTurnRate), $"the rover turned too slowly: {run}");
+            Assert.That(speed, Is.GreaterThan(MinStraightSpeed), $"the rover drove too slowly: {run}");
             AssertUpright(root);
-            Assert.That(pressed, Is.True, "the bumper never read a contact");
-            Assert.That(touchingAtEnd, Is.True, "the bumper let go while the rover still pushed the wall");
+        }
+
+        static Vector3 Heading(ArticulationBody root)
+        {
+            var f = root.transform.forward;
+            f.y = 0;
+            return f;
         }
 
         [UnityTest]
