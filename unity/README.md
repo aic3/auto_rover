@@ -59,7 +59,7 @@ unity/
   dotnet test unity/Packages/com.twinrover.sim/Tests/BridgeTests~ -p:RosTcpConnector=/tmp/ros-tcp-connector
   ```
 - **Seeded worlds**, so any failure can be replayed exactly.
-- **Headless smoke test** in CI once the project exists: load a world, drive a short Nav2 route, check for no collisions.
+- **Headless smoke test.** CI's `unity` workflow opens the project in the batch-mode editor (Unity 6000.3.30f1, in GameCI's `unityci/editor` image) and runs the Play mode tests in `TwinRoverSim/Assets/Tests/PlayMode`. They load `Course` and `Chassis` without ROS, let physics run for 3 s, and check that the profile and course loaded, the rover is upright and it stayed within 5 cm of where it was put. Any error the scene logs fails them too. The workflow runs when `unity/`, the courses or the workflow change. It takes a Personal license seat with Unity's licensing client, using the `UNITY_EMAIL` and `UNITY_PASSWORD` repo secrets, and returns it at the end. The account can't use MFA, since the client can't answer the prompt. A Personal `Unity_lic.ulf` didn't work: Unity 6 found no `com.unity.editor.headless` entitlement in it. Without the secrets, the job fails in this repo and skips with a warning in a fork. It uploads only `playmode.xml`, because the editor log names the Unity account. Both scenes must stay listed in `EditorBuildSettings`, because the tests load them by name. Driving a short Nav2 route in CI is still to do, since it needs ROS beside Unity. To run the tests on your PC, open Window > General > Test Runner, pick PlayMode and click Run All.
 
 ## Driving the twin in Unity
 
