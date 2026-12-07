@@ -205,8 +205,8 @@ jobs:
               -t build -t buildtool -t build_export -t buildtool_export -t exec | awk "/apt-get install/ {print \$NF}")"
             apt-get install -y -q --no-install-recommends python3-colcon-common-extensions $packages
             source /opt/ros/lyrical/setup.bash
-            # The whole workspace. The endpoint needs twinrover_interfaces
-            # too, for the ToF twin's TofGrid, which nothing in bringup uses.
+            # The whole workspace: the endpoint needs twinrover_interfaces
+            # for the TofGrid messages, which nothing in bringup uses.
             colcon build --event-handlers console_cohesion+'
 
       - name: Start the ROS side
