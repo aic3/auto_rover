@@ -16,6 +16,11 @@
 # `unity`, which builds that course. When the editor exits, it tells the ROS
 # side to stop and waits for it, so the next course gets the endpoint's port.
 #
+# Unity gives each course NAV2_COURSE_TIMEOUT_S, 900 s by default, from when
+# the scene loads: route_drive.sh's 300 s for Nav2 to come up, the gate's
+# 4 goals of 120 s each, and some room. Without it, a ROS side that never
+# answered would hold the seat for the test's default of 1800 s per course.
+#
 # Each course's files go to OUT_DIR/COURSE: the gate runner's run log, the ROS
 # logs, the CPU report and playmode.xml. editor.log stays there too, but don't
 # upload it, since it names the Unity account. OUT_DIR/summary.md gets a
@@ -44,6 +49,13 @@ else
   gate=false
   courses=("$@")
 fi
+# A course name goes into a bash -c string, so it must be a committed course.
+for course in "${courses[@]}"; do
+  if ! [[ "$course" =~ ^[a-z0-9_]+$ ]] || [ ! -f "$courses_dir/$course.json" ]; then
+    echo "::error::no course $course in $courses_dir" >&2
+    exit 2
+  fi
+done
 
 summary="$out/summary.md"
 {
@@ -66,17 +78,23 @@ for course in "${courses[@]}"; do
 
   # Its own ROS domain, as in the bringup smoke test (issue 116), so nothing
   # the last course left behind reaches this one.
-  docker exec -d -e ROS_DOMAIN_ID="$domain" ros bash -c \
-    "source install/setup.bash && scripts/route_drive.sh '$course' '$dir' > '$dir/route.log' 2>&1; echo \$? > '$dir/exit'"
-
-  # Unity exits with 2 when a test fails and 1 when it can't run the tests.
-  docker exec -e TWINROVER_ROUTE_DIR="$dir" -e TWINROVER_ROUTE_COURSE="$course" unity \
-    unity-editor -batchmode -nographics \
-      -projectPath unity/TwinRoverSim \
-      -runTests -testPlatform PlayMode -testFilter Nav2RouteTest \
-      -testResults "$dir/playmode.xml" \
-      -logFile "$dir/editor.log"
-  unity=$?
+  if docker exec -d -e ROS_DOMAIN_ID="$domain" ros bash -c \
+    "source install/setup.bash && scripts/route_drive.sh '$course' '$dir' > '$dir/route.log' 2>&1; echo \$? > '$dir/exit'"; then
+    # Unity exits with 2 when a test fails and 1 when it can't run the tests.
+    docker exec -e TWINROVER_ROUTE_DIR="$dir" -e TWINROVER_ROUTE_COURSE="$course" \
+      -e TWINROVER_ROUTE_TIMEOUT_S="${NAV2_COURSE_TIMEOUT_S:-900}" unity \
+      unity-editor -batchmode -nographics \
+        -projectPath unity/TwinRoverSim \
+        -runTests -testPlatform PlayMode -testFilter Nav2RouteTest \
+        -testResults "$dir/playmode.xml" \
+        -logFile "$dir/editor.log"
+    unity=$?
+  else
+    # No ROS side, so don't start Unity to wait for it.
+    echo "::error::$course: couldn't start route_drive.sh in the ros container"
+    echo "couldn't start" > "$dir/exit"
+    unity=1
+  fi
 
   # Tell the ROS side to stop, and wait for it.
   touch "$dir/stop"

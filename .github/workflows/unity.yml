@@ -60,6 +60,11 @@ on:
 # every job, since its push run tests the same commit, so it gets a group of
 # its own. In the shared group it could take the place of that pending push
 # run and leave the commit untested (PR 124 review, F2).
+#
+# GitHub keeps only one pending run in a group and cancels the older one. So
+# while the nightly gate holds the seat, about 16 min, a second push cancels
+# the first push's pending run, and that commit shows a canceled sim check.
+# Push again, or start the workflow by hand, to test it.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && format('unity-skipped-{0}', github.run_id) || 'unity-license' }}
   cancel-in-progress: false

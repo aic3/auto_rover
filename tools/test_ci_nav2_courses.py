@@ -17,7 +17,8 @@ SCRIPT = ROOT / "tools" / "ci_nav2_courses.sh"
 GATE_COURSES = sorted(p.stem for p in (ROOT / "ros2_ws/src/twinrover_eval/courses/iteration0").glob("*.json"))
 
 # FAKE_ROUTE_FAIL, FAKE_UNITY_FAIL and FAKE_NO_EXIT are course names separated
-# by commas. FAKE_SCORE_FAIL=1 fails score_gate.
+# by commas. FAKE_SCORE_FAIL=1 fails score_gate, and FAKE_ROS_START_FAIL=1
+# fails every docker exec -d.
 FAKE_DOCKER = r'''#!/usr/bin/env python3
 import json, os, pathlib, re, sys
 args = sys.argv[1:]
@@ -26,6 +27,8 @@ with open(os.environ["FAKE_LOG"], "a") as log:
 def listed(name, course):
     return course in os.environ.get(name, "").split(",")
 if args[:2] == ["exec", "-d"]:
+    if os.environ.get("FAKE_ROS_START_FAIL") == "1":
+        sys.exit(1)
     cmd = args[-1]
     course, out = re.search(r"route_drive\.sh '([^']+)' '([^']+)'", cmd).groups()
     out = pathlib.Path(out)
@@ -82,6 +85,8 @@ def test_one_course_passes(tmp_path):
     assert "| clutter_s1 | PASS (exit 0) | passed |" in summary
     assert "<details><summary>clutter_s1</summary>" in summary
     assert (tmp_path / "out/clutter_s1/stop").exists()
+    unity = [c for c in calls if "unity-editor" in c]
+    assert len(unity) == 1 and "TWINROVER_ROUTE_TIMEOUT_S=900" in unity[0]
 
 
 def test_gate_drives_every_course_and_scores_it(tmp_path):
@@ -134,3 +139,17 @@ def test_no_courses_is_a_usage_error(tmp_path):
     result, calls = run(tmp_path)
     assert result.returncode == 2
     assert calls == []
+
+
+def test_a_ros_side_that_doesnt_start_skips_unity(tmp_path):
+    result, calls = run(tmp_path, "clutter_s1", FAKE_ROS_START_FAIL="1")
+    assert result.returncode == 1
+    assert "clutter_s1: couldn't start route_drive.sh" in result.stdout
+    assert not any("unity-editor" in c for c in calls)
+
+
+def test_a_course_that_isnt_committed_is_refused(tmp_path):
+    for name in ["clutter_s9", "clutter_s1'; touch pwned; '"]:
+        result, calls = run(tmp_path, "clutter_s1", name)
+        assert result.returncode == 2
+        assert calls == []
