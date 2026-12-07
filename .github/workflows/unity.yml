@@ -109,6 +109,15 @@ jobs:
           grep -m1 'Initialize engine version' unity-test-results/editor.log
           grep -E 'error CS[0-9]+' unity-test-results/editor.log
           grep -o '<test-case [^>]*' unity-test-results/playmode.xml | grep -o 'fullname="[^"]*"\|result="[^"]*"'
+          if [ "$status" -ne 0 ]; then
+            # Unity exits with 198 when it has no valid license.
+            echo "::group::Licensing lines from the editor log"
+            grep -iE 'licens|entitlement|seat' unity-test-results/editor.log | grep -viE 'password|token' | tail -n 60
+            echo "::endgroup::"
+            echo "::group::End of the editor log"
+            tail -n 80 unity-test-results/editor.log
+            echo "::endgroup::"
+          fi
           exit "$status"
 
       - name: Return the license seat
