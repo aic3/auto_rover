@@ -1,0 +1,136 @@
+"""Tests for tools/ci_nav2_courses.sh, which drives courses in CI's sim job.
+
+The script talks to two containers through docker. These tests put a fake
+docker on PATH that plays both sides: for route_drive.sh it writes the files
+the ROS side would, and for the editor it writes playmode.xml and the editor
+log. Each call is logged, so the tests can check the order, the ROS domains
+and what score_gate got. They need only bash and Python.
+"""
+
+import json
+import os
+import pathlib
+import subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "tools" / "ci_nav2_courses.sh"
+GATE_COURSES = sorted(p.stem for p in (ROOT / "ros2_ws/src/twinrover_eval/courses/iteration0").glob("*.json"))
+
+# FAKE_ROUTE_FAIL, FAKE_UNITY_FAIL and FAKE_NO_EXIT are course names separated
+# by commas. FAKE_SCORE_FAIL=1 fails score_gate.
+FAKE_DOCKER = r'''#!/usr/bin/env python3
+import json, os, pathlib, re, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_LOG"], "a") as log:
+    log.write(json.dumps(args) + "\n")
+def listed(name, course):
+    return course in os.environ.get(name, "").split(",")
+if args[:2] == ["exec", "-d"]:
+    cmd = args[-1]
+    course, out = re.search(r"route_drive\.sh '([^']+)' '([^']+)'", cmd).groups()
+    out = pathlib.Path(out)
+    failed = listed("FAKE_ROUTE_FAIL", course)
+    (out / "route.log").write_text(f"ok  Nav2 is active\n{course}: {'FAIL' if failed else 'PASS'}\n  - goal 0: succeeded\n")
+    (out / f"{course}.json").write_text(json.dumps({"course": course}))
+    (out / "cpu.md").write_text("| process | CPU |\n")
+    if not listed("FAKE_NO_EXIT", course):
+        (out / "exit").write_text("1\n" if failed else "0\n")
+    sys.exit(0)
+if "unity" in args and "unity-editor" in args:
+    env = dict(a.split("=", 1) for a, prev in zip(args, [""] + args) if prev == "-e")
+    course = env["TWINROVER_ROUTE_COURSE"]
+    results = args[args.index("-testResults") + 1]
+    editor_log = args[args.index("-logFile") + 1]
+    failed = listed("FAKE_UNITY_FAIL", course)
+    pathlib.Path(editor_log).write_text(f"Initialize engine version: 6000.3.30f1\nroute: done\nsigned in as someone@example.com\n")
+    pathlib.Path(results).write_text(f'<test-case fullname="Nav2RouteTest" result="{"Failed" if failed else "Passed"}">')
+    sys.exit(2 if failed else 0)
+if "score_gate" in " ".join(args):
+    fail = os.environ.get("FAKE_SCORE_FAIL") == "1"
+    print(f"Gate iteration0: {'FAIL' if fail else 'PASS'}")
+    sys.exit(1 if fail else 0)
+sys.exit(0)
+'''
+
+
+def run(tmp_path, *args, **env):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    docker = bin_dir / "docker"
+    docker.write_text(FAKE_DOCKER)
+    docker.chmod(0o755)
+    log = tmp_path / "docker.log"
+    log.write_text("")
+    full_env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                "FAKE_LOG": str(log), "NAV2_STOP_WAIT_S": "2", **env}
+    result = subprocess.run(["bash", str(SCRIPT), str(tmp_path / "out"), *args], cwd=ROOT,
+                            env=full_env, capture_output=True, text=True, timeout=60)
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    return result, calls
+
+
+def route_calls(calls):
+    return [c for c in calls if c[:2] == ["exec", "-d"]]
+
+
+def test_one_course_passes(tmp_path):
+    result, calls = run(tmp_path, "clutter_s1")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [c[3] for c in route_calls(calls)] == ["ROS_DOMAIN_ID=1"]
+    assert not any("score_gate" in " ".join(c) for c in calls)
+    summary = (tmp_path / "out/summary.md").read_text()
+    assert "| clutter_s1 | PASS (exit 0) | passed |" in summary
+    assert "<details><summary>clutter_s1</summary>" in summary
+    assert (tmp_path / "out/clutter_s1/stop").exists()
+
+
+def test_gate_drives_every_course_and_scores_it(tmp_path):
+    result, calls = run(tmp_path, "gate")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert len(GATE_COURSES) == 6
+    routes = route_calls(calls)
+    assert [c[3] for c in routes] == [f"ROS_DOMAIN_ID={i}" for i in range(1, 7)]
+    assert [c[-1].split("route_drive.sh '")[1].split("'")[0] for c in routes] == GATE_COURSES
+    score = [c for c in calls if "score_gate" in " ".join(c)]
+    assert len(score) == 1
+    assert score[0][-1 - len(GATE_COURSES)].endswith("gates/iteration0.yaml")
+    assert [pathlib.Path(p).name for p in score[0][-len(GATE_COURSES):]] == [f"{c}.json" for c in GATE_COURSES]
+    assert "Gate iteration0: PASS" in (tmp_path / "out/summary.md").read_text()
+
+
+def test_a_failed_course_fails_the_run_but_the_rest_still_drive(tmp_path):
+    result, calls = run(tmp_path, "clutter_s1", "rooms_s1", "slalom_s1", FAKE_ROUTE_FAIL="rooms_s1")
+    assert result.returncode == 1
+    assert len(route_calls(calls)) == 3
+    assert "::error::rooms_s1 failed: gate runner exit 1, Unity exit 0" in result.stdout
+    assert "| rooms_s1 | FAIL (exit 1) | passed |" in (tmp_path / "out/summary.md").read_text()
+
+
+def test_a_failed_unity_test_fails_the_run(tmp_path):
+    result, _ = run(tmp_path, "clutter_s1", FAKE_UNITY_FAIL="clutter_s1")
+    assert result.returncode == 1
+    assert "| clutter_s1 | PASS (exit 0) | failed (exit 2) |" in (tmp_path / "out/summary.md").read_text()
+    # The end of the editor log is printed, without lines that could name the account.
+    assert "--- end of the editor log ---" in result.stdout
+    assert "@example.com" not in result.stdout
+
+
+def test_a_failed_score_fails_the_gate(tmp_path):
+    result, _ = run(tmp_path, "gate", FAKE_SCORE_FAIL="1")
+    assert result.returncode == 1
+    assert "Gate iteration0: FAIL" in (tmp_path / "out/summary.md").read_text()
+
+
+def test_a_ros_side_that_never_stops_is_killed_and_fails(tmp_path):
+    result, calls = run(tmp_path, "clutter_s1", "clutter_s2", FAKE_NO_EXIT="clutter_s1")
+    assert result.returncode == 1
+    assert "clutter_s1: the ROS side didn't stop in 2 s" in result.stdout
+    assert any(c[:3] == ["exec", "ros", "pkill"] for c in calls)
+    assert "| clutter_s1 | PASS (exit missing) |" in (tmp_path / "out/summary.md").read_text()
+    assert len(route_calls(calls)) == 2
+
+
+def test_no_courses_is_a_usage_error(tmp_path):
+    result, calls = run(tmp_path)
+    assert result.returncode == 2
+    assert calls == []

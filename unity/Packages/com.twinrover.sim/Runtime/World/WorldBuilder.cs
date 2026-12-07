@@ -5,7 +5,8 @@
 // By default it reads <courseFolder>/<courseName>.json, with courseFolder
 // relative to the Unity project folder (unity/TwinRoverSim), so the sim
 // always uses the courses committed in ros2_ws. Set courseAsset to use a
-// TextAsset instead.
+// TextAsset instead. CourseOverride picks another course for every
+// WorldBuilder, so CI's gate run can drive each course in the one scene.
 using System.IO;
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Core.World;
@@ -32,8 +33,16 @@ namespace TwinRover.Sim.World
 
         public Course Course { get; private set; }
 
+        /// <summary>When set, every WorldBuilder reads this course from courseFolder instead of its own course. Set it before the scene loads, and set it back to null after.</summary>
+        public static string CourseOverride;
+
         void Awake()
         {
+            if (!string.IsNullOrEmpty(CourseOverride))
+            {
+                courseName = CourseOverride;
+                courseAsset = null;
+            }
             // Bytes, not text, so Course decodes them as strictly as the gate runner's course.load.
             // File.ReadAllText would turn bad UTF-8 into U+FFFD and also read UTF-16.
             var bytes = courseAsset != null ? courseAsset.bytes : File.ReadAllBytes(CoursePath());

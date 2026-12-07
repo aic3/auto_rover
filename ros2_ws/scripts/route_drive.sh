@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The ROS side of CI's Nav2 route drive (the `nav2-route` job in
-# .github/workflows/unity.yml). Unity plays the Course scene beside it, on the
+# The ROS side of CI's Nav2 drive (the `sim` job in .github/workflows/unity.yml,
+# through tools/ci_nav2_courses.sh, which runs it once per course). Unity plays the Course scene beside it, on the
 # same host, and talks to ROS through ROS-TCP-Endpoint on port 10000. Run from
 # ros2_ws after sourcing install/setup.bash:
 #
