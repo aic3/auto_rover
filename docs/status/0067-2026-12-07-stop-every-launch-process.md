@@ -139,10 +139,12 @@ Still open in Iteration 0 — Sim first:
 ## Next up
 
 1. Watch the next `ros2-build` runs on `main`. A stop with "still running" lines names the node that hangs on INT, which we can then fix at its source.
-2. Measure the holes and insert bores when the M3 screws and inserts arrive, then record `hole_offset` and `insert_bore`.
-3. Print one P05 hub, one ring and one P06 tire at the 0.10 mm slot fit and check the tire goes on by hand, after exporting the STLs again.
+2. Finish the first phase E gate run on the owner's PC and record where Nav2 fails.
+3. Rerun the six iteration-0 courses once the `DriveTwin.ForceLimit` fix for #112 item 1 is on `main`, and compare the heading drift against ground truth.
+4. Fix what the gate run turns up, then record the measured gate numbers on #9 and in the CHANGELOG.
 
 ## Risks and open questions
 
 - No run since the fix has hit the hang, so CI hasn't yet shown the fix working on a real hang. The tests show the new stop kills a process that ignores INT and TERM, and the domain per profile isolates each launch even if something survives.
 - We haven't found which node hangs on INT, or why. Fast DDS shared memory is our best guess, not a measurement.
+- Until #112 item 1 merges, a Nav2 run that clips a post can flip the sim rover, as review 0066 says.
