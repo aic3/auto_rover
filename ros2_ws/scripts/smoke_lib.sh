@@ -32,6 +32,9 @@ stop_session() {
       session_running "$leader" || return 0
       sleep 1
     done
+    # Look once more after the last sleep, or a session that stopped during
+    # it is reported as still running (CI run on PR 123).
+    session_running "$leader" || return 0
     # Name what ignored the signal, so a log shows which node hangs.
     echo "still running ${SMOKE_STOP_WAIT_S:-10} s after SIG$signal:"
     ps -s "$leader" -o pid=,stat=,etime=,args= 2>/dev/null | grep -v '^ *[0-9]* Z' | cut -c1-200 || true
