@@ -194,3 +194,62 @@ public class DriveCommandTests
     public void RejectsANonPositiveTimeout() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new DriveCommand(new SkidSteer(0.2, 0.05, 1, 3), null, 0));
 }
+
+public class WheelHoldTests
+{
+    static readonly WheelHoldDrive Free = new WheelHoldDrive(0, 0);
+
+    [Fact]
+    public void ATurningCommandLetsTheWheelGo()
+    {
+        var held = new WheelHoldDrive(WheelHold.Stiffness, 30);
+        var next = WheelHold.Next(held, 2.0, 1.0, 0.0);
+        Assert.Equal(0, next.Stiffness);
+        Assert.Equal(30, next.TargetDegrees);   // kept, unused until the next stop
+    }
+
+    [Fact]
+    public void AStoppingWheelIsNotHeldAndTheHoldAngleFollowsIt()
+    {
+        var next = WheelHold.Next(Free, 0, Math.PI / 2, 1.0);
+        Assert.False(next.Holding);
+        Assert.Equal(90, next.TargetDegrees, 9);
+        next = WheelHold.Next(next, 0, Math.PI, 0.5);
+        Assert.False(next.Holding);
+        Assert.Equal(180, next.TargetDegrees, 9);
+    }
+
+    [Theory]
+    [InlineData(0.0, true)]
+    [InlineData(0.049, true)]
+    [InlineData(-0.049, true)]
+    [InlineData(0.05, false)]    // the threshold itself still turns freely
+    [InlineData(-0.06, false)]
+    public void HoldsOnceTheWheelHasNearlyStopped(double speed, bool holds)
+    {
+        var next = WheelHold.Next(Free, 0, 1.0, speed);
+        Assert.Equal(holds, next.Holding);
+        Assert.Equal(holds ? WheelHold.Stiffness : 0, next.Stiffness);
+        Assert.Equal(1.0 * 180 / Math.PI, next.TargetDegrees, 9);
+    }
+
+    [Fact]
+    public void AHeldWheelKeepsTheAngleItStoppedAt()
+    {
+        var held = WheelHold.Next(Free, 0, 1.0, 0.0);
+        // Pushed off its angle, the wheel isn't re-held somewhere new: the spring pulls it back.
+        var next = WheelHold.Next(held, 0, 1.2, 0.3);
+        Assert.Equal(held.Stiffness, next.Stiffness);
+        Assert.Equal(held.TargetDegrees, next.TargetDegrees);
+    }
+
+    [Fact]
+    public void AStopAfterAHoldTakesTheNewAngle()
+    {
+        var held = WheelHold.Next(Free, 0, 1.0, 0.0);
+        var driving = WheelHold.Next(held, 3.0, 4.0, 3.0);
+        var stopped = WheelHold.Next(driving, 0, 6.0, 0.01);
+        Assert.True(stopped.Holding);
+        Assert.Equal(6.0 * 180 / Math.PI, stopped.TargetDegrees, 9);
+    }
+}
