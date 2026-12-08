@@ -101,6 +101,12 @@ def _yaw_quaternion(yaw):
     return 0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2)
 
 
+def yaw_of(q):
+    """The yaw of a quaternion (x, y, z, w), in radians."""
+    x, y, z, w = q
+    return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+
 class BumperCounter:
     """Count bumper presses. A press is a rising edge, so holding the bumper counts once."""
 
@@ -124,12 +130,6 @@ def stop_note(status, pose):
         return ""
     x, y, yaw = pose
     return f", stopped at ({x:.2f}, {y:.2f}) facing {math.degrees(yaw):.0f} deg"
-
-
-def yaw_of(q):
-    """The yaw of a quaternion (x, y, z, w), in radians."""
-    x, y, z, w = q
-    return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
 
 
 def status_name(code):

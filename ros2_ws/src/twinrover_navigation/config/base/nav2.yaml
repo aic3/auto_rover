@@ -174,7 +174,8 @@
         raytrace_max_range: 3.0
     inflation_layer:
       plugin: nav2_costmap_2d::InflationLayer
-      # Gentler than the local costmap's 5.0, so the cost still falls
-      # noticeably across the wider inflation (PLANNER_INFLATION_MARGIN in
-      # params.py, issue 128). The radius comes from the profile.
+      # Gentler than the local costmap's 5.0, so the cost still falls across
+      # the wider inflation (PLANNER_INFLATION_MARGIN in params.py, issue 128).
+      # At the middle of a 0.9 m doorway it's about 93 of 252, against 48 with
+      # 5.0. The radius comes from the profile.
       cost_scaling_factor: 3.0

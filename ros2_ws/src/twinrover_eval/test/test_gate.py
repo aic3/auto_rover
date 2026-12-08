@@ -149,9 +149,10 @@ def test_goal_entry_measures_error_in_the_course_frame():
 
 
 def test_stop_note_says_where_a_failed_goal_left_the_rover():
-    from twinrover_eval.gate_runner import stop_note, yaw_of
-    yaw = yaw_of((0.0, 0.0, math.sin(-0.4), math.cos(-0.4)))
-    assert yaw == pytest.approx(-0.8)
+    from twinrover_eval.gate_runner import _yaw_quaternion, stop_note, yaw_of
+    for angle in (-3.0, -0.8, 0.0, 1.2, 3.0):
+        assert yaw_of(_yaw_quaternion(angle)) == pytest.approx(angle)
+    yaw = yaw_of(_yaw_quaternion(-0.8))
     assert stop_note("aborted", (3.5, 1.31, yaw)) == ", stopped at (3.50, 1.31) facing -46 deg"
     assert stop_note("succeeded", (3.5, 1.31, yaw)) == ""
     assert stop_note("timeout", None) == ""

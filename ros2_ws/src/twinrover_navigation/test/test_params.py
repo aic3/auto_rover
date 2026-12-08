@@ -1,6 +1,7 @@
 """Tests for twinrover_navigation.params. They run without ROS."""
 
 import ast
+import math
 import pathlib
 
 import pytest
@@ -91,13 +92,32 @@ def test_navigation_takes_the_lidar_and_footprint(v1):
         assert value(nav, costmap, "inflation_layer.inflation_radius") > radius
 
 
-def test_the_planner_inflates_across_a_doorway(v1):
-    # Issue 128: the planner's cost should still fall at the middle of a
-    # 0.9 m doorway, 0.45 m from each side, so Smac 2D keeps to the middle.
-    nav = params.navigation(v1)
-    local = value(nav, params.LOCAL_COSTMAP, "inflation_layer.inflation_radius")
-    planner = value(nav, params.GLOBAL_COSTMAP, "inflation_layer.inflation_radius")
-    assert planner > 0.45 > local
+def inflation_cost(distance, radius, inscribed, scaling):
+    """Nav2's inflation cost at `distance` from an obstacle (InflationLayer::computeCost)."""
+    if distance <= inscribed:
+        return 253
+    if distance > radius:
+        return 0
+    return 252 * math.exp(-scaling * (distance - inscribed))
+
+
+@pytest.mark.parametrize("environment", ["indoor", "outdoor"])
+def test_the_planner_keeps_to_the_middle_of_a_doorway(v1, environment):
+    # Issue 128: at the middle of a 0.9 m doorway, 0.45 m from each jamb, the
+    # planner's cost should still be well above zero, so Smac 2D keeps to the
+    # middle and swings wide round a jamb. The local costmap, which RPP's
+    # collision check reads, stays as it was.
+    nav = params.merged(nav_files(environment), v1)
+    length, width, _ = footprint(v1)
+    inscribed = min(length, width) / 2
+
+    def cost(costmap):
+        radius = value(nav, costmap, "inflation_layer.inflation_radius")
+        scaling = value(nav, costmap, "inflation_layer.cost_scaling_factor")
+        return inflation_cost(0.45, radius, inscribed, scaling)
+
+    assert cost(params.GLOBAL_COSTMAP) > 80        # about 93 with 0.549 m and 3.0, 48 with 5.0
+    assert cost(params.LOCAL_COSTMAP) == 0         # 0.349 m stops short of the middle
 
 
 def test_navigation_needs_a_lidar(v1):
