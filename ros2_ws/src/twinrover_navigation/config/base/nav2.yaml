@@ -22,13 +22,26 @@
     expected_planner_frequency: 5.0
     planner_plugins: [GridBased]
     GridBased:
-      plugin: nav2_navfn_planner::NavfnPlanner
+      # Smac 2D, not NavFn. NavFn stops spreading its potential once it
+      # reaches the rover, then walks down it to trace the path. We think
+      # that walk can run into space the potential never reached while the
+      # map is young: NavFn failed with "Failed to create a plan from
+      # potential when a legal potential was found", with A* (phase E,
+      # issue #9) and then with Dijkstra. In CI that aborted rooms_s2 goal 0
+      # in 3 of 4 runs, on every replan from where the rover stopped
+      # (issue 126). Smac 2D searches the grid for the path itself, so it
+      # has no trace to fail.
+      plugin: nav2_smac_planner::SmacPlanner2D
       tolerance: 0.25               # m, how far from an occupied goal the plan may end
-      # Dijkstra, not A*. With A*, NavFn found a route to rooms_s2 goal 0 but
-      # couldn't trace a path back along it within its step limit, while
-      # the map barely covered the far room (phase E, issue #9).
-      use_astar: false
       allow_unknown: true           # plan through space the map hasn't seen yet
+      downsample_costmap: false     # plan on the 5 cm cells, for 0.9 m doorways
+      # Each step's cost grows with the cell's inflation cost, so plans keep
+      # to the middle of doorways and gaps. 2.0 is Nav2's default.
+      cost_travel_multiplier: 2.0
+      max_iterations: 1000000
+      max_on_approach_iterations: 1000
+      max_planning_time: 2.0        # s
+      use_final_approach_orientation: false
 
 /**/controller_server:
   ros__parameters:
