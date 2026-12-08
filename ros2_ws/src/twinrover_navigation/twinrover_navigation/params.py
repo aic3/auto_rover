@@ -6,6 +6,7 @@ launch_ros in that order, so the profile goes last, and an overlay can tune
 behavior but can't move the footprint away from the rover it describes.
 """
 
+import os
 import tempfile
 
 import yaml
@@ -158,6 +159,16 @@ def navigation(profile):
         LOCAL_COSTMAP: costmap(INFLATION_MARGIN),
         GLOBAL_COSTMAP: costmap(PLANNER_INFLATION_MARGIN),
     }
+
+
+def behavior_tree(share_dir):
+    """bt_navigator's values that point it at our behavior tree in `share_dir`.
+
+    It's Nav2's default tree with a backup that can leave a door jamb (issue 128).
+    The path is only known once the package is installed, so it can't live in nav2.yaml.
+    """
+    path = os.path.join(share_dir, "behavior_trees", "navigate_to_pose.xml")
+    return {"/**/bt_navigator": {"ros__parameters": {"default_nav_to_pose_bt_xml": path}}}
 
 
 def cap_speeds(params, drive):

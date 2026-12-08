@@ -120,6 +120,26 @@ def test_the_planner_keeps_to_the_middle_of_a_doorway(v1, environment):
     assert cost(params.LOCAL_COSTMAP) == 0         # 0.349 m stops short of the middle
 
 
+def test_bt_navigator_uses_our_behavior_tree():
+    values = params.behavior_tree(str(SHARE))
+    path = pathlib.Path(values["/**/bt_navigator"]["ros__parameters"]["default_nav_to_pose_bt_xml"])
+    assert path == SHARE / "behavior_trees" / "navigate_to_pose.xml"
+    assert path.is_file()
+
+
+def test_the_backup_recovery_can_leave_a_door_jamb():
+    # Issue 128: a rover against a jamb fails every collision-checked move, so
+    # the backup runs unchecked (the collision monitor still guards it), and
+    # comes before Spin, which can't turn there.
+    import xml.etree.ElementTree as ET
+    tree = ET.parse(SHARE / "behavior_trees" / "navigate_to_pose.xml")
+    backups = tree.findall(".//BackUp")
+    assert len(backups) == 1
+    assert backups[0].get("disable_collision_checks") == "true"
+    recoveries = [child.tag for child in tree.find(".//RoundRobin[@name='RecoveryActions']")]
+    assert recoveries == ["Sequence", "BackUp", "Spin", "Wait"]
+
+
 def test_navigation_needs_a_lidar(v1):
     v1["enabled_sensors"].remove("lidar")
     with pytest.raises(ValueError, match="lidar_2d"):

@@ -15,6 +15,7 @@ from launch.actions import OpaqueFunction
 from launch_ros.actions import Node
 
 from twinrover_description import launch_args
+from twinrover_description.profile import deep_merge
 from twinrover_navigation import params
 from twinrover_navigation.nodes import self_managed
 
@@ -38,10 +39,11 @@ NODES = [
 
 def _launch(context):
     _, profile, namespace = launch_args.profile(context)
-    files = params.nav_files(get_package_share_directory(PACKAGE), profile["environment"])
+    share_dir = get_package_share_directory(PACKAGE)
+    files = params.nav_files(share_dir, profile["environment"])
     # One generated file for every node, because the costmaps are nodes of
     # their own inside the controller and planner servers.
-    param_file = params.write(params.merged(files, profile))
+    param_file = params.write(deep_merge(params.merged(files, profile), params.behavior_tree(share_dir)))
     nodes = []
     for package, executable, name, remappings in NODES:
         node = Node(package=package, executable=executable, name=name, namespace=namespace,
