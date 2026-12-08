@@ -26,6 +26,8 @@ def self_managed(node, namespace, name, after=()):
     def full(n):
         return "/" + "/".join(part for part in (namespace.strip("/"), n) if part)
     cmd = [script, full(name)]
+    if isinstance(after, str):    # one name, as before PR 133 (review F3)
+        after = (after,)
     tail = [full(n) for n in after]
 
     # A new action per start: launch refuses to execute the same ExecuteProcess twice.

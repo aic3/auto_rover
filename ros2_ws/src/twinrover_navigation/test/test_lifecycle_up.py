@@ -138,32 +138,38 @@ exit 0
 
 def test_waits_for_every_node_it_comes_after(tmp_path):
     # Issue 131: bt_navigator waits for the planner, the controller and the
-    # behavior server. The planner is active at once, the controller after 2 s
-    # and the behavior server after 4 s. Activate must wait for the last, and
-    # the log names each node it waits on.
+    # behavior server. The planner is active at once, the controller from its
+    # 3rd lookup and the behavior server from its 3rd. Counting lookups, not
+    # seconds, keeps the test from racing the script's polls (PR 133 review,
+    # F1). Activate must wait for the last, and the log names each node it
+    # waits on.
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     state = tmp_path / "state"
     state.write_text("inactive")
     early = tmp_path / "early_activates"
     early.write_text("")
-    start = int(time.time())
     ros2 = bin_dir / "ros2"
     ros2.write_text(f"""#!/bin/bash
-up_after() {{ [ "$(date +%s)" -ge $(({start} + $1 + 1)) ] && echo active || echo inactive; }}
+# Active from the 3rd lookup of server $1 on.
+up_from_3rd() {{
+  f={tmp_path}/gets_$1; n=$(( $(cat "$f" 2>/dev/null || echo 0) + 1 )); echo $n > "$f"
+  [ $n -ge 3 ] && echo active || echo inactive
+}}
+behavior_up() {{ [ "$(cat {tmp_path}/gets_behavior 2>/dev/null || echo 0)" -ge 3 ] && echo active || echo inactive; }}
 case "$2 $3 $4" in
   "get /rover_1/planner_server ") echo "active [3]" ;;
-  "get /rover_1/controller_server ") echo "$(up_after 2) [3]" ;;
-  "get /rover_1/behavior_server ") echo "$(up_after 4) [3]" ;;
+  "get /rover_1/controller_server ") echo "$(up_from_3rd controller) [3]" ;;
+  "get /rover_1/behavior_server ") echo "$(up_from_3rd behavior) [3]" ;;
   "get /rover_1/bt_navigator ") echo "$(cat {state}) [2]" ;;
   "set /rover_1/bt_navigator activate")
-    [ "$(up_after 4)" = active ] || echo x >> {early}
+    [ "$(behavior_up)" = active ] || echo x >> {early}
     echo active > {state} ;;
 esac
 exit 0
 """)
     ros2.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "2"}
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
     result = subprocess.run(["bash", str(SCRIPT), "/rover_1/bt_navigator", str(os.getpid()),
                              "/rover_1/planner_server", "/rover_1/controller_server", "/rover_1/behavior_server"],
                             env=env, capture_output=True, text=True, timeout=40)
@@ -173,7 +179,6 @@ exit 0
     assert "waiting for /rover_1/behavior_server" in result.stdout
     assert "is active" in result.stdout
     assert early.read_text() == ""
-
 
 def test_counts_an_activate_that_finishes_after_the_deadline(tmp_path):
     # SECONDS counts whole seconds, so a 2 s limit can leave only about 1 s.
