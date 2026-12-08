@@ -6,6 +6,7 @@ launch_ros in that order, so the profile goes last, and an overlay can tune
 behavior but can't move the footprint away from the rover it describes.
 """
 
+import os
 import tempfile
 
 import yaml
@@ -13,12 +14,23 @@ import yaml
 from twinrover_description.profile import config_layers, deep_merge, footprint
 
 COLLISION_MONITOR = "/**/collision_monitor"
-COSTMAPS = ("/**/local_costmap/local_costmap", "/**/global_costmap/global_costmap")
+LOCAL_COSTMAP = "/**/local_costmap/local_costmap"
+GLOBAL_COSTMAP = "/**/global_costmap/global_costmap"
+COSTMAPS = (LOCAL_COSTMAP, GLOBAL_COSTMAP)
 NAV_CONFIGS = ("slam_toolbox.yaml", "nav2.yaml")
 
 # Inflation reaches this far past the footprint's turning radius, so plans
 # keep the rover's corners clear of walls while it turns in place.
 INFLATION_MARGIN = 0.18  # m
+
+# The planner's costmap inflates further, so its cost still falls across the
+# whole of a 0.9 m doorway and Smac 2D keeps to the middle and swings wide
+# round a door jamb. With the 0.18 m margin the cost stopped 0.35 m from a
+# wall, so plans hugged a jamb at that distance, RPP cut the corner, and in
+# rooms_s2 goal 3 the rover jammed against the end of wall 5 (issue 128).
+# Only the planner reads this costmap. RPP's collision check and speed
+# scaling read the local costmap, which keeps INFLATION_MARGIN.
+PLANNER_INFLATION_MARGIN = 0.38  # m
 
 # The costmaps keep scan points up to this far above the lidar. The scan
 # source's default max_obstacle_height is 0.0, which drops every point.
@@ -130,12 +142,12 @@ def navigation(profile):
     length, width, radius = footprint(profile)
     max_height = round(lidar_height(profile, sensor) + OBSTACLE_HEIGHT_MARGIN, 3)
 
-    def costmap():
+    def costmap(margin):
         # A new dict for each costmap, so the written YAML has no shared anchors.
         return {"ros__parameters": {
             "footprint": rectangle(length, width),
             "obstacle_layer": {"scan": {"topic": sensor["topic"], "max_obstacle_height": max_height}},
-            "inflation_layer": {"inflation_radius": round(radius + INFLATION_MARGIN, 3)},
+            "inflation_layer": {"inflation_radius": round(radius + margin, 3)},
         }}
 
     return {
@@ -144,8 +156,19 @@ def navigation(profile):
             "min_laser_range": sensor["params"]["range_min"],
             "max_laser_range": sensor["params"]["range_max"],
         }},
-        **{node: costmap() for node in COSTMAPS},
+        LOCAL_COSTMAP: costmap(INFLATION_MARGIN),
+        GLOBAL_COSTMAP: costmap(PLANNER_INFLATION_MARGIN),
     }
+
+
+def behavior_tree(share_dir):
+    """bt_navigator's values that point it at our behavior tree in `share_dir`.
+
+    It's Nav2's default tree with a backup that can leave a door jamb (issue 128).
+    The path is only known once the package is installed, so it can't live in nav2.yaml.
+    """
+    path = os.path.join(share_dir, "behavior_trees", "navigate_to_pose.xml")
+    return {"/**/bt_navigator": {"ros__parameters": {"default_nav_to_pose_bt_xml": path}}}
 
 
 def cap_speeds(params, drive):
@@ -162,6 +185,12 @@ def cap_speeds(params, drive):
 def merged(files, profile):
     """The full slam_toolbox and Nav2 parameters: the YAML files, then the profile, with speeds capped."""
     return cap_speeds(deep_merge(load_layers(files), navigation(profile)), profile["drive"])
+
+
+def for_launch(share_dir, profile):
+    """Everything navigation.launch.py writes: the merged YAML files and profile, then our behavior tree."""
+    files = nav_files(share_dir, profile["environment"])
+    return deep_merge(merged(files, profile), behavior_tree(share_dir))
 
 
 def write(params, directory=None):

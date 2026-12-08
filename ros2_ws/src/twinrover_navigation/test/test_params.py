@@ -1,6 +1,7 @@
 """Tests for twinrover_navigation.params. They run without ROS."""
 
 import ast
+import math
 import pathlib
 
 import pytest
@@ -89,6 +90,67 @@ def test_navigation_takes_the_lidar_and_footprint(v1):
         assert value(nav, costmap, "obstacle_layer.scan.topic") == "scan"
         assert value(nav, costmap, "footprint") == params.rectangle(length, width)
         assert value(nav, costmap, "inflation_layer.inflation_radius") > radius
+
+
+def inflation_cost(distance, radius, inscribed, scaling):
+    """Nav2's inflation cost at `distance` from an obstacle (InflationLayer::computeCost)."""
+    if distance <= inscribed:
+        return 253
+    if distance > radius:
+        return 0
+    return 252 * math.exp(-scaling * (distance - inscribed))
+
+
+@pytest.mark.parametrize("environment", ["indoor", "outdoor"])
+def test_the_planner_keeps_to_the_middle_of_a_doorway(v1, environment):
+    # Issue 128: at the middle of a 0.9 m doorway, 0.45 m from each jamb, the
+    # planner's cost should still be well above zero, so Smac 2D keeps to the
+    # middle and swings wide round a jamb. The local costmap, which RPP's
+    # collision check reads, stays as it was.
+    nav = params.merged(nav_files(environment), v1)
+    length, width, _ = footprint(v1)
+    inscribed = min(length, width) / 2
+
+    def cost(costmap):
+        radius = value(nav, costmap, "inflation_layer.inflation_radius")
+        scaling = value(nav, costmap, "inflation_layer.cost_scaling_factor")
+        return inflation_cost(0.45, radius, inscribed, scaling)
+
+    assert cost(params.GLOBAL_COSTMAP) > 80        # about 93 with 0.549 m and 3.0, 48 with 5.0
+    assert cost(params.LOCAL_COSTMAP) == 0         # 0.349 m stops short of the middle
+
+
+def test_bt_navigator_uses_our_behavior_tree():
+    values = params.behavior_tree(str(SHARE))
+    path = pathlib.Path(values["/**/bt_navigator"]["ros__parameters"]["default_nav_to_pose_bt_xml"])
+    assert path == SHARE / "behavior_trees" / "navigate_to_pose.xml"
+    assert path.is_file()
+
+
+def test_launch_params_point_bt_navigator_at_our_tree(v1):
+    # What navigation.launch.py writes: without the tree, bt_navigator would
+    # quietly fall back to Nav2's default and its checked backup.
+    nav = params.for_launch(str(SHARE), v1)
+    assert value(nav, "/**/bt_navigator", "default_nav_to_pose_bt_xml") == str(SHARE / "behavior_trees" / "navigate_to_pose.xml")
+    assert value(nav, "/**/bt_navigator", "global_frame") == "map"      # nav2.yaml's values are still there
+    planner = value(nav, params.GLOBAL_COSTMAP, "inflation_layer.inflation_radius")
+    assert planner == value(params.navigation(v1), params.GLOBAL_COSTMAP, "inflation_layer.inflation_radius")
+
+
+def test_the_backup_recovery_can_leave_a_door_jamb():
+    # Issue 128: a rover against a jamb fails every collision-checked move, so
+    # the backup runs unchecked (the collision monitor still guards it), and
+    # comes before Spin, which can't turn there.
+    import xml.etree.ElementTree as ET
+    tree = ET.parse(SHARE / "behavior_trees" / "navigate_to_pose.xml")
+    # Our own ID, so bt_navigator doesn't skip it or Nav2's tree as a duplicate.
+    assert tree.getroot().get("main_tree_to_execute") == "TwinRoverNavigateToPose"
+    assert tree.find("BehaviorTree").get("ID") == "TwinRoverNavigateToPose"
+    backups = tree.findall(".//BackUp")
+    assert len(backups) == 1
+    assert backups[0].get("disable_collision_checks") == "true"
+    recoveries = [child.tag for child in tree.find(".//RoundRobin[@name='RecoveryActions']")]
+    assert recoveries == ["Sequence", "BackUp", "Spin", "Wait"]
 
 
 def test_navigation_needs_a_lidar(v1):

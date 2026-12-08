@@ -38,10 +38,9 @@ NODES = [
 
 def _launch(context):
     _, profile, namespace = launch_args.profile(context)
-    files = params.nav_files(get_package_share_directory(PACKAGE), profile["environment"])
     # One generated file for every node, because the costmaps are nodes of
     # their own inside the controller and planner servers.
-    param_file = params.write(params.merged(files, profile))
+    param_file = params.write(params.for_launch(get_package_share_directory(PACKAGE), profile))
     nodes = []
     for package, executable, name, remappings in NODES:
         node = Node(package=package, executable=executable, name=name, namespace=namespace,

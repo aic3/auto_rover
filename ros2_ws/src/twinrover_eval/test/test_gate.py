@@ -148,6 +148,16 @@ def test_goal_entry_measures_error_in_the_course_frame():
     assert goal_entry(0, "timeout", 120.0)["error_m"] is None
 
 
+def test_stop_note_says_where_a_failed_goal_left_the_rover():
+    from twinrover_eval.gate_runner import _yaw_quaternion, stop_note, yaw_of
+    for angle in (-3.0, -0.8, 0.0, 1.2, 3.0):
+        assert yaw_of(_yaw_quaternion(angle)) == pytest.approx(angle)
+    yaw = yaw_of(_yaw_quaternion(-0.8))
+    assert stop_note("aborted", (3.5, 1.31, yaw)) == ", stopped at (3.50, 1.31) facing -46 deg"
+    assert stop_note("succeeded", (3.5, 1.31, yaw)) == ""
+    assert stop_note("timeout", None) == ""
+
+
 def test_goal_timer_counts_ros_time_not_wall_time():
     from twinrover_eval.gate_runner import GoalTimer
     timer = GoalTimer(limit_s=120.0, ros_now_s=1000.0, wall_now_s=0.0)
