@@ -114,6 +114,24 @@ class BumperCounter:
         self.pressed = bool(pressed)
 
 
+def stop_note(status, pose):
+    """Where a goal that didn't succeed left the rover, for the log line.
+
+    `pose` is (x, y, yaw) in the course frame, or None. A succeeded goal gets
+    no note, so passing runs keep their short lines.
+    """
+    if status == "succeeded" or pose is None:
+        return ""
+    x, y, yaw = pose
+    return f", stopped at ({x:.2f}, {y:.2f}) facing {math.degrees(yaw):.0f} deg"
+
+
+def yaw_of(q):
+    """The yaw of a quaternion (x, y, z, w), in radians."""
+    x, y, z, w = q
+    return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+
 def status_name(code):
     return STATUS_NAMES.get(code, f"status_{code}")
 
@@ -167,7 +185,8 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
     truth = {"pose": None, "frame": None}
 
     def on_pose(msg):
-        truth["pose"] = (msg.pose.position.x, msg.pose.position.y)
+        o = msg.pose.orientation
+        truth["pose"] = (msg.pose.position.x, msg.pose.position.y, yaw_of((o.x, o.y, o.z, o.w)))
         if truth["frame"] is None:
             truth["frame"] = msg.header.frame_id
             node.get_logger().info(f"ground truth arrives in frame {msg.header.frame_id!r}")
@@ -225,7 +244,8 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
             entry = goal_entry(index, status, elapsed, truth["pose"], goal)
             log["goals"].append(entry)
             node.get_logger().info(f"goal {index}: {status} in {elapsed:.1f} s"
-                                   + ("" if entry["error_m"] is None else f", {entry['error_m']:.2f} m from the goal"))
+                                   + ("" if entry["error_m"] is None else f", {entry['error_m']:.2f} m from the goal")
+                                   + stop_note(status, truth["pose"]))
             if status == "clock_reset":
                 # The course no longer matches the sim, so the rest measure nothing.
                 log["goals"] += [goal_entry(i, "clock_reset") for i in range(index + 1, len(course["goals"]))]

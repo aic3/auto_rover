@@ -91,6 +91,15 @@ def test_navigation_takes_the_lidar_and_footprint(v1):
         assert value(nav, costmap, "inflation_layer.inflation_radius") > radius
 
 
+def test_the_planner_inflates_across_a_doorway(v1):
+    # Issue 128: the planner's cost should still fall at the middle of a
+    # 0.9 m doorway, 0.45 m from each side, so Smac 2D keeps to the middle.
+    nav = params.navigation(v1)
+    local = value(nav, params.LOCAL_COSTMAP, "inflation_layer.inflation_radius")
+    planner = value(nav, params.GLOBAL_COSTMAP, "inflation_layer.inflation_radius")
+    assert planner > 0.45 > local
+
+
 def test_navigation_needs_a_lidar(v1):
     v1["enabled_sensors"].remove("lidar")
     with pytest.raises(ValueError, match="lidar_2d"):
