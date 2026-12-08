@@ -40,13 +40,9 @@ namespace TwinRover.Sim.Robot
         public const float Damping = 2.0f;       // N·m per rad/s
         public const float ForceLimit = 0.25f;   // N·m per wheel, proposed until iteration 1
 
-        // With a target of 0 and only damping, the chassis crept forward at
-        // about 0.3 mm/s (issue #112, item 3). The real TB6612 driver brakes
-        // the motor at 0. So once a wheel's target is 0 and it has nearly
-        // stopped, we hold it at its angle with a stiff drive, capped at the
-        // same ForceLimit.
-        public const float HoldStiffness = 10f;   // N·m per rad, as Unity applies it
-        public const float HoldBelowRadiansPerSecond = 0.05f;
+        // A wheel told 0 is held at its angle once it has nearly stopped, with
+        // a stiff drive capped at the same ForceLimit. WheelHold in Core has the
+        // rule and its tests (issue #121, item 2).
 
         public const int SolverIterations = 32, SolverVelocityIterations = 16;
 
@@ -193,9 +189,7 @@ namespace TwinRover.Sim.Robot
             return string.Join(", ", parts);
         }
 
-        // A target of 0 holds the wheel at its angle once it has nearly
-        // stopped. Until then the hold target follows the wheel, so a stop
-        // doesn't spring it back to where the stop began.
+        // Sets each wheel's target speed, and WheelHold's hold at a target of 0.
         static void SetRate(ArticulationBody[] bodies, double radiansPerSecond, float sign)
         {
             var degreesPerSecond = (float)(radiansPerSecond * Mathf.Rad2Deg) * sign;
@@ -203,12 +197,10 @@ namespace TwinRover.Sim.Robot
             {
                 var d = body.xDrive;
                 d.targetVelocity = degreesPerSecond;
-                if (radiansPerSecond != 0) d.stiffness = 0;
-                else if (d.stiffness == 0)
-                {
-                    d.target = body.jointPosition[0] * Mathf.Rad2Deg;
-                    if (Mathf.Abs(body.jointVelocity[0]) < HoldBelowRadiansPerSecond) d.stiffness = HoldStiffness;
-                }
+                var hold = WheelHold.Next(new WheelHoldDrive(d.stiffness, d.target), radiansPerSecond,
+                                          body.jointPosition[0], body.jointVelocity[0]);
+                d.stiffness = (float)hold.Stiffness;
+                d.target = (float)hold.TargetDegrees;
                 body.xDrive = d;
             }
         }
