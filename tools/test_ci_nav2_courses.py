@@ -36,6 +36,13 @@ if args[:2] == ["exec", "-d"]:
     (out / "route.log").write_text(f"ok  Nav2 is active\n{course}: {'FAIL' if failed else 'PASS'}\n  - goal 0: succeeded\n")
     (out / f"{course}.json").write_text(json.dumps({"course": course}))
     (out / "cpu.md").write_text("| process | CPU |\n")
+    (out / "launch.log").write_text(
+        "[bt_navigator-9] [WARN] [1.0] [rover_1.bt_navigator]: error_code_name_prefixes parameters were not set.\n"
+        "[controller_server-6] [WARN] [1.1] [rover_1.controller_server]: No goal checker was specified in parameter 'current_goal_checker'.\n"
+        "[controller_server-6] [WARN] [1.2] [rover_1.controller_server]: Control loop missed its desired rate of 20.0 Hz.\n"
+        "[slam_toolbox-5] [WARN] [1.3] [rover_1.slam_toolbox]: message filter dropped a scan\n"
+        "[planner_server-7] [ERROR] [2.0] [rover_1.planner_server]: Failed to create a plan from potential\n"
+        "[bt_navigator-9] [ERROR] [3.0] [rover_1.bt_navigator]: Goal failed error_code:208\n")
     if not listed("FAKE_NO_EXIT", course):
         (out / "exit").write_text("1\n" if failed else "0\n")
     sys.exit(0)
@@ -153,3 +160,20 @@ def test_a_course_that_isnt_committed_is_refused(tmp_path):
         result, calls = run(tmp_path, "clutter_s1", name)
         assert result.returncode == 2
         assert calls == []
+
+
+def nav2_section(stdout, course):
+    group = stdout.split(f"::group::{course}", 1)[1].split("::endgroup::", 1)[0]
+    return group.split("--- Nav2 warnings and errors ---", 1)[1] if "--- Nav2 warnings and errors ---" in group else None
+
+
+def test_a_failed_course_prints_why_nav2_gave_up(tmp_path):
+    result, _ = run(tmp_path, "clutter_s1", "rooms_s2", FAKE_ROUTE_FAIL="rooms_s2")
+    assert result.returncode == 1
+    assert nav2_section(result.stdout, "clutter_s1") is None
+    section = nav2_section(result.stdout, "rooms_s2")
+    assert "[rover_1.planner_server]: Failed to create a plan from potential" in section
+    assert "Goal failed error_code:208" in section
+    # Not the notes and jitter every course prints, nor other nodes.
+    for noise in ("error_code_name_prefixes", "No goal checker", "Control loop missed", "slam_toolbox"):
+        assert noise not in section

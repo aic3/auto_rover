@@ -121,13 +121,15 @@ for course in "${courses[@]}"; do
   fi
   echo "--- ROS side ---"
   cat "$dir/route.log" 2>/dev/null
-  if [ "$(cat "$dir/exit" 2>/dev/null)" != 0 ]; then
+  if [ "$route" != 0 ]; then
     # Why Nav2 gave up, so a failed goal shows its cause without the
     # artifact (issue 126): the Nav2 servers' warnings and errors, without
-    # the loop-rate jitter they report on every course.
+    # the loop-rate jitter and the start-up notes they print on every course.
     echo "--- Nav2 warnings and errors ---"
     grep -E '\[(WARN|ERROR)\].*\[[a-z0-9_]+\.(bt_navigator|planner_server|controller_server|behavior_server|collision_monitor)\]' \
-      "$dir/launch.log" 2>/dev/null | grep -vE 'loop missed|Control loop' | tail -n 80
+      "$dir/launch.log" 2>/dev/null |
+      grep -vE 'loop missed|Control loop|error_code_name_prefixes|No (goal checker|progress checker|path handler) was specified' |
+      tail -n 80
   fi
   echo "::endgroup::"
 
