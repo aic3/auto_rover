@@ -187,6 +187,12 @@ def merged(files, profile):
     return cap_speeds(deep_merge(load_layers(files), navigation(profile)), profile["drive"])
 
 
+def for_launch(share_dir, profile):
+    """Everything navigation.launch.py writes: the merged YAML files and profile, then our behavior tree."""
+    files = nav_files(share_dir, profile["environment"])
+    return deep_merge(merged(files, profile), behavior_tree(share_dir))
+
+
 def write(params, directory=None):
     """Write parameters to a YAML file in `directory` (default: the temp dir) and return its path.
 

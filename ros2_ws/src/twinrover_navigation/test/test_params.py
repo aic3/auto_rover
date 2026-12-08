@@ -127,6 +127,16 @@ def test_bt_navigator_uses_our_behavior_tree():
     assert path.is_file()
 
 
+def test_launch_params_point_bt_navigator_at_our_tree(v1):
+    # What navigation.launch.py writes: without the tree, bt_navigator would
+    # quietly fall back to Nav2's default and its checked backup.
+    nav = params.for_launch(str(SHARE), v1)
+    assert value(nav, "/**/bt_navigator", "default_nav_to_pose_bt_xml") == str(SHARE / "behavior_trees" / "navigate_to_pose.xml")
+    assert value(nav, "/**/bt_navigator", "global_frame") == "map"      # nav2.yaml's values are still there
+    planner = value(nav, params.GLOBAL_COSTMAP, "inflation_layer.inflation_radius")
+    assert planner == value(params.navigation(v1), params.GLOBAL_COSTMAP, "inflation_layer.inflation_radius")
+
+
 def test_the_backup_recovery_can_leave_a_door_jamb():
     # Issue 128: a rover against a jamb fails every collision-checked move, so
     # the backup runs unchecked (the collision monitor still guards it), and
