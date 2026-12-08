@@ -11,10 +11,12 @@
   touch a lidar point, so the rover backs 0.30 m away unless the scan shows
   something behind it.
 
-  The rest matches upstream, so compare against it when Nav2 updates.
+  The tree's ID is our own, since bt_navigator loads every tree in Nav2's
+  folder too and skips a second tree with the same ID. The rest matches
+  upstream, so compare against it when Nav2 updates.
 -->
-<root BTCPP_format="4" main_tree_to_execute="NavigateToPoseWReplanningAndRecovery">
-  <BehaviorTree ID="NavigateToPoseWReplanningAndRecovery">
+<root BTCPP_format="4" main_tree_to_execute="TwinRoverNavigateToPose">
+  <BehaviorTree ID="TwinRoverNavigateToPose">
     <RecoveryNode number_of_retries="6" name="NavigateRecovery">
       <PipelineSequence name="NavigateWithReplanning">
         <ProgressCheckerSelector selected_progress_checker="{selected_progress_checker}" default_progress_checker="progress_checker" topic_name="progress_checker_selector"/>

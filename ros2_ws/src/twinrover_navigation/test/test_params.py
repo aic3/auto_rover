@@ -133,6 +133,9 @@ def test_the_backup_recovery_can_leave_a_door_jamb():
     # comes before Spin, which can't turn there.
     import xml.etree.ElementTree as ET
     tree = ET.parse(SHARE / "behavior_trees" / "navigate_to_pose.xml")
+    # Our own ID, so bt_navigator doesn't skip it or Nav2's tree as a duplicate.
+    assert tree.getroot().get("main_tree_to_execute") == "TwinRoverNavigateToPose"
+    assert tree.find("BehaviorTree").get("ID") == "TwinRoverNavigateToPose"
     backups = tree.findall(".//BackUp")
     assert len(backups) == 1
     assert backups[0].get("disable_collision_checks") == "true"
