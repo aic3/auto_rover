@@ -27,7 +27,10 @@ namespace TwinRover.Sim.Core.Drive
 
     public static class WheelHold
     {
-        /// <summary>The hold's spring, N·m per rad, capped by the drive's force limit.</summary>
+        // Both numbers are proposed until iteration 1 measures how the real
+        // TB6612 brake holds the gearmotor.
+
+        /// <summary>The hold's spring, N·m per rad, capped by DriveTwin.ForceLimit.</summary>
         public const double Stiffness = 10.0;
 
         /// <summary>A wheel told 0 is held once it turns slower than this, in rad/s.</summary>

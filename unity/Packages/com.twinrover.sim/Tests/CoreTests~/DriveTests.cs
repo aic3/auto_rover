@@ -199,11 +199,13 @@ public class WheelHoldTests
 {
     static readonly WheelHoldDrive Free = new WheelHoldDrive(0, 0);
 
-    [Fact]
-    public void ATurningCommandLetsTheWheelGo()
+    [Theory]
+    [InlineData(2.0)]
+    [InlineData(-2.0)]   // SetRate passes reverse commands as negative rates
+    public void ATurningCommandLetsTheWheelGo(double target)
     {
         var held = new WheelHoldDrive(WheelHold.Stiffness, 30);
-        var next = WheelHold.Next(held, 2.0, 1.0, 0.0);
+        var next = WheelHold.Next(held, target, 1.0, 0.0);
         Assert.Equal(0, next.Stiffness);
         Assert.Equal(30, next.TargetDegrees);   // kept, unused until the next stop
     }
