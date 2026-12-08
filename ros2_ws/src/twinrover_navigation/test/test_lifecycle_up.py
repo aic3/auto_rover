@@ -136,6 +136,45 @@ exit 0
     assert elapsed > 3
 
 
+def test_waits_for_every_node_it_comes_after(tmp_path):
+    # Issue 131: bt_navigator waits for the planner, the controller and the
+    # behavior server. The planner is active at once, the controller after 2 s
+    # and the behavior server after 4 s. Activate must wait for the last, and
+    # the log names each node it waits on.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    state = tmp_path / "state"
+    state.write_text("inactive")
+    early = tmp_path / "early_activates"
+    early.write_text("")
+    start = int(time.time())
+    ros2 = bin_dir / "ros2"
+    ros2.write_text(f"""#!/bin/bash
+up_after() {{ [ "$(date +%s)" -ge $(({start} + $1 + 1)) ] && echo active || echo inactive; }}
+case "$2 $3 $4" in
+  "get /rover_1/planner_server ") echo "active [3]" ;;
+  "get /rover_1/controller_server ") echo "$(up_after 2) [3]" ;;
+  "get /rover_1/behavior_server ") echo "$(up_after 4) [3]" ;;
+  "get /rover_1/bt_navigator ") echo "$(cat {state}) [2]" ;;
+  "set /rover_1/bt_navigator activate")
+    [ "$(up_after 4)" = active ] || echo x >> {early}
+    echo active > {state} ;;
+esac
+exit 0
+""")
+    ros2.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LIFECYCLE_UP_TIMEOUT": "2"}
+    result = subprocess.run(["bash", str(SCRIPT), "/rover_1/bt_navigator", str(os.getpid()),
+                             "/rover_1/planner_server", "/rover_1/controller_server", "/rover_1/behavior_server"],
+                            env=env, capture_output=True, text=True, timeout=40)
+    assert result.returncode == 0, result.stderr
+    assert "waiting for /rover_1/planner_server" not in result.stdout
+    assert "waiting for /rover_1/controller_server" in result.stdout
+    assert "waiting for /rover_1/behavior_server" in result.stdout
+    assert "is active" in result.stdout
+    assert early.read_text() == ""
+
+
 def test_counts_an_activate_that_finishes_after_the_deadline(tmp_path):
     # SECONDS counts whole seconds, so a 2 s limit can leave only about 1 s.
     # An activate that takes 1.5 s then always outlasts the deadline, as a slow
