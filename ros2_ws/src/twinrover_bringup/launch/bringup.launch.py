@@ -5,15 +5,17 @@
     ros2 launch twinrover_bringup bringup.launch.py use_sim_time:=true   # with the Unity sim
 
 Config layers: config/base/*.yaml, then config/env/<environment>/*.yaml if present.
-navigation:=true adds slam_toolbox and Nav2. Drivers and voice are added per
-iteration (see docs/iterations.md).
+navigation:=true adds slam_toolbox and Nav2. record:=true records the run to
+MCAP (record.launch.py), and foxglove:=true starts foxglove_bridge on port
+8765 for Foxglove's live view (foxglove/README.md). Drivers and voice are added
+per iteration (see docs/iterations.md).
 """
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -92,6 +94,21 @@ def _launch(context):
                 get_package_share_directory("twinrover_navigation"), "launch", "navigation.launch.py")),
             launch_arguments=forward.items(),
         ))
+    if launch_args.flag(context, "record"):
+        actions.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(get_package_share_directory(PACKAGE), "launch", "record.launch.py")),
+            launch_arguments={**forward,
+                              "record_dir": LaunchConfiguration("record_dir").perform(context),
+                              "record_name": LaunchConfiguration("record_name").perform(context)}.items(),
+        ))
+    if launch_args.flag(context, "foxglove"):
+        # Not in package.xml: install ros-lyrical-foxglove-bridge first
+        # (foxglove/README.md). One bridge per machine serves every rover. It offers each rover's
+        # topics under its namespace, and the layout in foxglove/ reads rover_1.
+        # It runs outside any namespace, so the TF remaps change nothing for
+        # it. They're here so every node we start passes them (ADR 0006).
+        actions.append(Node(package="foxglove_bridge", executable="foxglove_bridge", name="foxglove_bridge",
+                            parameters=[{"port": 8765}], remappings=launch_args.remaps()))
     return actions
 
 
@@ -102,5 +119,11 @@ def generate_launch_description():
                                  "true only when no firmware or sim publishes joint_states"),
         launch_args.declare_flag("navigation", "false", "true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
         launch_args.declare_flag("rviz", "false", "Open RViz showing the rover's model and TF"),
+        launch_args.declare_flag("record", "false", "true to record the run to MCAP (record.launch.py)"),
+        DeclareLaunchArgument("record_dir", default_value="~/twinrover_bags",
+                              description="With record:=true, the folder that holds one subfolder per recording"),
+        DeclareLaunchArgument("record_name", default_value="",
+                              description="With record:=true, the recording's folder name (default: profile and start time)"),
+        launch_args.declare_flag("foxglove", "false", "true to start foxglove_bridge on port 8765"),
         OpaqueFunction(function=_launch),
     ])
