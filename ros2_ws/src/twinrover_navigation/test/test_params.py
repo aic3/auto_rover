@@ -294,3 +294,23 @@ def test_tight_spots_settings_that_passed_the_gate(v1, environment):
     assert value(nav, "/**/planner_server", "GridBased.allow_unknown") is True
     assert value(nav, "/**/controller_server", "FollowPath.max_lookahead_dist") <= 0.45
     assert value(nav, "/**/local_costmap/local_costmap", "resolution") <= COURSE_MARGIN / 2
+
+
+@pytest.mark.parametrize("environment", ["indoor", "outdoor"])
+def test_a_turn_at_the_goal_counts_as_progress(v1, environment):
+    # Issue 129: with only travel counting, a rover turning to the goal's
+    # heading in place failed the progress check after 10 s.
+    nav = params.merged(nav_files(environment), v1)
+    assert value(nav, "/**/controller_server", "progress_checker.plugin") == "nav2_controller::PoseProgressChecker"
+    assert 0 < value(nav, "/**/controller_server", "progress_checker.required_movement_angle") <= 1.0
+
+
+@pytest.mark.parametrize("environment", ["indoor", "outdoor"])
+def test_bt_navigator_settings_from_ci_failures(v1, environment):
+    # Issue 131: Nav2's 20 ms server timeout aborted a goal with error 107, and
+    # the unused navigate_through_poses navigator once kept bt_navigator from
+    # activating for 2 min.
+    nav = params.merged(nav_files(environment), v1)
+    assert value(nav, "/**/bt_navigator", "default_server_timeout") >= 100
+    assert value(nav, "/**/bt_navigator", "navigators") == ["navigate_to_pose"]
+    assert value(nav, "/**/bt_navigator", "navigate_to_pose.plugin") == "nav2_bt_navigator::NavigateToPoseNavigator"

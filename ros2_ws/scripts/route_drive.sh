@@ -94,8 +94,9 @@ echo "ok  /clock is running after $SECONDS s"
   exec setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$profile_file" navigation:=true use_sim_time:=true >"$log" 2>&1 ) &
 launch_pid=$!
 
-# bt_navigator is the last Nav2 server to activate, and it waits for the
-# planner, which waits for TF from the EKF and slam_toolbox.
+# bt_navigator is the last Nav2 server to activate. It waits for the planner,
+# controller and behavior servers (issue 131), and the planner waits for TF
+# from the EKF and slam_toolbox.
 SMOKE_WAIT_S="${ROUTE_NAV2_WAIT_S:-300}" wait_for "/$namespace/bt_navigator|active" || report
 echo "ok  Nav2 is active after $SECONDS s"
 
