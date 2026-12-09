@@ -30,5 +30,8 @@
         priority: 255
       tilt:
         topic: tilt_lock           # std_msgs/Bool from tilt_guard; true blocks voice, nav and policy
-        timeout: 0.0               # tilt_guard itself locks when the IMU goes quiet
+        # Locked if tilt_guard goes quiet this long, and until its first
+        # message, so a crashed guard can't leave an old false in force. The
+        # guard publishes at 10 Hz and locks itself when the IMU goes quiet.
+        timeout: 0.5
         priority: 90               # below teleop (100), so a person can drive back to level ground

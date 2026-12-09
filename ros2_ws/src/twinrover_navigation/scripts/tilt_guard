@@ -26,6 +26,7 @@ class TiltGuard(Node):
         self.create_subscription(Imu, "imu/data", self.on_imu, qos_profile_sensor_data)
         self.create_timer(0.1, self.publish)
         self.last_reason = None
+        self.no_orientation = False
 
     def now(self):
         return self.get_clock().now().nanoseconds / 1e9
@@ -35,16 +36,22 @@ class TiltGuard(Node):
         try:
             tilt = tilt_deg(q.x, q.y, q.z, q.w)
         except ValueError:
-            return    # an all-zero orientation means the IMU doesn't report one yet
+            # An all-zero orientation: the IMU doesn't report one, which the
+            # contract requires (PR 135 review, F4). The latch stays locked.
+            self.no_orientation = True
+            return
+        self.no_orientation = False
         self.latch.reading(tilt, self.now())
 
     def publish(self):
         reason = self.latch.reason(self.now())
-        if reason != self.last_reason and (reason is None) != (self.last_reason is None):
+        if reason is not None and self.no_orientation:
+            reason = "imu/data has no orientation"
+        if (reason is None) != (self.last_reason is None):
             if reason is None:
                 self.get_logger().info("tilt lock off: level again")
             else:
-                self.get_logger().warn(f"tilt lock on: {reason}")
+                self.get_logger().warning(f"tilt lock on: {reason}")
         self.last_reason = reason
         self.lock.publish(Bool(data=reason is not None))
 

@@ -6,8 +6,8 @@
 
 Bringup includes this, so you only run it by hand to test it alone. The tilt
 guard publishes tilt_lock for twist_mux from imu/data (config/base/tilt_guard.yaml).
-A profile with no enabled IMU gets no tilt guard, so tilt_lock stays unset and
-twist_mux doesn't lock.
+It runs for every profile: twist_mux locks without it, and the EKF needs the
+IMU anyway.
 """
 
 from ament_index_python.packages import get_package_share_directory
@@ -47,10 +47,9 @@ def _launch(context):
     # discovery catches up left the monitor inactive with every command
     # dropped. lifecycle_up.sh retries with a 5 s timeout until it's active.
     actions = warnings + [monitor, self_managed(monitor, namespace, "collision_monitor")]
-    if "imu" in profile["enabled_sensors"]:
-        tilt_files = config_layers(get_package_share_directory(PACKAGE), "tilt_guard.yaml", profile["environment"])
-        actions.append(Node(package=PACKAGE, executable="tilt_guard", name="tilt_guard", namespace=namespace,
-                            parameters=tilt_files, remappings=launch_args.remaps(), respawn=True, respawn_delay=2.0))
+    tilt_files = config_layers(get_package_share_directory(PACKAGE), "tilt_guard.yaml", profile["environment"])
+    actions.append(Node(package=PACKAGE, executable="tilt_guard", name="tilt_guard", namespace=namespace,
+                        parameters=tilt_files, remappings=launch_args.remaps(), respawn=True, respawn_delay=2.0))
     return actions
 
 

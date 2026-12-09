@@ -6,7 +6,8 @@ import pathlib
 import pytest
 import yaml
 
-from twinrover_description.profile import config_layers
+from twinrover_description.profile import buildable_profiles, config_layers, load_profile, profiles_dir
+from twinrover_navigation import params
 from twinrover_navigation.tilt import TiltLatch, tilt_deg
 
 SHARE = pathlib.Path(__file__).resolve().parent.parent
@@ -110,3 +111,21 @@ def test_twist_mux_lock_blocks_autonomy_but_not_teleop():
     assert tilt["topic"] == "tilt_lock"
     blocked = {name for name, t in mux["topics"].items() if t["priority"] < tilt["priority"]}
     assert blocked == {"voice", "navigation", "policy"}
+
+
+@pytest.mark.parametrize("name", buildable_profiles(profiles_dir()))
+def test_every_imu_sits_level(name):
+    # tilt_guard reads the IMU's own tilt as the rover's, so an IMU mounted
+    # with roll or pitch would read a level rover as leaning (PR 135 review, F5).
+    imu = load_profile(profiles_dir() / name)["sensors"]["imu"]
+    assert imu["rpy"][:2] == [0.0, 0.0]
+
+
+def test_outdoor_slam_values_reach_the_parameters():
+    # PR 135 review, F6: the overlay must win over the base file.
+    profile = load_profile(profiles_dir() / "twinrover_v1_outdoor.yaml")
+    nav = params.merged(params.nav_files(SHARE, "outdoor"), profile)
+    section, key = params.lookup(nav, "/**/slam_toolbox", "loop_search_maximum_distance")
+    assert section[key] == 6.0
+    section, key = params.lookup(nav, "/**/slam_toolbox", "minimum_travel_distance")
+    assert section[key] == 0.3

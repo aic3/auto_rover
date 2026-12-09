@@ -28,7 +28,7 @@
 | --- | --- | --- | --- | --- |
 | `scan` | sensor_msgs/LaserScan | LD19 driver | Unity lidar twin | 1.0 |
 | `tof/left`, `tof/right` | twinrover_interfaces/TofGrid | ESP32 | Unity ToF twin | 1.0, status 255 (no target) defined in 2.2 |
-| `imu/data` | sensor_msgs/Imu | ESP32 | Unity IMU twin | 1.0 |
+| `imu/data` | sensor_msgs/Imu | ESP32 | Unity IMU twin | 1.0. From 2.3 the orientation is required, because `tilt_guard` reads roll and pitch from it |
 | `wheel/odom` | nav_msgs/Odometry | ESP32 encoders | Unity wheel joints | 1.0 |
 | `joint_states` | sensor_msgs/JointState | ESP32 | Unity | 1.0 |
 | `bumper` | std_msgs/Bool | ESP32 | Unity colliders | 1.0 |
