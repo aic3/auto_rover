@@ -2,7 +2,7 @@
 # Step one lifecycle node to active, retrying until it gets there:
 #
 #   lifecycle_up.sh /rover_1/slam_toolbox [PID]
-#   lifecycle_up.sh /rover_1/bt_navigator PID /rover_1/planner_server
+#   lifecycle_up.sh /rover_1/bt_navigator PID /rover_1/planner_server /rover_1/controller_server ...
 #
 # The launch files run this each time the process of a lifecycle node starts:
 # the EKF, slam_toolbox, the collision monitor and the Nav2 servers. The EKF
@@ -19,11 +19,14 @@
 # or after 120 s (LIFECYCLE_UP_TIMEOUT). Passes are 1 s apart
 # (LIFECYCLE_UP_POLL_S), and 4 times that while it waits for another node.
 #
-# With a third argument, the node is only activated once that node is active.
-# bt_navigator needs it: loading its tree needs the planner's is_path_valid
-# service, which the planner offers only once it's active, and that waits on
-# TF. Time spent waiting doesn't count toward the 120 s, so TF can come as late
-# as it likes, for example when the sim starts minutes after bringup.
+# With more arguments, the node is only activated once each of those nodes is
+# active. bt_navigator needs it: loading its tree needs the planner's
+# is_path_valid service, which the planner offers only once it's active, and
+# that waits on TF. And a goal sent as soon as bt_navigator is active needs
+# the controller and behavior servers active too, or its follow_path goal is
+# rejected (issue 131). Time spent waiting doesn't count toward the 120 s, so
+# TF can come as late as it likes, for example when the sim starts minutes
+# after bringup.
 #
 # Each call looks the node up in the ros2 daemon's cached copy of the ROS
 # graph. If that copy misses the node, the call answers "Node not found" until
@@ -79,7 +82,7 @@ lifecycle() {
 
 node="$1"
 pid="${2:-}"
-after="${3:-}"
+after=("${@:3}")
 limit="${LIFECYCLE_UP_TIMEOUT:-120}"
 poll="${LIFECYCLE_UP_POLL_S:-1}"
 # Anything but a plain number would make every sleep fail, so the loop would
@@ -105,11 +108,15 @@ while [ "$SECONDS" -lt "$deadline" ]; do
     active*) echo "$node is active"; exit 0 ;;
     unconfigured*) lifecycle set "$node" configure ;;
     inactive*)
-      after_state=""
-      [ -z "$after" ] || { lifecycle get "$after"; after_state="$out"; }
-      if [ -n "$after" ] && [ "${after_state%% *}" != active ]; then
-        [ -n "$waiting" ] || echo "$node: waiting for $after to be active"
-        waiting=1
+      # The first node it waits for that isn't active yet, if any.
+      pending=""
+      for other in "${after[@]}"; do
+        lifecycle get "$other"
+        [ "${out%% *}" = active ] || { pending="$other"; break; }
+      done
+      if [ -n "$pending" ]; then
+        [ "$waiting" = "$pending" ] || echo "$node: waiting for $pending to be active"
+        waiting="$pending"
         # Each pass starts ros2 CLI processes, and the wait has no limit, so
         # poll slower. The deadline moves after the sleep, so it never lapses
         # while we wait.
