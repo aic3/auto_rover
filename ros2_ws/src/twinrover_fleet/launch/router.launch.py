@@ -4,7 +4,9 @@
     ros2 launch twinrover_fleet router.launch.py connect:=tcp/base.local:7447   # a rover
 
 Every host runs one router before its ROS nodes start, and sets
-RMW_IMPLEMENTATION=rmw_zenoh_cpp for every ROS process. The nodes connect to
+RMW_IMPLEMENTATION=rmw_zenoh_cpp and ZENOH_CONFIG_OVERRIDE to
+twinrover_fleet.zenoh.NODE_OVERRIDE for every ROS process. An override
+already in the environment is kept, and the router's listen and connect win. The nodes connect to
 their own router on tcp/localhost:7447. A rover's router connects to the base
 station's, so the rovers reach each other through it. `listen` and `connect`
 take comma-separated endpoints. A bare host means tcp/HOST:7447.
@@ -27,7 +29,8 @@ def _launch(context):
     connect = zenoh.endpoints(LaunchConfiguration("connect").perform(context))
     router = os.path.join(get_package_prefix("rmw_zenoh_cpp"), "lib", "rmw_zenoh_cpp", "rmw_zenohd")
     return [ExecuteProcess(cmd=[router], name="zenoh_router", output="screen",
-                           additional_env={"ZENOH_CONFIG_OVERRIDE": zenoh.override(listen, connect)},
+                           additional_env={"ZENOH_CONFIG_OVERRIDE": zenoh.override(
+                               listen, connect, os.environ.get("ZENOH_CONFIG_OVERRIDE", ""))},
                            respawn=True, respawn_delay=2.0)]
 
 

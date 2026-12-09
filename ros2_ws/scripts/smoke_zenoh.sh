@@ -7,10 +7,17 @@
 #
 # It starts two routers with router.launch.py, the way the fleet runs them:
 # a "base station" router on port 7447 and a "rover" router on 7448 that
-# connects to it. The launched nodes connect to the rover's router and every
-# check's ros2 call connects to the base station's, so each check that passes
-# went through both routers. With no profile it runs twinrover_v1.yaml with
-# --navigation, so the fleet topics are among the checks.
+# connects to it. The launched nodes connect to the rover's router, with
+# twinrover_fleet.zenoh.NODE_OVERRIDE, so they don't connect to the base
+# station's router even when gossip names it. Every check's ros2 call runs in
+# Zenoh client mode on the base station's router, and a client talks only to
+# the router it names. Routers don't connect on their own either, so a check
+# can only pass through the link between the two routers (PR 140 review).
+#
+# First it checks that ros2 really runs on rmw_zenoh_cpp: a client pointed
+# at a port with no router must fail, where Fast DDS would just answer.
+# With no profile it runs twinrover_v1.yaml with --navigation, so the fleet
+# topics are among the checks.
 set -euo pipefail
 # shellcheck source=smoke_lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/smoke_lib.sh"
@@ -59,12 +66,21 @@ for port in 7447 7448; do
 done
 echo "ok  Zenoh routers on 7447 (base station) and 7448 (rover, connected to 7447)"
 
-# The checks' sessions go to the base station's router and the launched
-# nodes' to the rover's. A ROS process checks once for its router and then
-# carries on, so give it a few tries in a slow container.
+# A client with no router to reach fails at start on rmw_zenoh_cpp. Port
+# 7449 has nothing on it.
+if ZENOH_CONFIG_OVERRIDE='mode="client";connect/endpoints=["tcp/127.0.0.1:7449"]' \
+    timeout -k 2 20 ros2 topic list --no-daemon >/dev/null 2>&1; then
+  echo "FAIL  a Zenoh client with no router answered, so ros2 isn't running on rmw_zenoh_cpp" >&2
+  exit 1
+fi
+echo "ok  ros2 runs on rmw_zenoh_cpp: a client with no router fails"
+
+node_override="$(python3 -c 'from twinrover_fleet import zenoh; print(zenoh.NODE_OVERRIDE)')"
+export ZENOH_CONFIG_OVERRIDE='mode="client";connect/endpoints=["tcp/127.0.0.1:7447"]'
+export TWINROVER_LAUNCH_ZENOH_CONFIG_OVERRIDE="connect/endpoints=[\"tcp/127.0.0.1:7448\"];$node_override"
+# A node checks once for its router and then carries on, so give it a few
+# tries in a slow container.
 export ZENOH_ROUTER_CHECK_ATTEMPTS=5
-export ZENOH_CONFIG_OVERRIDE='connect/endpoints=["tcp/127.0.0.1:7447"]'
-export TWINROVER_LAUNCH_ZENOH_CONFIG_OVERRIDE='connect/endpoints=["tcp/127.0.0.1:7448"]'
 if [ "$#" -eq 0 ]; then
   set -- twinrover_v1.yaml --navigation
 fi

@@ -1,5 +1,7 @@
 """Tests for twinrover_fleet.zenoh, the router settings (issue 36). They run without ROS."""
 
+import json
+
 import pytest
 
 from twinrover_fleet import zenoh
@@ -35,6 +37,24 @@ def test_the_override_sets_listen_and_connect():
 
 def test_the_base_station_connects_to_nothing():
     assert zenoh.override(["tcp/[::]:7447"], []).endswith("connect/endpoints=[]")
+
+
+def test_an_existing_override_is_kept_and_ours_wins():
+    text = zenoh.override(["tcp/[::]:7447"], [], existing=zenoh.NODE_OVERRIDE + ";")
+    pairs = text.split(";")
+    assert pairs[0] == zenoh.NODE_OVERRIDE
+    assert pairs[-2:] == ['listen/endpoints=["tcp/[::]:7447"]', "connect/endpoints=[]"]
+
+
+def test_nodes_connect_to_peers_but_not_to_other_routers():
+    key, value = zenoh.NODE_OVERRIDE.split("=", 1)
+    assert key == "scouting/gossip/autoconnect"
+    assert json.loads(value) == {"router": [], "peer": ["peer"]}
+
+
+def test_errors_quote_what_was_given():
+    with pytest.raises(ValueError, match="'base:x'"):
+        zenoh.endpoints("base:x")
 
 
 def test_a_router_must_listen():

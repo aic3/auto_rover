@@ -21,6 +21,7 @@ On the base station:
 
 ```bash
 export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+export ZENOH_CONFIG_OVERRIDE='scouting/gossip/autoconnect={"router":[],"peer":["peer"]}'
 ros2 launch twinrover_fleet router.launch.py
 ros2 launch twinrover_fleet coordinator.launch.py
 ```
@@ -29,13 +30,14 @@ On each rover, with `base.local` standing for the base station's name or address
 
 ```bash
 export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+export ZENOH_CONFIG_OVERRIDE='scouting/gossip/autoconnect={"router":[],"peer":["peer"]}'
 ros2 launch twinrover_fleet router.launch.py connect:=tcp/base.local:7447
 ros2 launch twinrover_bringup bringup.launch.py profile:=<profile> navigation:=true
 ```
 
-Set `RMW_IMPLEMENTATION` in every shell that runs a ROS command, `ros2 topic` included. `listen` and `connect` take comma-separated endpoints, and a bare host means `tcp/HOST:7447`. `twinrover_fleet/zenoh.py` checks them and builds the router's `ZENOH_CONFIG_OVERRIDE`. Each rover's topics stay under its profile's namespace, so the rovers' topics never collide.
+Set both variables in every shell that runs a ROS command, `ros2 topic` included. The override is `twinrover_fleet.zenoh.NODE_OVERRIDE`. rmw_zenoh's nodes connect to every router that gossip names by default, so without it each rover's nodes would also open their own links to the base station's router over Wi-Fi, and the base station's nodes to each rover's. With it, a node connects to its own router and to the other nodes on its host. `router.launch.py` keeps the override and adds its own `listen` and `connect`. `listen` and `connect` take comma-separated endpoints, and a bare host means `tcp/HOST:7447`. `twinrover_fleet/zenoh.py` checks them and builds the router's `ZENOH_CONFIG_OVERRIDE`. Each rover's topics stay under its profile's namespace, so the rovers' topics never collide.
 
-`scripts/smoke_zenoh.sh` runs the bringup smoke test with the launched nodes on one router and the checks on a second router that the first connects to, and CI runs it for `twinrover_v1.yaml` with Nav2. We haven't run two routers over Wi-Fi yet, so the router layout is proposed until the second rover drives.
+`scripts/smoke_zenoh.sh` runs the bringup smoke test with the launched nodes on one router, with the override above, and every check in Zenoh client mode on a second router that the first connects to. A client talks only to the router it names, so the checks can only pass through the link between the routers. It first checks that a client with no router fails, which shows that `ros2` runs on `rmw_zenoh_cpp`. CI runs it for `twinrover_v1.yaml` with Nav2. We haven't run two routers over Wi-Fi yet, so the router layout is proposed until the second rover drives.
 
 ## Tests
 
