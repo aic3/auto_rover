@@ -11,13 +11,14 @@ ZENOH_CONFIG_OVERRIDE environment variable, as `key/path=value` pairs
 joined by semicolons. `override` builds that string, so the launch file and
 the tests share it. The values are JSON5, like the config files.
 
-The nodes need one change too. rmw_zenoh's sessions run in peer mode with
-gossip, and by default they connect to every router they hear about. A
-rover's router tells its nodes about the base station's, so each node would
-open its own link to the base station over Wi-Fi, bypassing its router
-(PR 140 review). NODE_OVERRIDE keeps gossip for the host's own nodes but
-stops them connecting to other routers. Every ROS process on a fleet host
-sets it in ZENOH_CONFIG_OVERRIDE.
+The nodes get one guard. rmw_zenoh's sessions run in peer mode with gossip,
+and their default autoconnect list includes routers. A router keeps its own
+nodes apart from other routers, so as far as we can tell from zenoh's
+routing code, a node shouldn't hear about another host's router (PR 140
+re-review). NODE_OVERRIDE makes sure of it: a node never dials another
+host's router, whatever gossip says, while the nodes on one host still
+connect to each other. Every ROS process on a fleet host sets it in
+ZENOH_CONFIG_OVERRIDE.
 """
 
 import json
