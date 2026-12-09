@@ -1,0 +1,52 @@
+# What bringup's record:=true records, with `ros2 bag record` to MCAP.
+# Not a ROS parameter file, so it lives outside config/:
+# twinrover_description/recording.py reads it.
+#
+# Topic names are relative, as in the contract (docs/ros2-contract.md), and get
+# the rover's namespace. A name starting with / stays global. A topic nobody
+# publishes is skipped without an error, so one list serves the sim, the rover
+# and profiles without some sensors.
+#
+# We record the contract's topics, which a replay needs, plus Nav2's plan and
+# feedback, which show why a goal went the way it did. The costmaps stay out:
+# the local one alone is 120 x 120 cells at 5 Hz. Add them by hand for a
+# debugging run with `ros2 bag record`.
+storage: mcap
+# Message-level zstd. Lidar scans and maps compress well.
+storage_preset: zstd_fast
+# Split the recording into files of this many seconds, so a crash or a full
+# disk loses at most one file. 0 keeps one file.
+max_bag_duration_s: 600
+topics:
+  # Sensors
+  - scan
+  - tof/left
+  - tof/right
+  - imu/data
+  - wheel/odom
+  - joint_states
+  - bumper
+  - battery
+  - e_stop
+  - gnss/fix
+  # Commands, from each source to the drive
+  - cmd_vel/teleop
+  - cmd_vel/voice
+  - cmd_vel/nav
+  - cmd_vel/policy
+  - cmd_vel_mux
+  - cmd_vel
+  # State estimate, map and TF
+  - odometry/filtered
+  - map
+  - tf
+  - tf_static
+  - robot_description
+  # Sim and lab only
+  - ground_truth/pose
+  - /clock
+  # Nav2, not part of the contract
+  - plan
+  - navigate_to_pose/_action/feedback
+  - navigate_to_pose/_action/status
+  - collision_monitor/collision_points_marker

@@ -31,6 +31,20 @@ def declare():
     ]
 
 
+# Where bringup's record:=true puts its recordings, one subfolder each.
+DEFAULT_RECORD_DIR = "~/twinrover_bags"
+
+
+def declare_record():
+    """record_dir:= and record_name:=, for bringup and record.launch.py."""
+    return [
+        DeclareLaunchArgument("record_dir", default_value=DEFAULT_RECORD_DIR,
+                              description="Folder that holds one subfolder per recording"),
+        DeclareLaunchArgument("record_name", default_value="",
+                              description="The recording's folder name (default: profile and start time)"),
+    ]
+
+
 def flag(context, name):
     """The value of a flag declared with declare_flag(), as a bool."""
     return LaunchConfiguration(name).perform(context) == "true"
