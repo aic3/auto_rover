@@ -94,6 +94,21 @@ public class FleetTests
         Assert.Contains("room for 1 rovers", error.Message);
     }
 
+    [Fact]
+    public void NoRoverStartsFartherThanMaxReach()
+    {
+        // Steps of 2 m on a 30 m square: rings at 2, 4 and 6 m. The third
+        // ring's diagonal spots, 8.5 m out, are past the 6 m reach, so 1 + 5 +
+        // 5 + 3 = 14 rovers fit.
+        var course = Course.FromJson(@"{""format"": 1, ""name"": ""field"", ""kind"": ""clutter"", ""seed"": 1,
+          ""bounds"": {""x"": [0, 30], ""y"": [0, 30]}, ""walls"": [], ""obstacles"": [],
+          ""start"": {""x"": 15, ""y"": 15, ""yaw"": 0}, ""goals"": [{""x"": 20, ""y"": 15, ""yaw"": 0}]}");
+        var starts = FleetLayout.Starts(course, 14, 1.0, 0);
+        Assert.All(starts, p => Assert.True(Math.Sqrt(Math.Pow(p.X - 15, 2) + Math.Pow(p.Y - 15, 2)) <= FleetLayout.MaxReach + 1e-9));
+        var error = Assert.Throws<CourseException>(() => FleetLayout.Starts(course, 15, 1.0, 0));
+        Assert.Contains("room for 14 rovers", error.Message);
+    }
+
     [Theory]
     [InlineData(0, 0.17, 0.2)]
     [InlineData(2, 0, 0.2)]

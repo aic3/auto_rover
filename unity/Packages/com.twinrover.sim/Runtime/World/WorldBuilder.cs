@@ -91,10 +91,14 @@ namespace TwinRover.Sim.World
             Place(rover, Course.Start, Course.GroundHeight(Course.Start.X, Course.Start.Y));
             placed.Add(rover);
             // Clone before the first rover gets its GroundTruthTwin, so the clones don't copy it.
+            // If the spawn throws, the first rover still gets its ground truth (PR 141 review, F3).
             var names = FleetOverride ?? fleet;
-            if (names != null && names.Length > 0)
-                placed.AddRange(FleetSpawner.Spawn(rover, names, Course));
-            rover.gameObject.AddComponent<GroundTruthTwin>();
+            try
+            {
+                if (names != null && names.Length > 0)
+                    placed.AddRange(FleetSpawner.Spawn(rover, names, Course));
+            }
+            finally { rover.gameObject.AddComponent<GroundTruthTwin>(); }
         }
 
         void OnDestroy() => Daylight.Klux = 0;

@@ -256,8 +256,12 @@ namespace TwinRover.Sim.SmokeTests
                 target.y = tof.position.y;
                 var toward = target - tof.position;
                 var hit = new RoverRays(from.transform, Physics.DefaultRaycastLayers).Cast(tof.position, toward.normalized, 5f);
-                Assert.That(hit, Is.LessThan(toward.magnitude),
-                            $"{from.name}'s ToF doesn't see {to.name}: hit at {hit:F3} m, {to.name}'s center is {toward.magnitude:F3} m away");
+                // The other rover's body is within its footprint radius of its
+                // center. A hit nearer than that is on the sensor's own rover,
+                // which RoverRays should skip (PR 141 review, F1).
+                var nearest = toward.magnitude - to.Profile.FootprintRadius;
+                Assert.That(hit, Is.LessThan(toward.magnitude).And.GreaterThan(nearest),
+                            $"{from.name}'s ToF doesn't see {to.name}: hit at {hit:F3} m, {to.name}'s body is {nearest:F3} to {toward.magnitude:F3} m away");
             }
         }
 

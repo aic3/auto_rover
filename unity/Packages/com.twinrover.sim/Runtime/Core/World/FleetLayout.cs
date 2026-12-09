@@ -36,6 +36,7 @@ namespace TwinRover.Sim.Core.World
                 foreach (var (back, left) in new[] { (0.0, d), (0.0, -d), (d, 0.0), (d, d), (d, -d) })
                 {
                     if (starts.Count == count) break;
+                    if (Hypot(back, left) > MaxReach) continue;   // a diagonal spot of the last ring (PR 141 review, F5)
                     var x = start.X - back * c - left * s;
                     var y = start.Y - back * s + left * c;
                     if (IsClear(course, starts, x, y, radius, margin)) starts.Add(new Pose2d(x, y, start.Yaw));

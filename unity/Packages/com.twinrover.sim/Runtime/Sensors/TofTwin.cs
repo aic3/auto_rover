@@ -4,8 +4,9 @@
 // SensorRig adds it to the "<name>_link" GameObject the URDF Importer made and
 // calls Init. One placed by hand is reused, but still needs SensorRig to call Init.
 // On an outdoor course, the world builder's Daylight shortens the range and
-// adds noise through TofSun (issue 43), seeded from the sensor's name so a
-// run can be replayed.
+// adds noise through TofSun (issue 43), seeded from the sensor's topic so a
+// run can be replayed. The topic has the rover's namespace in it, so two
+// rovers in a fleet get different noise (PR 141 review, F2).
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Core.Sensors;
 using TwinRover.Sim.Core.World;
@@ -35,7 +36,7 @@ namespace TwinRover.Sim.Sensors
             bridge = rosBridge;
             topic = profile.TopicFor(sensorName);
             frameId = sensorName + "_link";
-            seed = Seed(sensorName);
+            seed = SensorRig.Hash(topic);
             grid = new TofGrid(TofSettings.FromSpec(profile.Sensor(sensorName)));
             // TofGrid's directions are in the sensor frame (ROS: x ahead, y left, z up).
             directions = new Vector3[grid.Directions.Length];
@@ -71,17 +72,6 @@ namespace TwinRover.Sim.Sensors
             if (klux <= 0) return sun = null;
             if (sun == null || sun.Klux != klux) sun = new TofSun(klux, grid.Settings, seed);
             return sun;
-        }
-
-        /// <summary>FNV-1a of the name. string.GetHashCode can change between runs, so a seed can't come from it.</summary>
-        static int Seed(string name)
-        {
-            unchecked
-            {
-                var hash = (int)2166136261;
-                foreach (var c in name) hash = (hash ^ c) * 16777619;
-                return hash;
-            }
         }
 
         Transform RoverRoot()
