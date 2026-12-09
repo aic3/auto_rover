@@ -158,7 +158,9 @@ def repo_root(start):
 # What a recording of a Nav2 drive must hold, as relative names. CI's sim job
 # checks its recording against these (ros2_ws/scripts/route_drive.sh).
 DRIVE_TOPICS = ("scan", "tf", "tf_static", "imu/data", "wheel/odom", "odometry/filtered", "map",
-                "cmd_vel/nav", "cmd_vel", "/clock", "navigate_to_pose/_action/feedback")
+                "cmd_vel/nav", "cmd_vel", "/clock", "navigate_to_pose/_action/feedback",
+                # fleet_member publishes the rover's pose with navigation (issue 37).
+                "/fleet/poses")
 REQUIRED_METADATA = ("git_commit", "profile", "profile_sha256", "contract", "source")
 
 

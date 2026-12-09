@@ -21,6 +21,7 @@ Add `navigation:=true` to also start slam_toolbox and Nav2. It needs a profile w
 | `twinrover_interfaces` | Custom messages (only where no standard message fits) | Iteration 0 |
 | `twinrover_eval` | Seeded test courses, the gate runner and gate scoring ([README](src/twinrover_eval/README.md)) | Iteration 0 |
 | `twinrover_navigation` | The collision monitor (`cmd_vel_mux` in, `cmd_vel` out), slam_toolbox and Nav2 (out on `cmd_vel/nav`). The footprint, scan topic and speed caps come from the profile | Iteration 0 |
+| `twinrover_fleet` | Each rover's `fleet_member` (its pose on `/fleet/poses`, the other rovers on `fleet/peers` for its costmaps, and "blocked" on `/fleet/events`), and the base station's `fleet_coordinator` ([README](src/twinrover_fleet/README.md)) | Iteration 6 |
 
 ## Planned packages
 
@@ -34,7 +35,6 @@ Create each when its iteration starts, with the `twinrover_` prefix, so the layo
 | `twinrover_voice` | Wake word, speech-to-text, intent grammar, TTS, earcons | 4 |
 | `twinrover_teleop` | Gamepad and web teleop, mode service | 4 |
 | `twinrover_policy` | ONNX policy runtime node | 5 |
-| `twinrover_fleet` | Coordinator, `/fleet/*` topics, Zenoh router config | 6 |
 | `twinrover_gnss` | GNSS driver config, global EKF, navsat_transform | GNSS add-on |
 
 ## Profiles
@@ -52,7 +52,7 @@ Every launch file takes `profile:=<path>`, so a new variant needs no code change
 `colcon test` runs the profile, course and gate tests. Without a ROS install, you can run them with plain pytest:
 
 ```bash
-PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test
+PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation:src/twinrover_fleet pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test src/twinrover_fleet/test
 ```
 
 To check that bringup starts for a profile, source the workspace and run `scripts/smoke_bringup.sh <profile>`. It reads the namespace from the profile, and CI runs it for every buildable profile. Add `--navigation` to also check that slam_toolbox and Nav2 configure, and `--sim-time` to run on a stand-in `/clock` and check that the nodes follow it. CI runs `twinrover_v1.yaml` with `--navigation`, and `variants/scout.yaml` with `--navigation --sim-time`. The smoke test also checks that `/<namespace>/tf` has a publisher, and that nothing uses the global `/tf` or a TF topic nested under the rover, such as a costmap's `/<namespace>/global_costmap/tf`.

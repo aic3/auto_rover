@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.3.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.4.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -56,8 +56,10 @@
 
 | Topic | Type | Purpose | Since |
 | --- | --- | --- | --- |
-| `/fleet/poses` | TBD (iteration 6) | Every rover's pose in the shared `map` | planned |
-| `/fleet/events` | TBD (iteration 6) | "found object", "need help", "blocked" | planned |
+| `/fleet/poses` | twinrover_interfaces/RoverPose | Every rover's `base_footprint` in the shared `map`, with its name and circumscribed radius, from each rover's `fleet_member` at 2 Hz. Each rover's costmaps mark the others from it | 2.4 |
+| `/fleet/events` | twinrover_interfaces/FleetEvent | "found object", "need help", "blocked" from the rovers, and "lost contact" and "back in contact" from the coordinator | 2.4 |
+
+Both are reliable, with a depth of 10. `/fleet/poses` only means something once every rover's `map` is the same place, which iteration 6 decides.
 
 ## Services and actions
 

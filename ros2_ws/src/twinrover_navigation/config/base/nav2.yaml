@@ -156,13 +156,25 @@
     plugins: [obstacle_layer, inflation_layer]
     obstacle_layer:
       plugin: nav2_costmap_2d::ObstacleLayer
-      observation_sources: scan
+      observation_sources: scan fleet
       scan:
         data_type: LaserScan
         marking: true
         clearing: true
         obstacle_max_range: 2.5     # m
         raytrace_max_range: 3.0
+      fleet:
+        # The other rovers' footprints from /fleet/poses (fleet_member, issue 37).
+        # The cloud's frame is map, so the layer measures range from the map's
+        # origin: the range only has to be big enough to keep every peer.
+        # Marking only: a peer that moves on is cleared by the lidar's rays.
+        topic: fleet/peers
+        data_type: PointCloud2
+        marking: true
+        clearing: false
+        obstacle_max_range: 1000.0
+        min_obstacle_height: 0.0
+        max_obstacle_height: 1.0
     inflation_layer:
       plugin: nav2_costmap_2d::InflationLayer
       cost_scaling_factor: 5.0      # inflation_radius comes from the profile
@@ -181,13 +193,25 @@
       map_subscribe_transient_local: true
     obstacle_layer:
       plugin: nav2_costmap_2d::ObstacleLayer
-      observation_sources: scan
+      observation_sources: scan fleet
       scan:
         data_type: LaserScan
         marking: true
         clearing: true
         obstacle_max_range: 2.5
         raytrace_max_range: 3.0
+      fleet:
+        # The other rovers' footprints from /fleet/poses (fleet_member, issue 37).
+        # The cloud's frame is map, so the layer measures range from the map's
+        # origin: the range only has to be big enough to keep every peer.
+        # Marking only: a peer that moves on is cleared by the lidar's rays.
+        topic: fleet/peers
+        data_type: PointCloud2
+        marking: true
+        clearing: false
+        obstacle_max_range: 1000.0
+        min_obstacle_height: 0.0
+        max_obstacle_height: 1.0
     inflation_layer:
       plugin: nav2_costmap_2d::InflationLayer
       # Gentler than the local costmap's 5.0, so the cost still falls across

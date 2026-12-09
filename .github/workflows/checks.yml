@@ -69,10 +69,10 @@ jobs:
           python-version: "3.12"
       - name: Install tools
         run: pip install pyyaml pytest
-      - name: Profile, course, gate and navigation tests (also checks the committed courses are current)
+      - name: Profile, course, gate, navigation and fleet tests (also checks the committed courses are current)
         env:
-          PYTHONPATH: ros2_ws/src/twinrover_description:ros2_ws/src/twinrover_eval:ros2_ws/src/twinrover_navigation
-        run: pytest -q ros2_ws/src/twinrover_description/test ros2_ws/src/twinrover_eval/test ros2_ws/src/twinrover_navigation/test
+          PYTHONPATH: ros2_ws/src/twinrover_description:ros2_ws/src/twinrover_eval:ros2_ws/src/twinrover_navigation:ros2_ws/src/twinrover_fleet
+        run: pytest -q ros2_ws/src/twinrover_description/test ros2_ws/src/twinrover_eval/test ros2_ws/src/twinrover_navigation/test ros2_ws/src/twinrover_fleet/test
       - name: Repo tool tests
         run: PYTHONPATH=tools pytest -q tools
 

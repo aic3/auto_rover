@@ -1,0 +1,12 @@
+# The fleet nodes' settings (issue 37). Every value here is proposed until two
+# rovers drive together in iteration 6.
+
+/**/fleet_member:
+  ros__parameters:
+    rate_hz: 2.0            # poses on /fleet/poses and points on fleet/peers per second
+    stale_s: 2.0            # a peer not heard from for this long isn't marked, since it may have moved
+    point_spacing: 0.05     # m between the points on a peer's footprint circle: one 5 cm global costmap cell
+
+/**/fleet_coordinator:
+  ros__parameters:
+    contact_timeout_s: 3.0  # LOST_CONTACT after this long without a pose: 6 missed poses at 2 Hz
