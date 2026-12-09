@@ -31,9 +31,19 @@ if args[:2] == ["exec", "-d"]:
     if os.environ.get("FAKE_ROS_START_FAIL") == "1":
         sys.exit(1)
     cmd = args[-1]
-    course, out = re.search(r"route_drive\.sh '([^']+)' '([^']+)'", cmd).groups()
+    fleet = re.search(r"fleet_drive\.sh '([^']+)' '([^']+)' '([^']+)'", cmd)
+    if fleet:
+        course, map_path, out = fleet.groups()
+        run = course + "_fleet"
+    else:
+        course, out = re.search(r"route_drive\.sh '([^']+)' '([^']+)'", cmd).groups()
+        run = course
+        saved = re.search(r"ROUTE_SAVE_MAP='([^']+)'", cmd)
+        if saved and not listed("FAKE_ROUTE_FAIL", run):
+            pathlib.Path(saved.group(1)).parent.mkdir(parents=True, exist_ok=True)
+            pathlib.Path(saved.group(1) + ".posegraph").write_text("graph")
     out = pathlib.Path(out)
-    failed = listed("FAKE_ROUTE_FAIL", course)
+    failed = listed("FAKE_ROUTE_FAIL", run)
     (out / "route.log").write_text(f"ok  Nav2 is active\n{course}: {'FAIL' if failed else 'PASS'}\n  - goal 0: succeeded\n")
     (out / f"{course}.json").write_text(json.dumps({"course": course}))
     (out / "cpu.md").write_text("| process | CPU |\n")
@@ -44,7 +54,9 @@ if args[:2] == ["exec", "-d"]:
         "[slam_toolbox-5] [WARN] [1.3] [rover_1.slam_toolbox]: message filter dropped a scan\n"
         "[planner_server-7] [ERROR] [2.0] [rover_1.planner_server]: Failed to create a plan from potential\n"
         "[bt_navigator-9] [ERROR] [3.0] [rover_1.bt_navigator]: Goal failed error_code:208\n")
-    if not listed("FAKE_NO_EXIT", course):
+    if fleet:
+        (out / "route.log").write_text((out / "route.log").read_text() + "ok    scout: /fleet/poses has (0.00, 0.44), truly at (0.00, 0.44), 0.010 m off (limit 0.2 m)\n")
+    if not listed("FAKE_NO_EXIT", run):
         (out / "exit").write_text("1\n" if failed else "0\n")
     sys.exit(0)
 if "unity" in args and "unity-editor" in args:
@@ -235,4 +247,46 @@ def test_a_course_without_a_unity_profile_is_refused(tmp_path):
     result, calls = run(tmp_path, "quoted_s1", **env)
     assert result.returncode == 2
     assert "no profile name for gate gq of quoted_s1" in result.stderr
+    assert calls == []
+
+
+def test_a_fleet_run_maps_the_course_then_drives_two_rovers(tmp_path):
+    result, calls = run(tmp_path, "fleet:clutter_s1")
+    assert result.returncode == 0, result.stdout + result.stderr
+    routes = [c for c in calls if c[:2] == ["exec", "-d"]]
+    assert len(routes) == 2
+    out = tmp_path / "out"
+    assert f"ROUTE_SAVE_MAP='{out}/clutter_s1/map/clutter_s1' scripts/route_drive.sh 'clutter_s1'" in routes[0][-1]
+    assert (f"FLEET_PROFILE='variants/scout.yaml' scripts/fleet_drive.sh 'clutter_s1' "
+            f"'{out}/clutter_s1/map/clutter_s1' '{out}/clutter_s1_fleet'") in routes[1][-1]
+    unity = [c for c in calls if "unity-editor" in c]
+    assert "TWINROVER_ROUTE_FLEET=scout" not in unity[0]
+    assert "TWINROVER_ROUTE_FLEET=scout" in unity[1]
+    assert "TWINROVER_ROUTE_COURSE=clutter_s1" in unity[1]
+    summary = (out / "summary.md").read_text()
+    assert "| clutter_s1 | PASS (exit 0) | passed |" in summary
+    assert "| clutter_s1_fleet | PASS (exit 0) | passed |" in summary
+    assert "scout: /fleet/poses has (0.00, 0.44)" in summary
+
+
+def test_a_fleet_run_is_skipped_when_the_map_run_failed(tmp_path):
+    result, calls = run(tmp_path, "fleet:clutter_s1", FAKE_ROUTE_FAIL="clutter_s1")
+    assert result.returncode == 1
+    assert len([c for c in calls if c[:2] == ["exec", "-d"]]) == 1
+    assert "clutter_s1_fleet: skipped, because clutter_s1 saved no map" in result.stdout
+    summary = (tmp_path / "out" / "summary.md").read_text()
+    assert "| clutter_s1_fleet | skipped: clutter_s1 saved no map | not run | 0 s |" in summary
+    assert "failed: clutter_s1 clutter_s1_fleet" in result.stdout
+
+
+def test_a_failed_fleet_run_fails_the_job(tmp_path):
+    result, _ = run(tmp_path, "fleet:clutter_s1", FAKE_ROUTE_FAIL="clutter_s1_fleet")
+    assert result.returncode == 1
+    assert "clutter_s1_fleet failed: gate runner exit 1" in result.stdout
+
+
+def test_a_fleet_of_an_unknown_course_is_refused(tmp_path):
+    result, calls = run(tmp_path, "fleet:nowhere")
+    assert result.returncode == 2
+    assert "no course nowhere" in result.stderr + result.stdout
     assert calls == []

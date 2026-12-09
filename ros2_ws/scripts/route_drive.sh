@@ -20,6 +20,11 @@
 # endpoint mid-test, or for ROUTE_STOP_WAIT_S (600 s by default). The exit code
 # is the gate runner's: 0 when the course passed. Any earlier failure writes
 # done too, so Unity doesn't wait for its own timeout.
+#
+# With ROUTE_SAVE_MAP=PATH, a course that passed also saves the rover's map
+# there with save_map.sh, for scripts/fleet_drive.sh (ADR 0010). The map's
+# origin is the course start, where the rover started. A failed save fails
+# the run.
 set -euo pipefail
 # shellcheck source=smoke_lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/smoke_lib.sh"
@@ -122,6 +127,9 @@ ros2 run twinrover_eval gate_runner --gate "$gate_file" --course "$course_file" 
   --out "$out/$course.json" --ros-args -p use_sim_time:=true
 status=$?
 set -e
+if [ "$status" -eq 0 ] && [ -n "${ROUTE_SAVE_MAP:-}" ]; then
+  "$scripts/save_map.sh" "$namespace" "$ROUTE_SAVE_MAP" || status=1
+fi
 python3 "$scripts/proc_cpu.py" snapshot > "$out/cpu_after.json"
 python3 "$scripts/proc_cpu.py" report "$out/cpu_before.json" "$out/cpu_after.json" > "$out/cpu.md" || true
 cat "$out/cpu.md"
