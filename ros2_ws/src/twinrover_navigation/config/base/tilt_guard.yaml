@@ -1,0 +1,15 @@
+# The tilt guard (scripts/tilt_guard, twinrover_navigation/tilt.py): locks out
+# Nav2, voice and the policy through twist_mux while the rover leans too far.
+# Teleop still drives, so you can bring the rover back to level ground.
+#
+# The tilt is roll and pitch together, in degrees from vertical. Every value
+# here is proposed. Indoors there are no slopes, so 30° only catches a rover
+# that's tipping over. We estimate that the PLA rover tips at about 55° to the
+# side: half its 0.202 m track over a center of mass about 0.07 m up, not
+# measured. Iteration 7 measures the outdoor limits on real slopes.
+/**/tilt_guard:
+  ros__parameters:
+    max_tilt_deg: 30.0      # lock above this
+    clear_tilt_deg: 25.0    # unlock once below this ...
+    clear_hold_s: 1.0       # ... for this long
+    imu_timeout_s: 0.5      # lock while imu/data is silent this long (it runs at 100 Hz)

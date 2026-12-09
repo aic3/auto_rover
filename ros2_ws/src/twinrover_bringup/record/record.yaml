@@ -36,6 +36,7 @@ topics:
   - cmd_vel/policy
   - cmd_vel_mux
   - cmd_vel
+  - tilt_lock
   # State estimate, map and TF
   - odometry/filtered
   - map

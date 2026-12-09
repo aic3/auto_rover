@@ -8,12 +8,14 @@ ament_python_install_package(${PROJECT_NAME})
 
 install(DIRECTORY behavior_trees config launch
   DESTINATION share/${PROJECT_NAME})
-install(PROGRAMS scripts/lifecycle_up.sh
+install(PROGRAMS scripts/lifecycle_up.sh scripts/tilt_guard
   DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_params test/test_params.py
+    APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR})
+  ament_add_pytest_test(test_tilt test/test_tilt.py
     APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR})
   # These tests run the real script, which sleeps 1 s between passes and waits
   # out short deadlines. The 19 tests take about 62 s, past ctest's default 60 s.

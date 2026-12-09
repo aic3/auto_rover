@@ -109,6 +109,11 @@ checks=(
   "/$namespace/cmd_vel|TwistStamped"
   "/$namespace/ekf_filter_node|active"
   "/$namespace/collision_monitor|active"
+  # The tilt guard publishes tilt_lock and twist_mux's tilt lock reads it.
+  # With no IMU running here, the lock is on, which blocks Nav2 but not the
+  # teleop command the header check below sends. The value is checked below.
+  "/$namespace/tilt_lock|publisher"
+  "/$namespace/tilt_lock|subscriber"
 )
 if [ "$navigation" = true ]; then
   # The controller and planner servers' lifecycle services block while their
@@ -188,6 +193,19 @@ if [ -n "$stray" ]; then
   exit 1
 fi
 echo "ok  $profile: TF only on /$namespace/tf and /$namespace/tf_static"
+
+# With no IMU, the tilt guard must say the lock is on. A publisher alone isn't
+# enough: in the PR 135 review, a guard that crashed every time it logged the
+# lock passed the publisher check while it respawned.
+tilt="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/tilt_lock" --field data 2>/dev/null || true)"
+if ! grep -qx 'True\|true' <<<"$tilt"; then
+  echo "FAIL  $profile: tilt_lock should be true with no IMU, got '${tilt}'" >&2
+  echo "--- launch log ---" >&2; cat "$log" >&2
+  exit 1
+fi
+grep -q "tilt_guard.*Traceback\|tilt_guard.*Error" "$log" &&
+  { echo "FAIL  $profile: tilt_guard crashed" >&2; grep -A20 "tilt_guard" "$log" | head -60 >&2; exit 1; }
+echo "ok  $profile: tilt_lock is on with no IMU"
 
 # A command's header must reach cmd_vel unchanged (ADR 0007): twist_mux and
 # the collision monitor pass it through, and the base checks the stamp's age.
