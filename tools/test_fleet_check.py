@@ -4,10 +4,12 @@ import importlib.util
 import json
 import math
 import pathlib
+import sys
 
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "ros2_ws" / "src" / "twinrover_eval"))
 SCRIPT = ROOT / "ros2_ws" / "scripts" / "fleet_check.py"
 spec = importlib.util.spec_from_file_location("fleet_check", SCRIPT)
 fleet_check = importlib.util.module_from_spec(spec)
@@ -35,10 +37,10 @@ def test_yaw_wraps_into_minus_pi_to_pi():
     assert yaw == pytest.approx(2 * math.pi - 6.0)
 
 
-def test_course_start_reads_the_course_file(tmp_path):
-    path = tmp_path / "c.json"
-    path.write_text(json.dumps({"start": {"x": 1, "y": 2.5, "yaw": -1.0}}))
-    assert fleet_check.course_start(path) == (1.0, 2.5, -1.0)
+def test_course_start_reads_a_committed_course():
+    path = ROOT / "ros2_ws/src/twinrover_eval/courses/iteration0/clutter_s1.json"
+    start = json.loads(path.read_text())["start"]
+    assert fleet_check.course_start(path) == (start["x"], start["y"], start["yaw"])
 
 
 def test_compare_passes_rovers_within_the_tolerance():

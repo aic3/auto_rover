@@ -290,3 +290,22 @@ def test_a_fleet_of_an_unknown_course_is_refused(tmp_path):
     assert result.returncode == 2
     assert "no course nowhere" in result.stderr + result.stdout
     assert calls == []
+
+
+def test_unity_adds_the_rover_named_in_the_fleet_profile(tmp_path):
+    # FLEET_PROFILE alone picks the second rover on both sides (PR 143 review, F5).
+    env = own_gate(tmp_path, "profile: q.yaml")
+    (tmp_path / "profiles" / "two.yaml").write_text("name: rover_two\n")
+    result, calls = run(tmp_path, "fleet:quoted_s1", FLEET_PROFILE="two.yaml", **env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "FLEET_PROFILE='two.yaml' scripts/fleet_drive.sh" in route_calls(calls)[1][-1]
+    unity = [c for c in calls if "unity-editor" in c]
+    assert "TWINROVER_ROUTE_FLEET=rover_two" in unity[1]
+
+
+def test_a_fleet_profile_that_is_not_a_committed_profile_is_refused(tmp_path):
+    for bad in ["variants/none.yaml", "x'; touch pwned; '.yaml", "../profiles/variants/scout.yaml"]:
+        result, calls = run(tmp_path, "fleet:clutter_s1", FLEET_PROFILE=bad)
+        assert result.returncode == 2, bad
+        assert "for the second rover (FLEET_PROFILE)" in result.stderr
+        assert calls == []

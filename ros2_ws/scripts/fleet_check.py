@@ -23,30 +23,25 @@ with sensor-data QoS.
 """
 
 import argparse
-import json
 import math
 import sys
 import time
 
-
-def yaw_of(q):
-    """The yaw of a quaternion given as (x, y, z, w), in radians."""
-    x, y, z, w = q
-    return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+# The gate runner's frame rules, so the fleet check and the goals agree on
+# what the map frame is (PR 143 review, F3).
+from twinrover_eval import course as crs
+from twinrover_eval.gate_runner import yaw_of
 
 
 def in_start_frame(start, x, y, yaw):
     """A course-frame pose moved into the frame of `start`, (x, y, yaw), which is the saved map's frame."""
-    sx, sy, syaw = start
-    dx, dy = x - sx, y - sy
-    c, s = math.cos(syaw), math.sin(syaw)
-    return (c * dx + s * dy, -s * dx + c * dy, math.remainder(yaw - syaw, 2 * math.pi))
+    pose = crs.to_start_frame({"x": x, "y": y, "yaw": yaw}, {"x": start[0], "y": start[1], "yaw": start[2]})
+    return (pose["x"], pose["y"], pose["yaw"])
 
 
 def course_start(path):
-    """The course file's start pose, (x, y, yaw)."""
-    with open(path, encoding="utf-8") as f:
-        start = json.load(f)["start"]
+    """The course file's start pose, (x, y, yaw), read and checked as the gate runner reads it."""
+    start = crs.load(path)["start"]
     return (float(start["x"]), float(start["y"]), float(start["yaw"]))
 
 

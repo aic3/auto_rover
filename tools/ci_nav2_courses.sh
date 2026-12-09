@@ -14,9 +14,10 @@
 # Unity's rover gets that gate's profile, as the ROS side does.
 #
 # `fleet:COURSE` drives COURSE as usual and saves the rover's map, then drives
-# it again with two rovers localized in that map (ADR 0010): FLEET_PROFILE on
-# the ROS side (variants/scout.yaml by default) and NAV2_FLEET in Unity
-# (scout by default) add the second rover. The second run is COURSE_fleet, in
+# it again with two rovers localized in that map (ADR 0010). FLEET_PROFILE,
+# variants/scout.yaml by default, is the second rover's profile file: the ROS
+# side gets its path, and Unity gets the `name` in it, so both sides always add
+# the same rover (PR 143 review, F5). The second run is COURSE_fleet, in
 # OUT_DIR/COURSE_fleet, through ros2_ws/scripts/fleet_drive.sh, and it's
 # skipped when the first run saved no map.
 #
@@ -108,6 +109,19 @@ for run in "${courses[@]}"; do
   fi
 done
 gate_file="$eval_dir/gates/${gate_name:-iteration0}.yaml"
+# The second rover of a fleet run. Its path goes into a bash -c string, so it
+# must be a committed profile with a name Unity knows.
+fleet_profile="${FLEET_PROFILE:-variants/scout.yaml}"
+fleet_name=""
+if [[ " ${courses[*]} " == *_fleet\ * ]]; then
+  if [[ "$fleet_profile" =~ ^[a-z0-9_/]+\.yaml$ ]] && [ -f "$profiles_dir/$fleet_profile" ]; then
+    fleet_name="$(sed -n 's/^name: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$profiles_dir/$fleet_profile")"
+  fi
+  if [ -z "$fleet_name" ]; then
+    echo "::error::no profile with a name at $profiles_dir/$fleet_profile for the second rover (FLEET_PROFILE)" >&2
+    exit 2
+  fi
+fi
 
 summary="$out/summary.md"
 {
@@ -143,8 +157,8 @@ for run in "${courses[@]}"; do
       continue
     fi
     script=fleet_drive.sh
-    ros_cmd="FLEET_PROFILE='${FLEET_PROFILE:-variants/scout.yaml}' scripts/fleet_drive.sh '$course' '$map' '$dir'"
-    fleet_env=(-e TWINROVER_ROUTE_FLEET="${NAV2_FLEET:-scout}")
+    ros_cmd="FLEET_PROFILE='$fleet_profile' scripts/fleet_drive.sh '$course' '$map' '$dir'"
+    fleet_env=(-e TWINROVER_ROUTE_FLEET="$fleet_name")
   elif [[ " ${courses[*]} " == *" ${course}_fleet "* ]]; then
     ros_cmd="ROUTE_SAVE_MAP='$dir/map/$course' $ros_cmd"
   fi
