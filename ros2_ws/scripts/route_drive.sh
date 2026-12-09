@@ -69,9 +69,13 @@ finish() {
 }
 trap finish EXIT
 
-course_file="$(ros2 pkg prefix twinrover_eval)/share/twinrover_eval/courses/iteration0/$course.json"
-gate_file="$(ros2 pkg prefix twinrover_eval)/share/twinrover_eval/gates/iteration0.yaml"
-[ -f "$course_file" ] || { echo "no course $course_file" >&2; exit 2; }
+# A course belongs to the gate whose folder holds it, such as
+# courses/iteration7/yard_s1.json. Course names are unique across gates.
+eval_share="$(ros2 pkg prefix twinrover_eval)/share/twinrover_eval"
+course_file="$(find "$eval_share/courses" -mindepth 2 -maxdepth 2 -name "$course.json" | head -n 1)"
+[ -n "$course_file" ] || { echo "no course $course in $eval_share/courses" >&2; exit 2; }
+gate_file="$eval_share/gates/$(basename "$(dirname "$course_file")").yaml"
+[ -f "$gate_file" ] || { echo "no gate file $gate_file for $course" >&2; exit 2; }
 # The rover is the gate's profile, as for the gate runner, and bringup gets it
 # by path (PR 124 review, F4).
 gate_profile="$(python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["profile"])' "$gate_file")"

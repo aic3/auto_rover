@@ -1,4 +1,4 @@
-"""Tests for the seeded course generator and the committed iteration-0 courses."""
+"""Tests for the seeded course generator and the committed courses of each gate."""
 
 import math
 import pathlib
@@ -57,9 +57,49 @@ def test_gate_robot_radius_comes_from_the_profile():
     assert gen.robot_radius("twinrover_v1.yaml") == pytest.approx(RADIUS, abs=0.001)
 
 
-def test_committed_iteration0_courses_are_current():
-    gate = PACKAGE / "gates" / "iteration0.yaml"
-    assert gen.main([str(gate), "--check", str(PACKAGE / "courses" / "iteration0")]) == 0
+@pytest.mark.parametrize("gate", ["iteration0", "iteration7"])
+def test_committed_courses_are_current(gate):
+    assert gen.main([str(PACKAGE / "gates" / f"{gate}.yaml"), "--check", str(PACKAGE / "courses" / gate)]) == 0
+
+
+def test_every_gate_has_its_course_folder_installed():
+    # setup.py lists each folder, and CI finds a course by its name alone.
+    setup = (PACKAGE / "setup.py").read_text()
+    for gate in sorted((PACKAGE / "gates").glob("*.yaml")):
+        assert f'glob("courses/{gate.stem}/*.json")' in setup, gate.stem
+
+
+def test_course_names_are_unique_across_gates():
+    # tools/ci_nav2_courses.sh, route_drive.sh and Unity's WorldBuilder find a
+    # course by name in any gate's folder.
+    names = [p.stem for p in (PACKAGE / "courses").glob("*/*.json")]
+    assert len(names) == len(set(names)), sorted(names)
+
+
+@pytest.mark.parametrize("seed", range(1, 9))
+def test_a_yard_has_fences_hills_and_sun(seed):
+    course = gen.generate("yard", seed, RADIUS)
+    walls = course["walls"]
+    assert len(walls) == 4 and walls[0]["height"] == gen.HOUSE["height"]
+    assert all(w["height"] >= 1.0 for w in walls)    # well above the lidar
+    hills = course["terrain"]["hills"]
+    assert 1 <= len(hills) <= 3
+    for hill in hills:
+        assert crs.hill_slope_deg(hill) <= crs.MAX_HILL_SLOPE_DEG
+        # Nothing that stands on z = 0 sits on a hill, and neither does the start.
+        assert gen._hill_is_clear(course, hill)
+        for o in course["obstacles"]:
+            near = o["radius"] if o["shape"] == "cylinder" else math.hypot(*o["size"][:2]) / 2
+            assert math.hypot(o["x"] - hill["x"], o["y"] - hill["y"]) >= hill["radius"] + near
+    assert crs.ground_height(course, course["start"]["x"], course["start"]["y"]) == 0
+    assert 20 <= crs.sun_klux(course) <= 100
+
+
+def test_indoor_kinds_stay_flat_and_dark():
+    for kind in ("clutter", "rooms", "slalom"):
+        course = gen.generate(kind, 1, RADIUS)
+        assert "terrain" not in course and "sun" not in course
+        assert crs.ground_height(course, 2, 2) == 0 and crs.sun_klux(course) == 0
 
 
 def test_check_catches_a_stale_course(tmp_path):

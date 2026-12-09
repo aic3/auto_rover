@@ -6,12 +6,20 @@
 // relative to the Unity project folder (unity/TwinRoverSim), so the sim
 // always uses the courses committed in ros2_ws. Set courseAsset to use a
 // TextAsset instead. CourseOverride picks another course for every
-// WorldBuilder, so CI's gate run can drive each course in the one scene.
+// WorldBuilder, so CI's gate run can drive each course in the one scene. A
+// course that isn't in courseFolder is looked up in the folders beside it,
+// one per gate, so the iteration-7 yards load from the same scene.
+//
+// An outdoor course with hills gets a mesh ground from Core's TerrainMesh in
+// place of the box floor, and its sun goes to Daylight for the ToF twin
+// (issue 43). Walls and obstacles still stand on z = 0, which the generator
+// keeps off the hills.
 using System.IO;
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Core.World;
 using TwinRover.Sim.Robot;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace TwinRover.Sim.World
 {
@@ -30,6 +38,8 @@ namespace TwinRover.Sim.World
         public RoverRig rover;
         [Tooltip("How far the floor runs past the course bounds, in m")]
         public float floorMargin = 1f;
+        [Tooltip("The most room between the terrain mesh's vertices, in m")]
+        public float terrainStep = 0.1f;
 
         public Course Course { get; private set; }
 
@@ -48,7 +58,9 @@ namespace TwinRover.Sim.World
             var bytes = courseAsset != null ? courseAsset.bytes : File.ReadAllBytes(CoursePath());
             Course = Course.FromUtf8(bytes);
             var root = new GameObject("Course " + Course.Name).transform;
-            BuildFloor(root);
+            if (Course.Hills.Count > 0) BuildTerrain(root);
+            else BuildFloor(root);
+            Daylight.Klux = Course.SunKlux;
             foreach (var block in Course.Blocks)
                 Build(block, root);
         }
@@ -62,14 +74,59 @@ namespace TwinRover.Sim.World
                 Debug.LogWarning($"{Course.Name}: no RoverRig in the scene to put at the start");
                 return;
             }
-            Place(rover, Course.Start);
+            Place(rover, Course.Start, Course.GroundHeight(Course.Start.X, Course.Start.Y));
             rover.gameObject.AddComponent<GroundTruthTwin>();
         }
+
+        void OnDestroy() => Daylight.Klux = 0;
 
         string CoursePath()
         {
             var project = Path.GetDirectoryName(Application.dataPath);
-            return Path.GetFullPath(Path.Combine(project, courseFolder, courseName + ".json"));
+            var folder = Path.GetFullPath(Path.Combine(project, courseFolder));
+            var path = Path.Combine(folder, courseName + ".json");
+            if (File.Exists(path)) return path;
+            // Another gate's folder, such as courses/iteration7. Course names are
+            // unique across gates (test_generate.py checks).
+            var gates = Directory.GetParent(folder);
+            if (gates != null)
+                foreach (var other in Directory.GetDirectories(gates.FullName))
+                {
+                    var candidate = Path.Combine(other, courseName + ".json");
+                    if (File.Exists(candidate)) return candidate;
+                }
+            return path;   // missing, so ReadAllBytes names the expected file
+        }
+
+        void BuildTerrain(Transform root)
+        {
+            var terrain = TerrainMesh.Build(Course, floorMargin, terrainStep);
+            var vertices = new Vector3[terrain.Vertices.Length];
+            for (var i = 0; i < vertices.Length; i++) vertices[i] = terrain.Vertices[i].ToUnity();
+            // TerrainMesh winds each triangle counterclockwise from above in ROS.
+            // Unity's axes are left-handed, so reverse each one to keep it facing up.
+            var triangles = new int[terrain.Triangles.Length];
+            for (var t = 0; t < triangles.Length; t += 3)
+            {
+                triangles[t] = terrain.Triangles[t];
+                triangles[t + 1] = terrain.Triangles[t + 2];
+                triangles[t + 2] = terrain.Triangles[t + 1];
+            }
+            var mesh = new Mesh { name = "Terrain " + Course.Name, indexFormat = IndexFormat.UInt32 };
+            mesh.vertices = vertices;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            var go = new GameObject("Terrain");
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            // The primitives' default material, so the ground looks like the box floor.
+            var probe = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.AddComponent<MeshRenderer>().sharedMaterial = probe.GetComponent<MeshRenderer>().sharedMaterial;
+            DestroyImmediate(probe);   // now, so its collider never meets the rover
+            go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            go.isStatic = true;
         }
 
         void BuildFloor(Transform root)
@@ -102,9 +159,9 @@ namespace TwinRover.Sim.World
             return go;
         }
 
-        static void Place(RoverRig rig, Pose2d start)
+        static void Place(RoverRig rig, Pose2d start, double ground)
         {
-            var position = new Vector3d(start.X, start.Y, 0.01).ToUnity();   // 1 cm up, so the wheels settle onto the floor
+            var position = new Vector3d(start.X, start.Y, ground + 0.01).ToUnity();   // 1 cm up, so the wheels settle onto the ground
             var rotation = RosFrames.FromYaw(start.Yaw).ToUnity();
             foreach (var body in rig.GetComponentsInChildren<ArticulationBody>())
                 if (body.isRoot)

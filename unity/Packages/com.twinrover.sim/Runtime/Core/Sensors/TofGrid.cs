@@ -80,9 +80,10 @@ namespace TwinRover.Sim.Core.Sensors
 
         /// <summary>
         /// Builds a frame from the distance each ray in Directions hit at, in meters.
-        /// Infinity or NaN means no hit.
+        /// Infinity or NaN means no hit. With `sun`, daylight shortens the range
+        /// and adds noise to each zone (TofSun).
         /// </summary>
-        public TofGridMsg Build(IReadOnlyList<double> rayRanges, Header header)
+        public TofGridMsg Build(IReadOnlyList<double> rayRanges, Header header, TofSun sun = null)
         {
             if (rayRanges.Count != Directions.Length)
                 throw new ArgumentException($"need {Directions.Length} ranges, got {rayRanges.Count}", nameof(rayRanges));
@@ -104,6 +105,11 @@ namespace TwinRover.Sim.Core.Sensors
                 {
                     var d = rayRanges[r];
                     if (d >= 0 && d <= Settings.RangeMax && d < nearest) nearest = d;   // false for NaN
+                }
+                if (sun != null && !double.IsPositiveInfinity(nearest))
+                {
+                    nearest = sun.Apply(nearest, Settings.RangeMax);
+                    if (double.IsNaN(nearest)) nearest = double.PositiveInfinity;
                 }
                 var hit = !double.IsPositiveInfinity(nearest);
                 msg.Ranges[z] = hit ? (float)nearest : float.NaN;

@@ -153,8 +153,9 @@ public class CourseTests
     [Fact]
     public void EveryCommittedCourseLoads()
     {
+        // Every gate's courses: 6 for iteration 0 and 3 yards for iteration 7.
         var files = Directory.GetFiles(CoursesDir, "*.json");
-        Assert.Equal(6, files.Length);
+        Assert.Equal(9, files.Length);
         foreach (var file in files)
         {
             var text = File.ReadAllText(file);
@@ -229,6 +230,76 @@ public class CourseTests
         double lx = c * dx + s * dy, ly = -s * dx + c * dy;
         return Math.Abs(lx) <= b.Size.X / 2 && Math.Abs(ly) <= b.Size.Y / 2;
     }
+
+    static string WithExtra(string extra) => Small.Substring(0, Small.LastIndexOf('}')) + ", " + extra + "}";
+
+    [Fact]
+    public void AFlatCourseHasNoHillsAndNoSun()
+    {
+        var course = Course.FromJson(Small);
+        Assert.Empty(course.Hills);
+        Assert.Equal(0.0, course.SunKlux);
+        Assert.Equal(0.0, course.GroundHeight(3, 2));
+    }
+
+    [Fact]
+    public void AHillIsARaisedCosine()
+    {
+        // The same numbers as test_a_hill_is_a_raised_cosine in test_course.py.
+        var course = Course.FromJson(WithExtra(@"""terrain"": {""hills"": [{""x"": 2, ""y"": 1.5, ""radius"": 1.0, ""height"": 0.1}]}"));
+        Assert.Equal(0.1, course.GroundHeight(2, 1.5), 12);
+        Assert.Equal(0.05, course.GroundHeight(2.5, 1.5), 12);
+        Assert.Equal(0.0, course.GroundHeight(3, 1.5), 12);
+        Assert.Equal(0.0, course.GroundHeight(3.5, 1.5));
+    }
+
+    [Fact]
+    public void HillsAddUpWhereTheyOverlap()
+    {
+        var course = Course.FromJson(WithExtra(@"""terrain"": {""hills"": [
+            {""x"": 2, ""y"": 1.5, ""radius"": 1.0, ""height"": 0.05}, {""x"": 2.5, ""y"": 1.5, ""radius"": 1.0, ""height"": 0.05}]}"));
+        Assert.Equal(2 * 0.05 * (1 + Math.Cos(Math.PI / 4)) / 2, course.GroundHeight(2.25, 1.5), 12);
+    }
+
+    [Fact]
+    public void TheSlopeIsSteepestHalfwayOut()
+    {
+        var hill = new Hill(2, 1.5, 1.0, 0.1);
+        const double step = 1e-6;
+        var rise = hill.HeightAt(2.5 + step, 1.5) - hill.HeightAt(2.5 - step, 1.5);
+        Assert.Equal(hill.SlopeDeg, Math.Atan(Math.Abs(rise) / (2 * step)) * 180 / Math.PI, 5);
+    }
+
+    [Fact]
+    public void ReadsTheSun() =>
+        Assert.Equal(61.5, Course.FromJson(WithExtra(@"""sun"": {""illuminance_klux"": 61.5}")).SunKlux);
+
+    [Theory]
+    [InlineData(@"""terrain"": []", "'terrain' must be an object")]
+    [InlineData(@"""terrain"": {""hills"": [5]}", "hill 0: must be an object")]
+    [InlineData(@"""terrain"": {""hills"": [{""x"": 1, ""y"": 1, ""radius"": 1}]}", "hill 0: 'height' must be a number")]
+    [InlineData(@"""terrain"": {""hills"": [{""x"": 1, ""y"": 1, ""radius"": 0.5, ""height"": 0.1}]}", "hill 0: 17.4 deg steep, more than 10")]
+    [InlineData(@"""terrain"": {""hills"": [{""x"": 1, ""y"": 9, ""radius"": 1, ""height"": 0.1}]}", "hill 0: 'y' = 9 is outside")]
+    [InlineData(@"""sun"": 80", "'sun' must be an object")]
+    [InlineData(@"""sun"": {""illuminance_klux"": true}", "sun: 'illuminance_klux' must be a number")]
+    [InlineData(@"""sun"": {""illuminance_klux"": -1}", "sun: 'illuminance_klux' must be from 0 to 150")]
+    public void TerrainAndSunProblemsAreNamed(string extra, string message)
+    {
+        var e = Assert.Throws<CourseException>(() => Course.FromJson(WithExtra(extra)));
+        Assert.Contains(message, e.Message);
+    }
+
+    [Fact]
+    public void EveryYardHasHillsAndSun()
+    {
+        foreach (var file in Directory.GetFiles(CoursesDir, "yard_*.json"))
+        {
+            var course = Course.FromJson(File.ReadAllText(file));
+            Assert.NotEmpty(course.Hills);
+            Assert.InRange(course.SunKlux, 20, 100);
+            Assert.Equal(0.0, course.GroundHeight(course.Start.X, course.Start.Y));
+        }
+    }
 }
 
 public class StrictJsonTests
@@ -278,4 +349,65 @@ public class StrictJsonTests
     [Fact]
     public void SaysWhereTheProblemIs() =>
         Assert.Equal("expected ',' or ']' at line 2 column 4", StrictJson.Problem("[1,\n 2 3]"));
+}
+
+public class TerrainMeshTests
+{
+    const string Hilly = @"{
+      ""format"": 1, ""name"": ""hilly"",
+      ""bounds"": {""x"": [0, 6], ""y"": [0, 4]},
+      ""walls"": [], ""obstacles"": [],
+      ""start"": {""x"": 0.6, ""y"": 2, ""yaw"": 0},
+      ""goals"": [{""x"": 5, ""y"": 3, ""yaw"": 0}],
+      ""terrain"": {""hills"": [{""x"": 3, ""y"": 2, ""radius"": 1.5, ""height"": 0.1}]}
+    }";
+
+    [Fact]
+    public void TheGridCoversTheBoundsAndTheMargin()
+    {
+        var mesh = TerrainMesh.Build(Course.FromJson(Hilly), margin: 1, step: 0.1);
+        Assert.Equal((81, 61), (mesh.Columns, mesh.Rows));   // 8 m and 6 m at 0.1 m
+        Assert.Equal(81 * 61, mesh.Vertices.Length);
+        Assert.Equal(6 * 80 * 60, mesh.Triangles.Length);
+        Assert.Equal((-1.0, -1.0), (mesh.Vertices[0].X, mesh.Vertices[0].Y));
+        var last = mesh.Vertices[mesh.Vertices.Length - 1];
+        Assert.Equal(7.0, last.X, 9);
+        Assert.Equal(5.0, last.Y, 9);
+    }
+
+    [Fact]
+    public void VerticesSitOnTheGround()
+    {
+        var course = Course.FromJson(Hilly);
+        var mesh = TerrainMesh.Build(course, margin: 1, step: 0.1);
+        Assert.All(mesh.Vertices, v => Assert.Equal(course.GroundHeight(v.X, v.Y), v.Z, 12));
+        Assert.Equal(0.1, mesh.Vertices.Max(v => v.Z), 9);   // the hill's top is on a vertex
+    }
+
+    [Fact]
+    public void EveryTriangleFacesUp()
+    {
+        var mesh = TerrainMesh.Build(Course.FromJson(Hilly), margin: 1, step: 0.25);
+        for (var t = 0; t < mesh.Triangles.Length; t += 3)
+        {
+            Vector3d a = mesh.Vertices[mesh.Triangles[t]], b = mesh.Vertices[mesh.Triangles[t + 1]], c = mesh.Vertices[mesh.Triangles[t + 2]];
+            var normalZ = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            Assert.True(normalZ > 0, $"triangle {t / 3} faces down");
+        }
+    }
+
+    [Fact]
+    public void ABigCourseIsCapped()
+    {
+        var big = Hilly.Replace(@"""x"": [0, 6], ""y"": [0, 4]", @"""x"": [0, 100], ""y"": [0, 100]");
+        var mesh = TerrainMesh.Build(Course.FromJson(big), margin: 1, step: 0.1);
+        Assert.Equal((TerrainMesh.MaxVerticesPerSide, TerrainMesh.MaxVerticesPerSide), (mesh.Columns, mesh.Rows));
+    }
+
+    [Theory]
+    [InlineData(-1.0, 0.1)]
+    [InlineData(1.0, 0.0)]
+    [InlineData(1.0, double.NaN)]
+    public void BadSizesAreRefused(double margin, double step) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => TerrainMesh.Build(Course.FromJson(Hilly), margin, step));
 }

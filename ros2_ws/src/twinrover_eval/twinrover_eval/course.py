@@ -15,10 +15,21 @@ the ROS 2 contract. Unity converts to its own axes inside its bridge folder.
         {"shape": "cylinder", "x": 4, "y": 3, "radius": 0.15, "height": 0.6}
       ],
       "start": {"x": 0.6, "y": 2.5, "yaw": 0},
-      "goals": [{"x": 5, "y": 4, "yaw": 1.57}]
+      "goals": [{"x": 5, "y": 4, "yaw": 1.57}],
+      "terrain": {"hills": [{"x": 3, "y": 2, "radius": 1.5, "height": 0.08}]},   # optional
+      "sun": {"illuminance_klux": 60}                                            # optional
     }
 
-The robot starts at `start`. slam_toolbox puts the `map` origin at that pose,
+The robot starts at `start`.
+
+`terrain` and `sun` are for outdoor courses, and a course without them is flat
+and indoors. Each hill is a smooth bump, `height` meters tall at its center,
+that falls to 0 at `radius` as a raised cosine (`ground_height`). Hills add up
+where they overlap. A hill may be at most MAX_HILL_SLOPE_DEG steep, and the
+generator keeps hills off walls, obstacles and the start, since those stand on
+z = 0. The clearance checks ignore hills, because the rover drives over them.
+`sun` is the daylight on the course, which the ToF twin turns into lost range
+and noise. It's 0 indoors and about 100 klux in full sun. slam_toolbox puts the `map` origin at that pose,
 so the gate runner sends goals converted with `to_start_frame`.
 """
 
@@ -45,6 +56,14 @@ MAX_COORD = 1000.0
 # counting as 1. Same as StrictJson.MaxDepth in Unity, which is Newtonsoft's
 # limit. Python's json can parse far deeper, and how deep depends on the stack.
 MAX_DEPTH = 64
+# The steepest a hill may be, in degrees. A raised cosine is steepest halfway
+# out, at atan(pi * height / (2 * radius)). Proposed: 10 deg keeps the lidar,
+# 0.2 m up, from seeing the ground closer than about 1.1 m when the rover
+# pitches down a slope. The tilt guard's outdoor limit is 20 deg.
+MAX_HILL_SLOPE_DEG = 10.0
+# The brightest sun a course may have, in klux. Full sun is about 100 klux.
+MAX_SUN_KLUX = 150.0
+HILL_KEYS = ("x", "y", "radius", "height")
 SHAPE_KEYS = {"box": ("x", "y", "yaw", "size"), "cylinder": ("x", "y", "radius", "height")}
 
 
@@ -238,8 +257,71 @@ def validate(course, source="course"):
                 _check_inside(label, pose, good_bounds, errors)
     if not course.get("goals"):
         errors.append("needs at least one goal")
+    _check_terrain(course, good_bounds, errors)
+    _check_sun(course, errors)
     if errors:
         raise CourseError(f"{source}:\n  - " + "\n  - ".join(errors))
+
+
+def hill_slope_deg(hill):
+    """A hill's steepest slope, halfway out, in degrees."""
+    return math.degrees(math.atan(math.pi * hill["height"] / (2 * hill["radius"])))
+
+
+def _check_terrain(course, good_bounds, errors):
+    if "terrain" not in course:
+        return
+    terrain = course["terrain"]
+    if not isinstance(terrain, dict):
+        errors.append(f"terrain must be an object, got {_brief(terrain)}")
+        return
+    hills = terrain.get("hills", [])
+    if not isinstance(hills, list):
+        errors.append(f"terrain.hills must be a list, got {_brief(hills)}")
+        return
+    for i, hill in enumerate(hills):
+        label = f"hill {i}"
+        if not isinstance(hill, dict):
+            errors.append(f"{label} must be an object, got {_brief(hill)}")
+            continue
+        before = len(errors)
+        # x, y and height are numbers, radius and height above 0: _check_fields knows both.
+        _check_fields(label, hill, HILL_KEYS, errors)
+        if len(errors) > before:
+            continue
+        _check_inside(label, hill, good_bounds, errors)
+        if hill_slope_deg(hill) > MAX_HILL_SLOPE_DEG:
+            errors.append(f"{label}: height {_show(hill['height'])} m over radius {_show(hill['radius'])} m "
+                          f"is {hill_slope_deg(hill):.1f} deg steep, more than {MAX_HILL_SLOPE_DEG:g}")
+
+
+def _check_sun(course, errors):
+    if "sun" not in course:
+        return
+    sun = course["sun"]
+    if not isinstance(sun, dict) or "illuminance_klux" not in sun:
+        errors.append(f"sun must be an object with illuminance_klux, got {_brief(sun)}")
+        return
+    klux = sun["illuminance_klux"]
+    if not (_number(klux) and 0 <= klux <= MAX_SUN_KLUX):
+        errors.append(f"sun.illuminance_klux must be a number from 0 to {MAX_SUN_KLUX:g}, got {_brief(klux)}")
+
+
+# --- terrain -----------------------------------------------------------------
+
+def ground_height(course, x, y):
+    """The ground's height at (x, y), in meters: 0, plus each hill's raised cosine."""
+    z = 0.0
+    for hill in (course.get("terrain") or {}).get("hills", []):
+        d = math.hypot(x - hill["x"], y - hill["y"])
+        if d < hill["radius"]:
+            z += hill["height"] * (1 + math.cos(math.pi * d / hill["radius"])) / 2
+    return z
+
+
+def sun_klux(course):
+    """The course's daylight in klux, 0 when it has none."""
+    return (course.get("sun") or {}).get("illuminance_klux", 0.0)
 
 
 # --- frames ------------------------------------------------------------------

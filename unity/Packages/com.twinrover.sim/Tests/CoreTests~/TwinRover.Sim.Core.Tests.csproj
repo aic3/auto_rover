@@ -13,7 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="../Core~/TwinRover.Sim.Core.csproj" />
     <None Include="../../Runtime/Resources/TwinRover/Profiles/*.json" Link="Profiles/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../../../ros2_ws/src/twinrover_eval/courses/iteration0/*.json" Link="Courses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../../ros2_ws/src/twinrover_eval/courses/*/*.json" Link="Courses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../../ros2_ws/src/twinrover_eval/test/course_cases/*.json" Link="CourseCases/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

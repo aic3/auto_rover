@@ -41,6 +41,23 @@ namespace TwinRover.Sim.Core.World
         }
     }
 
+    /// <summary>A smooth bump in the ground: Height meters at its center, falling to 0 at Radius as a raised cosine.</summary>
+    public readonly struct Hill
+    {
+        public readonly double X, Y, Radius, Height;
+        public Hill(double x, double y, double radius, double height) { X = x; Y = y; Radius = radius; Height = height; }
+
+        /// <summary>The steepest slope, halfway out, in degrees.</summary>
+        public double SlopeDeg => Math.Atan(Math.PI * Height / (2 * Radius)) * 180 / Math.PI;
+
+        public double HeightAt(double x, double y)
+        {
+            var dx = x - X; var dy = y - Y;
+            var d = Math.Sqrt(dx * dx + dy * dy);
+            return d < Radius ? Height * (1 + Math.Cos(Math.PI * d / Radius)) / 2 : 0;
+        }
+    }
+
     public sealed class Course
     {
         public const int SupportedFormat = 1;
@@ -48,6 +65,10 @@ namespace TwinRover.Sim.Core.World
         public const double MaxSpan = 100;
         /// <summary>The farthest a bound may be from the origin, in meters. Same as MAX_COORD in course.py.</summary>
         public const double MaxCoord = 1000;
+        /// <summary>The steepest a hill may be, in degrees. Same as MAX_HILL_SLOPE_DEG in course.py.</summary>
+        public const double MaxHillSlopeDeg = 10;
+        /// <summary>The brightest sun a course may have, in klux. Same as MAX_SUN_KLUX in course.py.</summary>
+        public const double MaxSunKlux = 150;
 
         public string Name { get; private set; }
         public double MinX { get; private set; }
@@ -58,8 +79,21 @@ namespace TwinRover.Sim.Core.World
         public IReadOnlyList<Pose2d> Goals => goals;
         /// <summary>Walls first, then obstacles, in file order.</summary>
         public IReadOnlyList<Block> Blocks => blocks;
+        /// <summary>The terrain's hills. Empty for a flat course.</summary>
+        public IReadOnlyList<Hill> Hills => hills;
+        /// <summary>The daylight on the course, in klux. 0 indoors.</summary>
+        public double SunKlux { get; private set; }
+
+        /// <summary>The ground's height at (x, y), in meters, as course.py's ground_height: 0 plus every hill.</summary>
+        public double GroundHeight(double x, double y)
+        {
+            var z = 0.0;
+            foreach (var hill in hills) z += hill.HeightAt(x, y);
+            return z;
+        }
 
         readonly List<Pose2d> goals = new List<Pose2d>();
+        readonly List<Hill> hills = new List<Hill>();
         readonly List<Block> blocks = new List<Block>();
 
         static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, throwOnInvalidBytes: true);
@@ -152,6 +186,36 @@ namespace TwinRover.Sim.Core.World
             foreach (var g in reader.Array(raw, "goals"))
                 course.goals.Add(reader.Pose(g, $"goal {i++}"));
             if (course.goals.Count == 0) throw new CourseException($"{course.Name}: needs at least one goal");
+
+            // Optional, for outdoor courses. Unity reads the same limits as course.py.
+            if (raw.ContainsKey("terrain"))
+            {
+                var terrain = reader.Object(raw, "terrain", "course");
+                if (terrain.ContainsKey("hills"))
+                {
+                    i = 0;
+                    foreach (var entry in reader.Array(terrain, "hills", "terrain"))
+                    {
+                        var label = $"hill {i++}";
+                        var h = reader.Entry(entry, label);
+                        double x = reader.Number(h, "x", label), y = reader.Number(h, "y", label);
+                        var hill = new Hill(x, y, reader.Positive(h, "radius", label), reader.Positive(h, "height", label));
+                        reader.Inside(label, "x", x, "x");
+                        reader.Inside(label, "y", y, "y");
+                        if (hill.SlopeDeg > MaxHillSlopeDeg)
+                            throw new CourseException($"{course.Name}: {label}: {hill.SlopeDeg:F1} deg steep, more than {MaxHillSlopeDeg}");
+                        course.hills.Add(hill);
+                    }
+                }
+            }
+            if (raw.ContainsKey("sun"))
+            {
+                var sun = reader.Object(raw, "sun", "course");
+                var klux = reader.Number(sun, "illuminance_klux", "sun");
+                if (klux < 0 || klux > MaxSunKlux)
+                    throw new CourseException($"{course.Name}: sun: 'illuminance_klux' must be from 0 to {MaxSunKlux}, got {klux}");
+                course.SunKlux = klux;
+            }
             return course;
         }
 

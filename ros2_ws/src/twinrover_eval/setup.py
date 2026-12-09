@@ -13,6 +13,7 @@ setup(
         (f"share/{PACKAGE}", ["package.xml"]),
         (f"share/{PACKAGE}/gates", glob("gates/*.yaml")),
         (f"share/{PACKAGE}/courses/iteration0", glob("courses/iteration0/*.json")),
+        (f"share/{PACKAGE}/courses/iteration7", glob("courses/iteration7/*.json")),
     ],
     install_requires=["setuptools"],
     zip_safe=True,

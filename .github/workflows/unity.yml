@@ -51,7 +51,7 @@ on:
   workflow_dispatch:
     inputs:
       courses:
-        description: "gate for every course of the iteration-0 gate, or course names separated by spaces"
+        description: "gate for every course of the iteration-0 gate, gate:NAME for another gate such as gate:iteration7, or course names separated by spaces"
         default: gate
         type: string
 

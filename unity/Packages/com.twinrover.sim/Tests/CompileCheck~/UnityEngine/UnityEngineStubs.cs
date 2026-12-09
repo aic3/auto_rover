@@ -16,6 +16,7 @@ namespace UnityEngine
         public HideFlags hideFlags { get; set; }
         public int GetInstanceID() => 0;
         public static void Destroy(Object obj) { }
+        public static void DestroyImmediate(Object obj) { }
         public static T FindAnyObjectByType<T>() where T : Object => null;
         public static implicit operator bool(Object exists) => !ReferenceEquals(exists, null);
     }
@@ -132,7 +133,25 @@ namespace UnityEngine
     public class Collider : Component { public bool enabled { get; set; } }
     public class SphereCollider : Collider { public float radius { get; set; } }
     public class CapsuleCollider : Collider { }
-    public class MeshCollider : Collider { public bool convex { get; set; } }
+    public class MeshCollider : Collider
+    {
+        public bool convex { get; set; }
+        public Mesh sharedMesh { get; set; }
+    }
+
+    public sealed class Mesh : Object
+    {
+        public Rendering.IndexFormat indexFormat { get; set; }
+        public Vector3[] vertices { get; set; }
+        public int[] triangles { get; set; }
+        public void RecalculateNormals() { }
+        public void RecalculateBounds() { }
+    }
+
+    public sealed class MeshFilter : Component { public Mesh sharedMesh { get; set; } }
+    public class Material : Object { }
+    public class Renderer : Component { public Material sharedMaterial { get; set; } }
+    public sealed class MeshRenderer : Renderer { }
 
     public struct ContactPoint { public Vector3 normal => default; }
 
@@ -175,4 +194,9 @@ namespace UnityEngine
         public RuntimeInitializeOnLoadMethodAttribute() { }
         public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType loadType) { }
     }
+}
+
+namespace UnityEngine.Rendering
+{
+    public enum IndexFormat { UInt16, UInt32 }
 }

@@ -4,9 +4,13 @@
 #
 #   tools/ci_nav2_courses.sh OUT_DIR COURSE...
 #   tools/ci_nav2_courses.sh OUT_DIR gate
+#   tools/ci_nav2_courses.sh OUT_DIR gate:iteration7
 #
 # `gate` means every course of the iteration-0 gate, scored with score_gate at
-# the end, as on your PC (ros2_ws/src/twinrover_eval/README.md).
+# the end, as on your PC (ros2_ws/src/twinrover_eval/README.md), and
+# `gate:NAME` every course of gates/NAME.yaml. A course named on its own can
+# come from any gate's folder, such as yard_s1 from courses/iteration7, and
+# Unity's rover gets that gate's profile, as the ROS side does.
 #
 # Run from the repo root. It needs two containers on the host's network, both
 # with the repo at the same path as here: `ros`, in ros2_ws with the workspace
@@ -33,13 +37,32 @@ shift
 [ "$#" -gt 0 ] || { echo "usage: tools/ci_nav2_courses.sh OUT_DIR gate|COURSE..." >&2; exit 2; }
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
-gate_file="$PWD/ros2_ws/src/twinrover_eval/gates/iteration0.yaml"
-courses_dir="$PWD/ros2_ws/src/twinrover_eval/courses/iteration0"
+eval_dir="$PWD/ros2_ws/src/twinrover_eval"
+profiles_dir="$PWD/ros2_ws/src/twinrover_description/profiles"
 # How long to wait for the ROS side to stop after Unity is done, in s.
 stop_wait="${NAV2_STOP_WAIT_S:-120}"
 
-if [ "$*" = gate ]; then
+# The gate a course belongs to: the name of the folder that holds it.
+gate_of() {
+  local file
+  file="$(find "$eval_dir/courses" -mindepth 2 -maxdepth 2 -name "$1.json" | head -n 1)"
+  [ -n "$file" ] && basename "$(dirname "$file")"
+}
+
+# The Unity profile name for a gate: the `name` in its profile file, such as
+# twinrover_v1_outdoor, which names the profile's JSON in Unity's Resources.
+unity_profile() {
+  local profile
+  profile="$(sed -n 's/^profile: *\([^ #]*\).*/\1/p' "$eval_dir/gates/$1.yaml")"
+  sed -n 's/^name: *\([^ #]*\).*/\1/p' "$profiles_dir/$profile"
+}
+
+gate_name=""
+if [ "$*" = gate ] || [[ "$*" =~ ^gate:[a-z0-9_]+$ ]]; then
   gate=true
+  gate_name=iteration0
+  [ "$*" = gate ] || gate_name="${1#gate:}"
+  courses_dir="$eval_dir/courses/$gate_name"
   courses=()
   for file in "$courses_dir"/*.json; do
     [ -e "$file" ] && courses+=("$(basename "$file" .json)")
@@ -51,15 +74,16 @@ else
 fi
 # A course name goes into a bash -c string, so it must be a committed course.
 for course in "${courses[@]}"; do
-  if ! [[ "$course" =~ ^[a-z0-9_]+$ ]] || [ ! -f "$courses_dir/$course.json" ]; then
-    echo "::error::no course $course in $courses_dir" >&2
+  if ! [[ "$course" =~ ^[a-z0-9_]+$ ]] || [ -z "$(gate_of "$course")" ]; then
+    echo "::error::no course $course in $eval_dir/courses" >&2
     exit 2
   fi
 done
+gate_file="$eval_dir/gates/${gate_name:-iteration0}.yaml"
 
 summary="$out/summary.md"
 {
-  if $gate; then echo "## Nav2 gate: ${#courses[@]} courses"; else echo "## Nav2 route: ${courses[*]}"; fi
+  if $gate; then echo "## Nav2 gate $gate_name: ${#courses[@]} courses"; else echo "## Nav2 route: ${courses[*]}"; fi
   echo
   echo "| Course | Gate runner | Unity test | Time |"
   echo "| --- | --- | --- | --- |"
@@ -82,6 +106,7 @@ for course in "${courses[@]}"; do
     "source install/setup.bash && scripts/route_drive.sh '$course' '$dir' > '$dir/route.log' 2>&1; echo \$? > '$dir/exit'"; then
     # Unity exits with 2 when a test fails and 1 when it can't run the tests.
     docker exec -e TWINROVER_ROUTE_DIR="$dir" -e TWINROVER_ROUTE_COURSE="$course" \
+      -e TWINROVER_ROUTE_PROFILE="$(unity_profile "$(gate_of "$course")")" \
       -e TWINROVER_ROUTE_TIMEOUT_S="${NAV2_COURSE_TIMEOUT_S:-900}" unity \
       unity-editor -batchmode -nographics \
         -projectPath unity/TwinRoverSim \

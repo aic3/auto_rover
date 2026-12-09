@@ -303,3 +303,49 @@ def test_a_gap_narrower_than_the_robot_blocks_it():
 def test_start_inside_an_obstacle_is_reported():
     room = open_room(obstacles=[{"shape": "cylinder", "x": 0.6, "y": 1.5, "radius": 0.3, "height": 0.5}])
     assert "start" in crs.check_clearance(room, RADIUS)[0]
+
+
+# --- terrain and sun ---------------------------------------------------------
+
+def test_a_hill_is_a_raised_cosine():
+    room = open_room(terrain={"hills": [{"x": 2, "y": 1.5, "radius": 1.0, "height": 0.1}]})
+    assert crs.ground_height(room, 2, 1.5) == pytest.approx(0.1)
+    assert crs.ground_height(room, 2.5, 1.5) == pytest.approx(0.05)
+    assert crs.ground_height(room, 3, 1.5) == pytest.approx(0.0)
+    assert crs.ground_height(room, 3.5, 1.5) == 0
+
+
+def test_hills_add_up_where_they_overlap():
+    hill = {"x": 2, "y": 1.5, "radius": 1.0, "height": 0.05}
+    room = open_room(terrain={"hills": [hill, dict(hill, x=2.5)]})
+    assert crs.ground_height(room, 2.25, 1.5) == pytest.approx(2 * 0.05 * (1 + math.cos(math.pi / 4)) / 2)
+
+
+def test_slope_is_steepest_halfway_out():
+    hill = {"x": 2, "y": 1.5, "radius": 1.0, "height": 0.1}
+    room = open_room(terrain={"hills": [hill]})
+    step = 1e-6
+    rise = crs.ground_height(room, 2.5 + step, 1.5) - crs.ground_height(room, 2.5 - step, 1.5)
+    assert math.degrees(math.atan(abs(rise) / (2 * step))) == pytest.approx(crs.hill_slope_deg(hill))
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"terrain": []}, "terrain must be an object"),
+    ({"terrain": {"hills": [5]}}, "hill 0 must be an object"),
+    ({"terrain": {"hills": [{"x": 1, "y": 1, "radius": 1}]}}, "hill 0: missing 'height'"),
+    ({"terrain": {"hills": [{"x": 1, "y": 1, "radius": -1, "height": 0.1}]}}, "hill 0: radius must be a number above 0"),
+    ({"terrain": {"hills": [{"x": 1, "y": 9, "radius": 1, "height": 0.1}]}}, r"hill 0: y = 9 is outside bounds.y"),
+    ({"terrain": {"hills": [{"x": 1, "y": 1, "radius": 0.5, "height": 0.1}]}}, "hill 0: .* 17.4 deg steep, more than 10"),
+    ({"sun": 80}, "sun must be an object with illuminance_klux"),
+    ({"sun": {"illuminance_klux": -1}}, "sun.illuminance_klux must be a number from 0 to 150"),
+    ({"sun": {"illuminance_klux": True}}, "sun.illuminance_klux must be a number from 0 to 150"),
+])
+def test_terrain_and_sun_problems_are_named(change, message):
+    with pytest.raises(crs.CourseError, match=message):
+        crs.validate(open_room(**change))
+
+
+def test_hills_dont_block_the_clearance_grid():
+    room = open_room(terrain={"hills": [{"x": 2, "y": 1.5, "radius": 1.0, "height": 0.05}]})
+    assert crs.check_clearance(room, RADIUS) == []
+    assert not crs.occupied(room, 2, 1.5)

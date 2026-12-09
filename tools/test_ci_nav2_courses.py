@@ -15,6 +15,7 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "tools" / "ci_nav2_courses.sh"
 GATE_COURSES = sorted(p.stem for p in (ROOT / "ros2_ws/src/twinrover_eval/courses/iteration0").glob("*.json"))
+YARDS = sorted(p.stem for p in (ROOT / "ros2_ws/src/twinrover_eval/courses/iteration7").glob("*.json"))
 
 # FAKE_ROUTE_FAIL, FAKE_UNITY_FAIL and FAKE_NO_EXIT are course names separated
 # by commas. FAKE_SCORE_FAIL=1 fails score_gate, and FAKE_ROS_START_FAIL=1
@@ -177,3 +178,33 @@ def test_a_failed_course_prints_why_nav2_gave_up(tmp_path):
     # Not the notes and jitter every course prints, nor other nodes.
     for noise in ("error_code_name_prefixes", "No goal checker", "Control loop missed", "slam_toolbox"):
         assert noise not in section
+
+
+def unity_env(calls, course):
+    call = next(c for c in calls if "unity-editor" in c and f"TWINROVER_ROUTE_COURSE={course}" in c)
+    return dict(a.split("=", 1) for a, prev in zip(call, [""] + call) if prev == "-e")
+
+
+def test_each_course_gets_its_gates_profile_in_unity(tmp_path):
+    result, calls = run(tmp_path, "clutter_s1", "yard_s1")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert unity_env(calls, "clutter_s1")["TWINROVER_ROUTE_PROFILE"] == "twinrover_v1"
+    assert unity_env(calls, "yard_s1")["TWINROVER_ROUTE_PROFILE"] == "twinrover_v1_outdoor"
+
+
+def test_gate_with_a_name_drives_that_gates_courses(tmp_path):
+    result, calls = run(tmp_path, "gate:iteration7")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert len(YARDS) == 3
+    routes = route_calls(calls)
+    assert [c[-1].split("route_drive.sh '")[1].split("'")[0] for c in routes] == YARDS
+    score = [c for c in calls if "score_gate" in " ".join(c)]
+    assert score[0][-1 - len(YARDS)].endswith("gates/iteration7.yaml")
+    assert "## Nav2 gate iteration7: 3 courses" in (tmp_path / "out/summary.md").read_text()
+
+
+def test_a_gate_that_doesnt_exist_is_refused(tmp_path):
+    for arg in ["gate:iteration9", "gate:../x"]:
+        result, calls = run(tmp_path, arg)
+        assert result.returncode == 2, arg
+        assert calls == []

@@ -15,12 +15,16 @@ namespace TwinRover.Sim.Robot
         [Tooltip("Set to -1 if a positive command drives the rover backwards in the sim, and report it")]
         public float wheelSign = 1f;
 
+        /// <summary>When set, every RoverRig loads this profile instead of its own, as WorldBuilder.CourseOverride does for courses. Set it before the scene loads, and set it back to null after.</summary>
+        public static string ProfileOverride;
+
         public RobotProfile Profile { get; private set; }
         public IRosBridge Bridge => bridge;
         IRosBridge bridge;
 
         void Awake()
         {
+            if (!string.IsNullOrEmpty(ProfileOverride)) profileName = ProfileOverride;
             var json = Resources.Load<TextAsset>("TwinRover/Profiles/" + profileName);
             if (json == null)
             {
