@@ -22,13 +22,18 @@ namespace TwinRover.Sim.Robot
         // (PR 136 review, F7).
         public static string ProfileOverride;
 
+        /// <summary>The profile for the next RoverRig to wake, which wins over ProfileOverride. The fleet spawner sets it just before it clones a rover, and Awake clears it (issue 38).</summary>
+        public static string NextProfile;
+
         public RobotProfile Profile { get; private set; }
         public IRosBridge Bridge => bridge;
         IRosBridge bridge;
 
         void Awake()
         {
-            if (!string.IsNullOrEmpty(ProfileOverride)) profileName = ProfileOverride;
+            if (!string.IsNullOrEmpty(NextProfile)) profileName = NextProfile;
+            else if (!string.IsNullOrEmpty(ProfileOverride)) profileName = ProfileOverride;
+            NextProfile = null;
             var json = Resources.Load<TextAsset>("TwinRover/Profiles/" + profileName);
             if (json == null)
             {

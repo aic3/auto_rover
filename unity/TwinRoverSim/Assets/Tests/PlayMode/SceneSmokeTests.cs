@@ -12,6 +12,10 @@
 // Two more tests drive the rover through DriveTwin.Command, without ROS. One
 // pushes it into a wall, which flipped it in phase C (item 1), and checks the
 // bumper (item 2). The other checks that it holds still with no command (item 3).
+//
+// The fleet test adds scout beside twinrover_v1 through WorldBuilder's
+// FleetOverride (issue 38). It checks that both rovers come up with their own
+// twins, stand apart, and that each one's ToF rays see the other.
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
@@ -203,6 +207,58 @@ namespace TwinRover.Sim.SmokeTests
             Assert.That(turnRate, Is.GreaterThan(MinTurnRate), $"the rover turned too slowly: {run}");
             Assert.That(speed, Is.GreaterThan(MinStraightSpeed), $"the rover drove too slowly: {run}");
             AssertUpright(root);
+        }
+
+        [UnityTest]
+        public IEnumerator FleetAddsASecondRoverThatTheyCanSee()
+        {
+            WorldBuilder.FleetOverride = new[] { "scout" };
+            try { yield return Load("Course"); }
+            finally { WorldBuilder.FleetOverride = null; }
+
+            var builder = Object.FindAnyObjectByType<WorldBuilder>();
+            Assert.That(builder.Fleet.Count, Is.EqualTo(2), "the first rover and one clone");
+            var rigs = Object.FindObjectsByType<RoverRig>(FindObjectsSortMode.None);
+            Assert.That(rigs.Length, Is.EqualTo(2), "two RoverRigs in the scene");
+            var first = builder.Fleet[0];
+            var scout = builder.Fleet[1];
+            Assert.That(first.Profile.Namespace, Is.EqualTo("rover_1"));
+            Assert.That(scout.Profile.Namespace, Is.EqualTo("scout"));
+            Assert.That(scout.Bridge, Is.Not.SameAs(first.Bridge), "each rover has its own bridge");
+            foreach (var rig in builder.Fleet)
+            {
+                Assert.That(rig.enabled, Is.True, $"{rig.name} turned itself off, so its profile didn't load");
+                Assert.That(rig.GetComponents<GroundTruthTwin>().Length, Is.EqualTo(1), $"{rig.name} has one GroundTruthTwin");
+                Assert.That(rig.GetComponentsInChildren<BumperTwin>().Length, Is.EqualTo(1), $"{rig.name} has one BumperTwin");
+                Assert.That(rig.GetComponentsInChildren<LidarTwin>().Length, Is.EqualTo(1), $"{rig.name} has one LidarTwin");
+            }
+
+            yield return new WaitForSeconds(SettleSeconds);
+
+            ArticulationBody a = Root(first), b = Root(scout);
+            AssertUpright(a);
+            AssertUpright(b);
+            var gap = b.transform.position - a.transform.position;
+            gap.y = 0;
+            var footprints = 2 * first.Profile.FootprintRadius;
+            Assert.That(gap.magnitude, Is.GreaterThan(footprints),
+                        $"the rovers are {gap.magnitude:F3} m apart, less than two footprint radii ({footprints:F3} m)");
+
+            // A ray from each rover's ToF imager, cast straight at the other
+            // rover, stops at that rover's body and not at its own. The ToF
+            // imagers sit 2 cm above base_link, inside the body's collision box.
+            // The lidar sits 9.5 cm above base_link, 2.3 cm over the top of that
+            // box, so its scan plane passes over the other rover.
+            foreach (var (from, to) in new[] { (first, scout), (scout, first) })
+            {
+                var tof = from.GetComponentInChildren<TofTwin>().transform;
+                var target = Root(to).transform.position;
+                target.y = tof.position.y;
+                var toward = target - tof.position;
+                var hit = new RoverRays(from.transform, Physics.DefaultRaycastLayers).Cast(tof.position, toward.normalized, 5f);
+                Assert.That(hit, Is.LessThan(toward.magnitude),
+                            $"{from.name}'s ToF doesn't see {to.name}: hit at {hit:F3} m, {to.name}'s center is {toward.magnitude:F3} m away");
+            }
         }
 
         static Vector3 Heading(ArticulationBody root)

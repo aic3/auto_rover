@@ -12,7 +12,7 @@ namespace TwinRover.Sim.Sensors
 {
     public sealed class LidarTwin : MonoBehaviour
     {
-        [Tooltip("Layers the lidar sees. Leave the rover's own layer out")]
+        [Tooltip("Layers the lidar sees. It also sees Ignore Raycast, where the rovers are, but never its own rover")]
         public LayerMask layers = Physics.DefaultRaycastLayers;
 
         IRosBridge bridge;
@@ -22,6 +22,7 @@ namespace TwinRover.Sim.Sensors
         double[] ranges;
         PeriodicSchedule schedule;
         bool warned;
+        RoverRays rays;
 
         public void Init(IRosBridge rosBridge, RobotProfile profile, string sensorName, int seed)
         {
@@ -39,6 +40,7 @@ namespace TwinRover.Sim.Sensors
                 directions[i] = new Vector3d(System.Math.Cos(a), System.Math.Sin(a), 0).ToUnity();
             }
             schedule = new PeriodicSchedule(scan.Settings.RateHz);
+            rays = new RoverRays(RoverRoot(), layers);
             bridge.Advertise<LaserScanMsg>(topic, Qos.SensorData);
         }
 
@@ -57,10 +59,15 @@ namespace TwinRover.Sim.Sensors
             var max = scan.Settings.RangeMax;
             for (var i = 0; i < ranges.Length; i++)
                 ranges[i] = scan.IsRayMasked(i) ? double.NaN
-                    : Physics.Raycast(origin, transform.TransformDirection(directions[i]), out var hit, max, layers)
-                        ? hit.distance : double.PositiveInfinity;
+                    : rays.Cast(origin, transform.TransformDirection(directions[i]), max);
             var header = new Header { Stamp = SimClock.Now, FrameId = frameId };
             bridge.Publish(topic, scan.Build(ranges, header));
+        }
+
+        Transform RoverRoot()
+        {
+            var rig = GetComponentInParent<RoverRig>();
+            return rig != null ? rig.transform : transform.root;
         }
     }
 }

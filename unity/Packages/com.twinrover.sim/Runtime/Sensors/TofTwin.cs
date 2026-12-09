@@ -16,7 +16,7 @@ namespace TwinRover.Sim.Sensors
 {
     public sealed class TofTwin : MonoBehaviour
     {
-        [Tooltip("Layers the sensor sees. Leave the rover's own layer out")]
+        [Tooltip("Layers the sensor sees. It also sees Ignore Raycast, where the rovers are, but never its own rover")]
         public LayerMask layers = Physics.DefaultRaycastLayers;
 
         IRosBridge bridge;
@@ -28,6 +28,7 @@ namespace TwinRover.Sim.Sensors
         TofSun sun;
         int seed;
         bool warned;
+        RoverRays rays;
 
         public void Init(IRosBridge rosBridge, RobotProfile profile, string sensorName)
         {
@@ -41,6 +42,7 @@ namespace TwinRover.Sim.Sensors
             for (var i = 0; i < directions.Length; i++) directions[i] = grid.Directions[i].ToUnity();
             ranges = new double[directions.Length];
             schedule = new PeriodicSchedule(grid.Settings.RateHz);
+            rays = new RoverRays(RoverRoot(), layers);
             bridge.Advertise<TofGridMsg>(topic, Qos.SensorData);
         }
 
@@ -57,8 +59,7 @@ namespace TwinRover.Sim.Sensors
             var origin = transform.position;
             var max = (float)grid.Settings.RangeMax;
             for (var i = 0; i < ranges.Length; i++)
-                ranges[i] = Physics.Raycast(origin, transform.TransformDirection(directions[i]), out var hit, max, layers)
-                    ? hit.distance : double.PositiveInfinity;
+                ranges[i] = rays.Cast(origin, transform.TransformDirection(directions[i]), max);
             var header = new Header { Stamp = SimClock.Now, FrameId = frameId };
             bridge.Publish(topic, grid.Build(ranges, header, Sun()));
         }
@@ -81,6 +82,12 @@ namespace TwinRover.Sim.Sensors
                 foreach (var c in name) hash = (hash ^ c) * 16777619;
                 return hash;
             }
+        }
+
+        Transform RoverRoot()
+        {
+            var rig = GetComponentInParent<RoverRig>();
+            return rig != null ? rig.transform : transform.root;
         }
     }
 }

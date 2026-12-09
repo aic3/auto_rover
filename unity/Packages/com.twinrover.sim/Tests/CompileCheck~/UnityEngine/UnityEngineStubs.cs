@@ -18,6 +18,7 @@ namespace UnityEngine
         public static void Destroy(Object obj) { }
         public static void DestroyImmediate(Object obj) { }
         public static T FindAnyObjectByType<T>() where T : Object => null;
+        public static T Instantiate<T>(T original) where T : Object => original;
         public static implicit operator bool(Object exists) => !ReferenceEquals(exists, null);
     }
 
@@ -27,6 +28,7 @@ namespace UnityEngine
         public Transform transform => null;
         public T GetComponent<T>() => default;
         public T[] GetComponentsInChildren<T>() => Array.Empty<T>();
+        public T GetComponentInParent<T>() => default;
     }
 
     // Unity's spelling, which the code must match.  prose-ok
@@ -55,6 +57,7 @@ namespace UnityEngine
         public Transform Find(string n) => null;
         public Vector3 TransformDirection(Vector3 direction) => direction;
         public bool IsChildOf(Transform parent) => false;
+        public Transform root => null;
         public IEnumerator GetEnumerator() => ((IEnumerable)Array.Empty<Transform>()).GetEnumerator();
     }
 
@@ -162,7 +165,11 @@ namespace UnityEngine
         public ContactPoint GetContact(int index) => default;
     }
 
-    public struct RaycastHit { public float distance { get; set; } }
+    public struct RaycastHit
+    {
+        public float distance { get; set; }
+        public Collider collider => null;
+    }
 
     public struct LayerMask
     {
@@ -173,12 +180,14 @@ namespace UnityEngine
     public static class Physics
     {
         public const int DefaultRaycastLayers = -5;
+        public const int IgnoreRaycastLayer = 4;
         public static Vector3 gravity { get; set; } = new Vector3(0, -9.81f, 0);
         public static bool Raycast(Vector3 origin, Vector3 direction, out RaycastHit hitInfo, float maxDistance, int layerMask)
         {
             hitInfo = default;
             return false;
         }
+        public static int RaycastNonAlloc(Vector3 origin, Vector3 direction, RaycastHit[] results, float maxDistance, int layerMask) => 0;
     }
 
     public class MissingComponentException : Exception { public MissingComponentException(string message) : base(message) { } }
