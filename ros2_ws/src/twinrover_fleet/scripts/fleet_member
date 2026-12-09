@@ -7,7 +7,8 @@ At rate_hz it looks up base_footprint in map and publishes it on /fleet/poses
 as a RoverPose. It reads every rover's pose there, and publishes the others
 that it heard from in the last stale_s as points around each one's footprint
 on fleet/peers (PointCloud2, frame map), which both costmaps mark. When Nav2
-aborts a goal, it publishes a BLOCKED event on /fleet/events.
+aborts a goal that no newer goal preempted, it publishes a BLOCKED event on
+/fleet/events.
 
 bringup starts it with the profile's namespace and footprint radius, and the
 TF remaps of ADR 0006, so it reads only its own rover's TF.
@@ -74,19 +75,22 @@ class FleetMember(Node):
             t = self.tf.lookup_transform("map", "base_footprint", Time(), timeout=Duration(seconds=0.0))
         except TransformException as error:
             if not self.warned:
-                self.get_logger().info(f"no map -> base_footprint yet, so no pose on /fleet/poses: {error}")
+                self.get_logger().info(f"no map -> base_footprint yet, so nothing on /fleet/poses or fleet/peers: {error}")
                 self.warned = True
-        else:
-            msg = RoverPose(rover=self.rover, radius=self.radius)
-            msg.header = Header(stamp=t.header.stamp, frame_id="map")
-            msg.pose.position.x = t.transform.translation.x
-            msg.pose.position.y = t.transform.translation.y
-            msg.pose.position.z = t.transform.translation.z
-            msg.pose.orientation = t.transform.rotation
-            self.last_pose = msg.pose
-            self.poses.publish(msg)
+            return
+        msg = RoverPose(rover=self.rover, radius=self.radius)
+        msg.header = Header(stamp=t.header.stamp, frame_id="map")
+        msg.pose.position.x = t.transform.translation.x
+        msg.pose.position.y = t.transform.translation.y
+        msg.pose.position.z = t.transform.translation.z
+        msg.pose.orientation = t.transform.rotation
+        self.last_pose = msg.pose
+        self.poses.publish(msg)
+        # The costmaps look up base_footprint, their sensor_frame, at the
+        # cloud's stamp. The stamp of the transform we just found is one TF
+        # surely has, where now() could be ahead of the newest odometry.
         points = [(x, y, POINT_Z) for x, y in peer_points(self.table, self.seconds(), self.spacing)]
-        header = Header(stamp=self.get_clock().now().to_msg(), frame_id="map")
+        header = Header(stamp=t.header.stamp, frame_id="map")
         self.peers.publish(point_cloud2.create_cloud_xyz32(header, points))
 
 

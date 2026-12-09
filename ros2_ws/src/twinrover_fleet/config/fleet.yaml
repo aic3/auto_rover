@@ -4,8 +4,8 @@
 /**/fleet_member:
   ros__parameters:
     rate_hz: 2.0            # poses on /fleet/poses and points on fleet/peers per second
-    stale_s: 2.0            # a peer not heard from for this long isn't marked, since it may have moved
-    point_spacing: 0.05     # m between the points on a peer's footprint circle: one 5 cm global costmap cell
+    stale_s: 2.0            # no new points for a peer not heard from for this long. Old marks stay until the lidar clears them
+    point_spacing: 0.05     # m between the points on a peer's footprint circle: one global costmap cell, two local ones
 
 /**/fleet_coordinator:
   ros__parameters:

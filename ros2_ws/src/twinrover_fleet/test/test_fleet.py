@@ -77,9 +77,21 @@ def test_contact_is_lost_once_and_found_again():
 
 def test_each_aborted_goal_is_reported_once():
     watch = fleet.AbortWatch()
-    assert watch.aborted([("a", 2), ("b", 6)]) == ["b"]          # 2 executing, 6 aborted
-    assert watch.aborted([("a", 6), ("b", 6)]) == ["a"]
+    assert watch.aborted([("a", 2)]) == []                       # 2 executing
+    assert watch.aborted([("a", 6)]) == ["a"]                    # 6 aborted
+    assert watch.aborted([("a", 6), ("b", 6)]) == ["b"]
     assert watch.aborted([("a", 6), ("b", 6), ("c", 4)]) == []   # 4 succeeded
+
+
+@pytest.mark.parametrize("newer", [1, 2])
+def test_a_preempted_goal_is_not_blocked(newer):
+    # Nav2 aborts the running goal when a new one preempts it, so the same
+    # status array holds the new goal as accepted (1) or executing (2).
+    watch = fleet.AbortWatch()
+    assert watch.aborted([("a", 2)]) == []
+    assert watch.aborted([("a", 6), ("b", newer)]) == []
+    assert watch.aborted([("a", 6), ("b", 2)]) == []             # not reported later either
+    assert watch.aborted([("a", 6), ("b", 6)]) == ["b"]          # but the new goal's own abort is
 
 
 @pytest.mark.parametrize("bad", [0, -1])
@@ -88,10 +100,6 @@ def test_timeouts_must_be_positive(bad):
         fleet.PeerTable("r", bad)
     with pytest.raises(ValueError):
         fleet.ContactWatch(bad)
-
-
-def test_yaw_from_a_flat_quaternion():
-    assert fleet.yaw(math.sin(0.6), math.cos(0.6)) == pytest.approx(1.2)
 
 
 def test_event_kinds_match_the_message():
@@ -108,9 +116,12 @@ def test_both_costmaps_mark_the_peers():
         source = layer["fleet"]
         assert source["topic"] == "fleet/peers" and source["data_type"] == "PointCloud2"
         assert source["marking"] is True and source["clearing"] is False
-        # The cloud's frame is map, so the layer measures range from the map's
-        # origin, not from the rover. A short range would drop far peers.
-        assert source["obstacle_max_range"] >= 1000
+        # The cloud is in map. Without sensor_frame the layer takes map's
+        # origin as the sensor, and the local costmap drops the whole cloud
+        # once that origin is outside its rolling window (PR 138 review).
+        assert source["sensor_frame"] == "base_footprint"
+        # Marks only clear under the lidar's rays, so we mark no farther.
+        assert 0 < source["obstacle_max_range"] <= layer["scan"]["raytrace_max_range"]
         assert source["min_obstacle_height"] < 0.1 < source["max_obstacle_height"]
 
 

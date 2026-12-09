@@ -11,20 +11,17 @@ import math
 
 # twinrover_interfaces/FleetEvent's kinds, so the rules don't need ROS.
 FOUND_OBJECT, NEED_HELP, BLOCKED, LOST_CONTACT, BACK_IN_CONTACT = 1, 2, 3, 4, 5
-# action_msgs/GoalStatus.STATUS_ABORTED.
-STATUS_ABORTED = 6
-
-
-def yaw(qz, qw):
-    """The yaw of a quaternion with no roll or pitch, in radians."""
-    return 2.0 * math.atan2(qz, qw)
+# action_msgs/GoalStatus's STATUS_ACCEPTED, STATUS_EXECUTING and STATUS_ABORTED.
+STATUS_ACCEPTED, STATUS_EXECUTING, STATUS_ABORTED = 1, 2, 6
 
 
 class PeerTable:
     """The latest pose of every other rover, by name.
 
-    A pose older than stale_s is left out of `peers`: a rover that stopped
-    reporting may have moved, and marking it where it was would block a path.
+    A pose older than stale_s is left out of `peers`, so fleet_member stops
+    adding points for a rover that stopped reporting. That doesn't unmark it:
+    the costmaps keep a mark until this rover's lidar rays cross it or a
+    clear-costmap recovery runs.
     """
 
     def __init__(self, me, stale_s):
@@ -95,7 +92,10 @@ class AbortWatch:
     """Which goals Nav2 just aborted, from navigate_to_pose's status topic.
 
     The status topic repeats every goal it still remembers, so each aborted
-    goal is reported once, by its id.
+    goal is reported once, by its id. Nav2 also aborts the running goal when a
+    new goal preempts it. In that case the same status array holds the new
+    goal as accepted or executing, and the abort isn't reported, since the
+    rover isn't blocked.
     """
 
     def __init__(self):
@@ -103,6 +103,8 @@ class AbortWatch:
 
     def aborted(self, statuses):
         """`statuses` is (goal id, status) pairs. Returns the ids that turned aborted since the last call."""
-        new = [gid for gid, status in statuses if status == STATUS_ABORTED and gid not in self.seen]
-        self.seen.update(new)
-        return new
+        aborted = [gid for gid, status in statuses if status == STATUS_ABORTED and gid not in self.seen]
+        self.seen.update(aborted)
+        if any(status in (STATUS_ACCEPTED, STATUS_EXECUTING) for _, status in statuses):
+            return []
+        return aborted

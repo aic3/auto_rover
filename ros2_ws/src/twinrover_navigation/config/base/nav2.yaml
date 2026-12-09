@@ -165,14 +165,18 @@
         raytrace_max_range: 3.0
       fleet:
         # The other rovers' footprints from /fleet/poses (fleet_member, issue 37).
-        # The cloud's frame is map, so the layer measures range from the map's
-        # origin: the range only has to be big enough to keep every peer.
-        # Marking only: a peer that moves on is cleared by the lidar's rays.
+        # The cloud is in map, so sensor_frame puts its origin at this rover.
+        # Without it the origin is map's, and the local costmap drops the whole
+        # cloud once map's origin leaves its 3 m window (PR 138 review).
+        # Marking only, so a mark stays until this rover's lidar rays cross it
+        # or a clear-costmap recovery runs. The range matches the lidar's
+        # 3 m raytrace range, so we only mark peers the lidar can clear later.
         topic: fleet/peers
         data_type: PointCloud2
+        sensor_frame: base_footprint
         marking: true
         clearing: false
-        obstacle_max_range: 1000.0
+        obstacle_max_range: 3.0     # m from this rover
         min_obstacle_height: 0.0
         max_obstacle_height: 1.0
     inflation_layer:
@@ -202,14 +206,18 @@
         raytrace_max_range: 3.0
       fleet:
         # The other rovers' footprints from /fleet/poses (fleet_member, issue 37).
-        # The cloud's frame is map, so the layer measures range from the map's
-        # origin: the range only has to be big enough to keep every peer.
-        # Marking only: a peer that moves on is cleared by the lidar's rays.
+        # The cloud is in map, so sensor_frame puts its origin at this rover.
+        # Without it the origin is map's, and the local costmap drops the whole
+        # cloud once map's origin leaves its 3 m window (PR 138 review).
+        # Marking only, so a mark stays until this rover's lidar rays cross it
+        # or a clear-costmap recovery runs. The range matches the lidar's
+        # 3 m raytrace range, so we only mark peers the lidar can clear later.
         topic: fleet/peers
         data_type: PointCloud2
+        sensor_frame: base_footprint
         marking: true
         clearing: false
-        obstacle_max_range: 1000.0
+        obstacle_max_range: 3.0     # m from this rover
         min_obstacle_height: 0.0
         max_obstacle_height: 1.0
     inflation_layer:
