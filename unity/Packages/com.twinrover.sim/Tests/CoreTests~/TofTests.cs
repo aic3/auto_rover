@@ -13,6 +13,8 @@ public class TofTests
 
     static readonly Header H = new Header { Stamp = new RosTime(5, 0), FrameId = "tof_left_link" };
 
+    static TofSun Sun(double klux, int seed) => new TofSun(klux, new TofSettings(), seed);
+
     static double[] All(TofGrid g, double d) => Enumerable.Repeat(d, g.Directions.Length).ToArray();
 
     [Fact]
@@ -23,6 +25,7 @@ public class TofTests
         {
             var s = TofSettings.FromSpec(profile.Sensors[name]);
             Assert.Equal((8, 45.0, 4.0, 15.0), (s.Zones, s.FovDeg, s.RangeMax, s.RateHz));
+            Assert.Equal((25.0, 0.0002), (s.SunHalfRangeKlux, s.SunNoisePerKluxM2));
         }
     }
 
@@ -30,8 +33,9 @@ public class TofTests
     public void EveryParamIsRead()
     {
         var s = TofSettings.FromSpec(new SensorSpec { Type = "tof_imager", Params = JObject.Parse(
-            "{\"zones\": 4, \"fov_deg\": 60, \"range_max\": 2.5, \"rate_hz\": 30}") });
+            "{\"zones\": 4, \"fov_deg\": 60, \"range_max\": 2.5, \"rate_hz\": 30, \"sun_half_range_klux\": 40, \"sun_noise_per_klux_m2\": 0.001}") });
         Assert.Equal((4, 60.0, 2.5, 30.0), (s.Zones, s.FovDeg, s.RangeMax, s.RateHz));
+        Assert.Equal((40.0, 0.001), (s.SunHalfRangeKlux, s.SunNoisePerKluxM2));
     }
 
     [Theory]
@@ -44,6 +48,8 @@ public class TofTests
     [InlineData("{\"rate_hz\": NaN}")]
     [InlineData("{\"rate_hz\": Infinity}")]
     [InlineData("{\"range_max\": Infinity}")]
+    [InlineData("{\"sun_half_range_klux\": 0}")]
+    [InlineData("{\"sun_noise_per_klux_m2\": -0.1}")]
     public void BadParamsAreRejected(string json) =>
         Assert.Throws<ProfileException>(() => TofSettings.FromSpec(new SensorSpec { Type = "tof_imager", Params = JObject.Parse(json) }));
 
@@ -171,4 +177,68 @@ public class TofTests
     [Fact]
     public void TheWrongNumberOfRangesIsRefused() =>
         Assert.Throws<ArgumentException>(() => Grid().Build(new double[10], H));
+
+    [Fact]
+    public void TheSunModelReadsItsNumbersFromTheSettings()
+    {
+        var sun = new TofSun(50, new TofSettings { SunHalfRangeKlux = 50, SunNoisePerKluxM2 = 0.001 }, 1);
+        Assert.Equal(2.0, sun.UsableRange(4), 12);
+        Assert.Equal(0.05, sun.Sigma(1), 12);
+    }
+
+    [Fact]
+    public void FullSunLeavesAFifthOfTheRange()
+    {
+        Assert.Equal(4.0, Sun(0, 1).UsableRange(4), 12);
+        Assert.Equal(2.0, Sun(25, 1).UsableRange(4), 12);
+        Assert.Equal(0.8, Sun(100, 1).UsableRange(4), 12);
+    }
+
+    [Fact]
+    public void NoSunChangesNothing()
+    {
+        var g = Grid(4, k: 1);
+        var dark = g.Build(All(g, 3.5), H);
+        var indoors = g.Build(All(g, 3.5), H, Sun(0, 7));
+        Assert.Equal(dark.Ranges, indoors.Ranges);
+        Assert.Equal(dark.Status, indoors.Status);
+    }
+
+    [Fact]
+    public void ATargetPastTheUsableRangeIsLost()
+    {
+        var g = Grid(4, k: 1);
+        var msg = g.Build(All(g, 1.0), H, Sun(100, 7));   // usable range 0.8 m
+        Assert.All(msg.Ranges, r => Assert.True(float.IsNaN(r)));
+        Assert.All(msg.Status, s => Assert.Equal(TofGrid.NoTarget, s));
+    }
+
+    [Fact]
+    public void ANearTargetReadsWithNoiseOfTheRightSize()
+    {
+        var sun = Sun(100, 7);
+        Assert.Equal(0.0128, sun.Sigma(0.8), 12);
+        var readings = Enumerable.Range(0, 20000).Select(_ => sun.Apply(0.8, 4)).ToArray();
+        var mean = readings.Average();
+        var sd = Math.Sqrt(readings.Select(r => (r - mean) * (r - mean)).Average());
+        Assert.Equal(0.8, mean, 3);
+        Assert.InRange(sd, 0.0128 * 0.95, 0.0128 * 1.05);
+    }
+
+    [Fact]
+    public void TheSameSeedGivesTheSameNoise()
+    {
+        var g = Grid(4, k: 1);
+        var a = g.Build(All(g, 0.5), H, Sun(80, 3));
+        var b = g.Build(All(g, 0.5), H, Sun(80, 3));
+        Assert.Equal(a.Ranges, b.Ranges);
+        Assert.Contains(a.Ranges, r => r != 0.5f);
+    }
+
+    [Theory]
+    [InlineData(-1.0)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void BadSunIsRefused(double klux) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => Sun(klux, 1));
 }

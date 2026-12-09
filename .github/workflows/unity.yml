@@ -9,7 +9,9 @@ name: unity
 #   Course scene with ROS beside it and drives courses with Nav2 and the gate
 #   runner. Branch pushes and pull requests drive one course, clutter_s1 with 4
 #   goals. The nightly run, and a run you start by hand, drive the whole
-#   iteration-0 gate, 6 courses and 24 goals, and score it with score_gate.
+#   iteration-0 gate, 6 courses and 24 goals, and score it with score_gate. By
+#   hand you can also give gate:NAME for another gate, such as gate:iteration7
+#   for the outdoor yards, or a list of course names.
 #
 # The whole gate takes about 6 times as long as one course, so pull requests
 # keep the one course and the nightly run checks the gate on main.
@@ -51,7 +53,7 @@ on:
   workflow_dispatch:
     inputs:
       courses:
-        description: "gate for every course of the iteration-0 gate, or course names separated by spaces"
+        description: "gate for every course of the iteration-0 gate, gate:NAME for another gate such as gate:iteration7, or course names separated by spaces"
         default: gate
         type: string
 

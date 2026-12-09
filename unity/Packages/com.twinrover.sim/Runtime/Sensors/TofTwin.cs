@@ -3,8 +3,12 @@
 // takes each zone's nearest hit within range_max and builds the TofGrid frame.
 // SensorRig adds it to the "<name>_link" GameObject the URDF Importer made and
 // calls Init. One placed by hand is reused, but still needs SensorRig to call Init.
+// On an outdoor course, the world builder's Daylight shortens the range and
+// adds noise through TofSun (issue 43), seeded from the sensor's name so a
+// run can be replayed.
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Core.Sensors;
+using TwinRover.Sim.Core.World;
 using TwinRover.Sim.Robot;
 using UnityEngine;
 
@@ -21,6 +25,8 @@ namespace TwinRover.Sim.Sensors
         Vector3[] directions;
         double[] ranges;
         PeriodicSchedule schedule;
+        TofSun sun;
+        int seed;
         bool warned;
 
         public void Init(IRosBridge rosBridge, RobotProfile profile, string sensorName)
@@ -28,6 +34,7 @@ namespace TwinRover.Sim.Sensors
             bridge = rosBridge;
             topic = profile.TopicFor(sensorName);
             frameId = sensorName + "_link";
+            seed = Seed(sensorName);
             grid = new TofGrid(TofSettings.FromSpec(profile.Sensor(sensorName)));
             // TofGrid's directions are in the sensor frame (ROS: x ahead, y left, z up).
             directions = new Vector3[grid.Directions.Length];
@@ -53,7 +60,27 @@ namespace TwinRover.Sim.Sensors
                 ranges[i] = Physics.Raycast(origin, transform.TransformDirection(directions[i]), out var hit, max, layers)
                     ? hit.distance : double.PositiveInfinity;
             var header = new Header { Stamp = SimClock.Now, FrameId = frameId };
-            bridge.Publish(topic, grid.Build(ranges, header));
+            bridge.Publish(topic, grid.Build(ranges, header, Sun()));
+        }
+
+        /// <summary>The daylight model for the course's sun, or null indoors.</summary>
+        TofSun Sun()
+        {
+            var klux = Daylight.Klux;
+            if (klux <= 0) return sun = null;
+            if (sun == null || sun.Klux != klux) sun = new TofSun(klux, grid.Settings, seed);
+            return sun;
+        }
+
+        /// <summary>FNV-1a of the name. string.GetHashCode can change between runs, so a seed can't come from it.</summary>
+        static int Seed(string name)
+        {
+            unchecked
+            {
+                var hash = (int)2166136261;
+                foreach (var c in name) hash = (hash ^ c) * 16777619;
+                return hash;
+            }
         }
     }
 }

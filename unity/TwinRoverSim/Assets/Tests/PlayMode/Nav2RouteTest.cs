@@ -16,6 +16,9 @@
 //
 // TWINROVER_ROUTE_COURSE names the course. The scene builds it through
 // WorldBuilder.CourseOverride, so one scene serves every course of the gate.
+// TWINROVER_ROUTE_PROFILE names the gate's profile, such as
+// twinrover_v1_outdoor for the iteration-7 yards, through
+// RoverRig.ProfileOverride, so Unity's twins match the ROS side's profile.
 //
 // Without TWINROVER_ROUTE_DIR it's ignored, so the smoke test's run, which has
 // no ROS, skips it. ROS-TCP-Connector connects to 127.0.0.1:10000, its default.
@@ -50,6 +53,7 @@ namespace TwinRover.Sim.SmokeTests
             var dir = Environment.GetEnvironmentVariable("TWINROVER_ROUTE_DIR");
             if (string.IsNullOrEmpty(dir)) Assert.Ignore("TWINROVER_ROUTE_DIR isn't set, so there's no ROS side to drive the rover");
             var course = Environment.GetEnvironmentVariable("TWINROVER_ROUTE_COURSE");
+            var profile = Environment.GetEnvironmentVariable("TWINROVER_ROUTE_PROFILE");
             var limit = float.TryParse(Environment.GetEnvironmentVariable("TWINROVER_ROUTE_TIMEOUT_S"), out var s) ? s : 1800f;
             var done = Path.Combine(dir, "done");
 
@@ -73,6 +77,7 @@ namespace TwinRover.Sim.SmokeTests
             LogAssert.ignoreFailingMessages = true;
             Application.logMessageReceived += onLog;
             WorldBuilder.CourseOverride = string.IsNullOrEmpty(course) ? null : course;
+            RoverRig.ProfileOverride = string.IsNullOrEmpty(profile) ? null : profile;
             try
             {
                 yield return SceneManager.LoadSceneAsync("Course", LoadSceneMode.Single);
@@ -84,6 +89,8 @@ namespace TwinRover.Sim.SmokeTests
                     Assert.That(builder.courseName, Is.EqualTo(course), "the scene builds another course than the ROS side drives");
                 var rig = UnityEngine.Object.FindAnyObjectByType<RoverRig>();
                 Assert.That(rig, Is.Not.Null, "no RoverRig in Course");
+                if (!string.IsNullOrEmpty(profile))
+                    Assert.That(rig.profileName, Is.EqualTo(profile), "the rover has another profile than the ROS side");
                 var root = rig.GetComponentsInChildren<ArticulationBody>().First(b => b.isRoot);
 
                 var started = Time.realtimeSinceStartup;
@@ -111,6 +118,7 @@ namespace TwinRover.Sim.SmokeTests
             finally
             {
                 WorldBuilder.CourseOverride = null;
+                RoverRig.ProfileOverride = null;
                 Application.logMessageReceived -= onLog;
                 LogAssert.ignoreFailingMessages = false;
             }

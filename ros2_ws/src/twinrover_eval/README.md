@@ -13,6 +13,9 @@ Courses come from a kind and a seed, so the same pair always gives the same file
 | `clutter` | One room with boxes and posts scattered across it |
 | `rooms` | Three rooms joined by 0.9 m doorways, with a little clutter |
 | `slalom` | A 1.8 m corridor with posts on alternating sides |
+| `yard` | An outdoor yard for iteration 7: a 2.5 m house wall and 1.2 m fences, trees, planters and a shed, up to 3 low hills, and 20 to 100 klux of sun |
+
+A yard's hills and sun are optional course keys, `terrain` and `sun`. A hill is a raised cosine at most 10° steep, which the rover drives over, so the clearance checks ignore it. Course names are unique across gates, so CI finds a course by name alone.
 
 Before a course is written, the generator checks it against the robot's footprint from its profile. Every goal must be reachable with at least the robot's circumscribed radius plus 5 cm of room, and goals keep another 15 cm from anything, so none sit tight in a corner.
 
@@ -25,7 +28,7 @@ PYTHONPATH=.:../twinrover_description python3 -m twinrover_eval.generate gates/i
 
 CI fails if the committed courses don't match what the generator produces.
 
-**In Unity,** `WorldBuilder` (`unity/Packages/com.twinrover.sim/Runtime/World`) builds each wall as a box along its segment, with the given thickness and height and running thickness/2 past each end. It builds each obstacle at its pose and size, places the rover at `start`, and publishes `ground_truth/pose` in frame `world`, the course frame.
+**In Unity,** `WorldBuilder` (`unity/Packages/com.twinrover.sim/Runtime/World`) builds each wall as a box along its segment, with the given thickness and height and running thickness/2 past each end. It builds each obstacle at its pose and size, places the rover at `start`, and publishes `ground_truth/pose` in frame `world`, the course frame. A course with hills gets a mesh ground in place of the flat floor, and its sun shortens the ToF twin's range and adds noise (`TofSun` in `Runtime/Core/Sensors`).
 
 ## Running the gate
 
@@ -54,7 +57,7 @@ ros2 run twinrover_eval score_gate gates/iteration0.yaml runs/*.json
 
 A course passes when every goal succeeds within its time limit and tolerance and the rover hits nothing. The gate passes when every course passes. The limits live in the gate file's `pass` section. The number of goals each course should have comes from the course files in `courses/<gate name>/`.
 
-**In CI,** the `unity` workflow's `sim` job drives courses this way with `tools/ci_nav2_courses.sh` and `ros2_ws/scripts/route_drive.sh`, Unity and ROS side by side on one runner. Branch pushes and pull requests drive `clutter_s1`, which shows that the sim, the bridge, bringup and Nav2 still work together. The nightly run drives the whole gate on `main` and scores it with `score_gate`, and you can start the same run by hand from the Actions tab (`unity/README.md` has the job's details).
+**In CI,** the `unity` workflow's `sim` job drives courses this way with `tools/ci_nav2_courses.sh` and `ros2_ws/scripts/route_drive.sh`, Unity and ROS side by side on one runner. Branch pushes and pull requests drive `clutter_s1`, which shows that the sim, the bridge, bringup and Nav2 still work together. The nightly run drives the whole gate on `main` and scores it with `score_gate`, and you can start the same run by hand from the Actions tab (`unity/README.md` has the job's details). Start it with `gate:iteration7` to drive the iteration-7 yards with the outdoor profile.
 
 ## Tests
 

@@ -1,0 +1,20 @@
+# Iteration 7 gate, in the sim: Nav2 on lidar SLAM finishes every yard here with
+# no collisions, using the outdoor profile and overlay (docs/iterations.md). The
+# real gate is a mapped yard or patio with the rover itself.
+#
+# The courses are generated from these seeds and committed under courses/iteration7/.
+# After changing this file, regenerate them:
+#   python3 -m twinrover_eval.generate gates/iteration7.yaml --out courses/iteration7
+
+gate: iteration7
+profile: twinrover_v1_outdoor.yaml   # footprint used for the clearance check
+
+courses:
+  - {kind: yard, seed: 1}
+  - {kind: yard, seed: 2}
+  - {kind: yard, seed: 3}
+
+pass:
+  goal_tolerance_m: 0.25        # ground-truth distance from the goal when Nav2 reports success
+  max_collisions: 0             # bumper presses over the whole course
+  goal_timeout_s: 180           # per goal; a yard is about twice as wide as an iteration-0 room

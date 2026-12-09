@@ -22,6 +22,8 @@ namespace TwinRover.Sim.Core.Sensors
     {
         public int Zones = 8;
         public double FovDeg = 45, RangeMax = 4, RateHz = 15;
+        /// <summary>The sunlight that halves the range, in klux, and the noise per klux per square meter, in meters (TofSun). Both proposed.</summary>
+        public double SunHalfRangeKlux = 25, SunNoisePerKluxM2 = 0.0002;
         /// <summary>Rays per zone along each side, so a zone casts this squared. Not in the profile: a sim choice.</summary>
         public int RaysPerZoneSide = 3;
 
@@ -33,6 +35,8 @@ namespace TwinRover.Sim.Core.Sensors
                 FovDeg = spec.Param("fov_deg", 45.0),
                 RangeMax = spec.Param("range_max", 4.0),
                 RateHz = spec.Param("rate_hz", 15.0),
+                SunHalfRangeKlux = spec.Param("sun_half_range_klux", 25.0),
+                SunNoisePerKluxM2 = spec.Param("sun_noise_per_klux_m2", 0.0002),
             };
             if (s.Zones != 4 && s.Zones != 8)
                 throw new ProfileException($"sensors.{spec.Name}.params.zones: the VL53L5CX has 4 (4x4) or 8 (8x8), not {s.Zones}");
@@ -42,6 +46,10 @@ namespace TwinRover.Sim.Core.Sensors
                 throw new ProfileException($"sensors.{spec.Name}.params.range_max: must be above 0");
             if (!(s.RateHz > 0) || double.IsInfinity(s.RateHz))
                 throw new ProfileException($"sensors.{spec.Name}.params.rate_hz: must be above 0");
+            if (!(s.SunHalfRangeKlux > 0) || double.IsInfinity(s.SunHalfRangeKlux))
+                throw new ProfileException($"sensors.{spec.Name}.params.sun_half_range_klux: must be above 0");
+            if (!(s.SunNoisePerKluxM2 > 0) || double.IsInfinity(s.SunNoisePerKluxM2))
+                throw new ProfileException($"sensors.{spec.Name}.params.sun_noise_per_klux_m2: must be above 0");
             return s;
         }
     }
@@ -80,9 +88,10 @@ namespace TwinRover.Sim.Core.Sensors
 
         /// <summary>
         /// Builds a frame from the distance each ray in Directions hit at, in meters.
-        /// Infinity or NaN means no hit.
+        /// Infinity or NaN means no hit. With `sun`, daylight shortens the range
+        /// and adds noise to each zone (TofSun).
         /// </summary>
-        public TofGridMsg Build(IReadOnlyList<double> rayRanges, Header header)
+        public TofGridMsg Build(IReadOnlyList<double> rayRanges, Header header, TofSun sun = null)
         {
             if (rayRanges.Count != Directions.Length)
                 throw new ArgumentException($"need {Directions.Length} ranges, got {rayRanges.Count}", nameof(rayRanges));
@@ -104,6 +113,11 @@ namespace TwinRover.Sim.Core.Sensors
                 {
                     var d = rayRanges[r];
                     if (d >= 0 && d <= Settings.RangeMax && d < nearest) nearest = d;   // false for NaN
+                }
+                if (sun != null && !double.IsPositiveInfinity(nearest))
+                {
+                    nearest = sun.Apply(nearest, Settings.RangeMax);
+                    if (double.IsNaN(nearest)) nearest = double.PositiveInfinity;
                 }
                 var hit = !double.IsPositiveInfinity(nearest);
                 msg.Ranges[z] = hit ? (float)nearest : float.NaN;

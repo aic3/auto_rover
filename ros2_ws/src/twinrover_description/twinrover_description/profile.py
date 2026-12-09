@@ -49,7 +49,10 @@ MAX_LIDAR_SAMPLES = 10000
 # BumperSettings in the Unity package refuse a value that isn't a finite
 # number above 0.
 OPTIONAL_PARAMS = {
-    "tof_imager": (("range_max", "meters"), ("rate_hz", "hertz")),
+    "tof_imager": (("range_max", "meters"), ("rate_hz", "hertz"),
+                   # Outdoors in the sim: the sunlight that halves the range, and the
+                   # noise per klux per square meter of distance (TofSun in Unity).
+                   ("sun_half_range_klux", "klux"), ("sun_noise_per_klux_m2", "meters per klux per square meter")),
     "contact": (("rate_hz", "hertz"),),
     "imu": (("rate_hz", "hertz"), ("gyro_noise_std", "radians per second"),
             ("accel_noise_std", "meters per second squared"), ("orientation_std", "radians")),

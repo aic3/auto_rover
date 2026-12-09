@@ -11,6 +11,8 @@ Kinds:
   clutter  one room with boxes and posts scattered across it
   rooms    three rooms joined by doorways, with a little clutter
   slalom   a corridor with posts on alternating sides
+  yard     an outdoor yard: a house wall and fences, trees and planters,
+           low hills and daylight (iteration 7)
 """
 
 import argparse
@@ -106,7 +108,90 @@ def _slalom(rng, seed):
     return course
 
 
-KINDS = {"clutter": _clutter, "rooms": _rooms, "slalom": _slalom}
+# A yard's fences and house wall, in meters. Proposed: a typical board fence
+# and the wall of a house, both well above the lidar's 0.2 m scan plane.
+FENCE = {"thickness": 0.05, "height": 1.2}
+HOUSE = {"thickness": 0.3, "height": 2.5}
+# How far a hill stays from the start and from every wall and obstacle, in m,
+# since those stand on z = 0.
+HILL_CLEARANCE = 0.3
+
+
+def _yard_wall(x0, y0, x1, y1, kind):
+    return {"x0": _r(x0), "y0": _r(y0), "x1": _r(x1), "y1": _r(y1), **kind}
+
+
+def _hill_is_clear(course, hill):
+    reach = hill["radius"] + HILL_CLEARANCE
+    start = course["start"]
+    if math.hypot(hill["x"] - start["x"], hill["y"] - start["y"]) < reach:
+        return False
+    for w in course["walls"]:
+        if crs._segment_distance(hill["x"], hill["y"], w["x0"], w["y0"], w["x1"], w["y1"]) < reach + w["thickness"] / 2:
+            return False
+    for o in course["obstacles"]:
+        size = o["radius"] if o["shape"] == "cylinder" else math.hypot(o["size"][0], o["size"][1]) / 2
+        if math.hypot(hill["x"] - o["x"], hill["y"] - o["y"]) < reach + size:
+            return False
+    return True
+
+
+def _yard(rng, seed):
+    """A fenced yard behind a house, the iteration-7 kind of course.
+
+    The house wall runs along y = 0 and fences close the other three sides, so
+    there are walls in lidar range everywhere, as the iteration-7 gate asks.
+    Inside are a shed, up to 3 low hills in the open ground, trees (thin tall
+    posts) and planters around them, and the day's sunlight.
+    """
+    w, h = _r(rng.uniform(10.0, 13.0)), _r(rng.uniform(8.0, 10.0))
+    start = (0.8, _r(h * rng.uniform(0.3, 0.7)), 0.0)
+    course = _base("yard", seed, w, h, start)
+    course["walls"] = [_yard_wall(0, 0, w, 0, HOUSE), _yard_wall(w, 0, w, h, FENCE),
+                       _yard_wall(w, h, 0, h, FENCE), _yard_wall(0, h, 0, 0, FENCE)]
+    keep = [start[:2]]
+    region = ((1.5, w - 0.6), (0.8, h - 0.6))
+    # A shed in one back corner.
+    shed_x, shed_y = w - rng.uniform(1.2, 1.8), h - rng.uniform(1.0, 1.5)
+    course["obstacles"].append({"shape": "box", "x": _r(shed_x), "y": _r(shed_y), "yaw": 0.0,
+                                "size": [_r(rng.uniform(1.2, 1.8)), _r(rng.uniform(1.0, 1.4)), 2.0]})
+    keep.append((shed_x, shed_y))
+    (x0, x1), (y0, y1) = region
+    # Hills first, in open ground, then the trees and planters around them.
+    hills = []
+    for _ in range(200):
+        if len(hills) == 3:
+            break
+        hill = {"x": _r(rng.uniform(x0, x1)), "y": _r(rng.uniform(y0, y1)),
+                "radius": _r(rng.uniform(1.5, 2.5)), "height": _r(rng.uniform(0.04, 0.1))}
+        if _hill_is_clear(course, hill) and all(
+                math.hypot(hill["x"] - o["x"], hill["y"] - o["y"]) > hill["radius"] + o["radius"] for o in hills):
+            hills.append(hill)
+    placed, tries = 0, 0
+    wanted = rng.randint(6, 9)
+    while placed < wanted and tries < wanted * 30:
+        tries += 1
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        if any(math.hypot(x - px, y - py) < 1.6 for px, py in keep):
+            continue
+        # 0.6 m is about the biggest planter's half diagonal.
+        if any(math.hypot(x - hl["x"], y - hl["y"]) < hl["radius"] + HILL_CLEARANCE + 0.6 for hl in hills):
+            continue
+        if rng.random() < 0.5:
+            course["obstacles"].append({"shape": "cylinder", "x": _r(x), "y": _r(y),
+                                        "radius": _r(rng.uniform(0.08, 0.2)), "height": 2.0})
+        else:
+            course["obstacles"].append({"shape": "box", "x": _r(x), "y": _r(y), "yaw": _r(rng.uniform(-math.pi, math.pi)),
+                                        "size": [_r(rng.uniform(0.4, 1.0)), _r(rng.uniform(0.3, 0.6)),
+                                                 _r(rng.uniform(0.4, 0.7))]})
+        keep.append((x, y))
+        placed += 1
+    course["terrain"] = {"hills": hills}
+    course["sun"] = {"illuminance_klux": _r(rng.uniform(20.0, 100.0))}
+    return course
+
+
+KINDS = {"clutter": _clutter, "rooms": _rooms, "slalom": _slalom, "yard": _yard}
 
 
 def _pick_goals(rng, course, count, clearance):
