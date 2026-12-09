@@ -17,3 +17,4 @@ Short records of decisions that shape the project, so later changes know what th
 | [0007](0007-stamped-velocity-commands.md) | Velocity commands are `TwistStamped` (contract 2.0) | Accepted (delegated) |
 | [0008](0008-openscad-for-part-cad.md) | The printed parts are written in OpenSCAD | Accepted |
 | [0009](0009-pla-for-every-part-for-now.md) | Every part prints in PLA on the Prusa i3 MK3 for now, TPU parts included | Accepted |
+| [0010](0010-one-saved-map-for-the-fleet.md) | The rovers of a fleet localize in one saved map | Accepted |

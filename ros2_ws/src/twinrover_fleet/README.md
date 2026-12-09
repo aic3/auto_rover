@@ -11,7 +11,7 @@ The fleet layer for iteration 6 ([issue 37](https://github.com/aic3/auto_rover/i
 
 The obstacle layer keeps a mark until something clears it. The `fleet` source only marks, so a peer that moves on, or goes quiet for 2 s, leaves its old marks. This rover's lidar clears them when a ray that hits something crosses those cells, as with any obstacle. A ray that hits nothing reads +Inf and clears nothing, because the scan sources leave `inf_is_valid` false, so in open ground the marks stay until the behavior tree's clear-costmap recovery wipes them after a failed plan. We only mark peers within the lidar's 3 m raytrace range, so no mark is out of the lidar's reach. A layer that forgets old marks on its own is left for when two rovers drive together.
 
-The poses only line up once every rover's `map` is the same place. How the fleet shares a map is still open in `docs/iterations.md`.
+The poses only line up when every rover's `map` is the same place. So the rovers of a fleet localize in one saved map ([ADR 0010](../../../docs/adr/0010-one-saved-map-for-the-fleet.md)): start each one with `map:=` and `map_pose:=`, as the [workspace README](../../README.md#sharing-one-map) shows.
 
 ## Running the fleet on Zenoh
 

@@ -6,6 +6,7 @@ launch_ros in that order, so the profile goes last, and an overlay can tune
 behavior but can't move the footprint away from the rover it describes.
 """
 
+import math
 import os
 import tempfile
 
@@ -191,6 +192,56 @@ def for_launch(share_dir, profile):
     """Everything navigation.launch.py writes: the merged YAML files and profile, then our behavior tree."""
     files = nav_files(share_dir, profile["environment"])
     return deep_merge(merged(files, profile), behavior_tree(share_dir))
+
+
+# The two files slam_toolbox's serialize_map writes for a map, which
+# localization mode reads back (ADR 0010).
+MAP_SUFFIXES = (".posegraph", ".data")
+
+
+def map_stem(path):
+    """The saved map's path without a suffix, which slam_toolbox's map_file_name takes.
+
+    `path` may name the map with or without ".posegraph", and may start with ~.
+    Raises ValueError, naming the missing file, unless both of the map's files exist.
+    """
+    stem = os.path.abspath(os.path.expanduser(path))
+    if stem.endswith(MAP_SUFFIXES[0]):
+        stem = stem[:-len(MAP_SUFFIXES[0])]
+    for suffix in MAP_SUFFIXES:
+        if not os.path.isfile(stem + suffix):
+            raise ValueError(f"map {path}: no {stem + suffix}. Save a map with scripts/save_map.sh first")
+    return stem
+
+
+def map_pose(text):
+    """[x, y, yaw] from "x,y,yaw": where the rover starts in the saved map, in meters and radians."""
+    parts = [part.strip() for part in text.split(",")]
+    try:
+        values = [float(part) for part in parts]
+    except ValueError:
+        values = []
+    if len(values) != 3 or not all(math.isfinite(v) for v in values):
+        raise ValueError(f"map_pose {text!r}: give x,y,yaw in meters and radians, such as 1.5,-0.4,3.14")
+    return values
+
+
+def localization(map_path, pose_text):
+    """slam_toolbox's values for localizing in a saved map, or {} to build a new map (ADR 0010).
+
+    With a map, the rover must say where it starts in it, because the map's
+    origin is wherever the rover that built it started.
+    """
+    if not map_path:
+        if pose_text:
+            raise ValueError("map_pose is set without map:=, so there's no map to start in")
+        return {}
+    if not pose_text:
+        raise ValueError(f"map {map_path}: set map_pose:=x,y,yaw, where the rover starts in the map")
+    # The executable picks the mode, and slam_toolbox's code doesn't read
+    # `mode`. We set it anyway, so the parameters say what the node does
+    # (PR 142 review, F4).
+    return {"mode": "localization", "map_file_name": map_stem(map_path), "map_start_pose": map_pose(pose_text)}
 
 
 def write(params, directory=None):

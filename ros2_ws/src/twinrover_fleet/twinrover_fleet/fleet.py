@@ -42,6 +42,18 @@ class PeerTable:
                 if now - at <= self.stale_s]
 
 
+def fresh(stamp, now, stale_s):
+    """Whether our own pose, from a transform stamped `stamp`, is recent enough to publish.
+
+    tf2 keeps a rover's last map -> odom after slam_toolbox stops publishing
+    it, and a lookup at the latest time returns that old pose forever. A
+    rover that stopped localizing must go quiet on /fleet/poses instead, so
+    the others stop marking it and the coordinator reports it lost
+    (PR 142 review, F3).
+    """
+    return now - stamp <= stale_s
+
+
 def ring(x, y, radius, spacing):
     """Points every `spacing` meters or closer around a circle, for a costmap to mark.
 

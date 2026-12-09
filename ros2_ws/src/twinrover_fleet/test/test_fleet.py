@@ -136,3 +136,11 @@ def test_config_values_are_positive():
     for node in config.values():
         for key, value in node["ros__parameters"].items():
             assert value > 0, key
+
+
+def test_our_own_pose_goes_quiet_once_it_is_stale():
+    # A map -> odom 2 s old still counts. Past that, slam_toolbox has stopped
+    # and the rover drops off /fleet/poses (PR 142 review, F3).
+    assert fleet.fresh(stamp=98.0, now=100.0, stale_s=2.0)
+    assert fleet.fresh(stamp=100.0, now=100.0, stale_s=2.0)
+    assert not fleet.fresh(stamp=97.9, now=100.0, stale_s=2.0)

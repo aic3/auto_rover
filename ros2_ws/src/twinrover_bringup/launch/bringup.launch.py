@@ -5,7 +5,9 @@
     ros2 launch twinrover_bringup bringup.launch.py use_sim_time:=true   # with the Unity sim
 
 Config layers: config/base/*.yaml, then config/env/<environment>/*.yaml if present.
-navigation:=true adds slam_toolbox, Nav2 and the rover's fleet_member.
+navigation:=true adds slam_toolbox, Nav2 and the rover's fleet_member. Add
+map:= and map_pose:= to localize in a saved map instead of building one
+(navigation.launch.py, ADR 0010).
 record:=true records the run to MCAP (record.launch.py), and foxglove:=true
 starts foxglove_bridge on port 8765 for Foxglove's live view
 (foxglove/README.md). Drivers and voice are added
@@ -23,7 +25,7 @@ from launch_ros.actions import Node
 
 from twinrover_description import launch_args
 from twinrover_description.profile import config_layers
-from twinrover_navigation.nodes import self_managed
+from twinrover_navigation.nodes import declare_map, map_args, self_managed
 
 PACKAGE = "twinrover_bringup"
 
@@ -89,11 +91,16 @@ def _launch(context):
     # clock() comes first, so use_sim_time reaches every node here and in the included files.
     actions = [*launch_args.clock(context), description, ekf,
                self_managed(ekf, namespace, "ekf_filter_node"), mux, safety]
-    if launch_args.flag(context, "navigation"):
+    navigation = launch_args.flag(context, "navigation")
+    given = [f"{name}:=" for name, value in map_args(context).items() if value]
+    if given and not navigation:
+        # Only slam_toolbox reads them (PR 142 review, F5).
+        raise ValueError(f"{' and '.join(given)} need navigation:=true, which starts slam_toolbox")
+    if navigation:
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(
                 get_package_share_directory("twinrover_navigation"), "launch", "navigation.launch.py")),
-            launch_arguments=forward.items(),
+            launch_arguments={**forward, **map_args(context)}.items(),
         ))
         # The rover's pose on /fleet/poses and the other rovers for its costmaps
         # (issue 37). It needs the map frame and Nav2's goal status, so it comes
@@ -126,6 +133,7 @@ def generate_launch_description():
         launch_args.declare_flag("joint_state_publisher", "false",
                                  "true only when no firmware or sim publishes joint_states"),
         launch_args.declare_flag("navigation", "false", "true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
+        *declare_map(),
         launch_args.declare_flag("rviz", "false", "Open RViz showing the rover's model and TF"),
         launch_args.declare_flag("record", "false", "true to record the run to MCAP (record.launch.py)"),
         *launch_args.declare_record(),
