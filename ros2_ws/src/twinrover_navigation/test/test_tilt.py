@@ -89,6 +89,30 @@ def test_a_silent_imu_locks():
     assert not guard.locked(0.7)
 
 
+def test_an_imu_without_orientation_locks_and_says_so():
+    guard = latch()
+    guard.no_orientation(0.3)
+    assert guard.status(0.3) == ("no_orientation", "imu/data has no orientation")
+    guard.no_orientation(0.4)
+    assert guard.reason(0.8) == "imu/data has no orientation"
+    assert guard.status(0.95)[0] == "waiting"       # those messages stopped too
+    guard.reading(0.0, 1.0)
+    assert not guard.locked(1.0)
+
+
+def test_the_kind_stays_put_while_the_numbers_change():
+    guard = latch()
+    guard.reading(25.0, 0.0)
+    assert guard.status(0.1)[0] == "tilted"
+    assert guard.status(0.6) == ("silent", "no IMU reading for 0.6 s")
+    assert guard.status(0.9) == ("silent", "no IMU reading for 0.9 s")
+    guard.reading(25.0, 1.0)
+    assert guard.status(1.0)[0] == "tilted"
+    guard.reading(10.0, 1.1)
+    guard.reading(10.0, 2.1)
+    assert guard.status(2.1) == (None, None)
+
+
 @pytest.mark.parametrize("args", [(15, 20, 1, 0.5), (20, 20, 1, 0.5), (90, 10, 1, 0.5), (20, 0, 1, 0.5),
                                   (20, 15, -1, 0.5), (20, 15, 1, 0)])
 def test_refuses_limits_that_cannot_work(args):

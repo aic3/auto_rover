@@ -4,7 +4,8 @@
     ros2 run twinrover_navigation tilt_guard --ros-args -r __ns:=/rover_1 -p max_tilt_deg:=20.0
 
 Publishes std_msgs/Bool on tilt_lock at 10 Hz, true while driving is locked,
-for twist_mux's tilt lock. Logs each change, with the reason.
+for twist_mux's tilt lock. Logs each change of reason, such as tilted to
+IMU silent, once.
 """
 
 import rclpy
@@ -25,8 +26,7 @@ class TiltGuard(Node):
         self.lock = self.create_publisher(Bool, "tilt_lock", 10)
         self.create_subscription(Imu, "imu/data", self.on_imu, qos_profile_sensor_data)
         self.create_timer(0.1, self.publish)
-        self.last_reason = None
-        self.no_orientation = False
+        self.last_kind = None
 
     def now(self):
         return self.get_clock().now().nanoseconds / 1e9
@@ -37,22 +37,19 @@ class TiltGuard(Node):
             tilt = tilt_deg(q.x, q.y, q.z, q.w)
         except ValueError:
             # An all-zero orientation: the IMU doesn't report one, which the
-            # contract requires (PR 135 review, F4). The latch stays locked.
-            self.no_orientation = True
+            # contract requires. The latch stays locked.
+            self.latch.no_orientation(self.now())
             return
-        self.no_orientation = False
         self.latch.reading(tilt, self.now())
 
     def publish(self):
-        reason = self.latch.reason(self.now())
-        if reason is not None and self.no_orientation:
-            reason = "imu/data has no orientation"
-        if (reason is None) != (self.last_reason is None):
-            if reason is None:
+        kind, reason = self.latch.status(self.now())
+        if kind != self.last_kind:
+            if kind is None:
                 self.get_logger().info("tilt lock off: level again")
             else:
                 self.get_logger().warning(f"tilt lock on: {reason}")
-        self.last_reason = reason
+        self.last_kind = kind
         self.lock.publish(Bool(data=reason is not None))
 
 
