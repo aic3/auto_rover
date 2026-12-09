@@ -57,7 +57,7 @@
 
 | Topic | Type | Purpose | Since |
 | --- | --- | --- | --- |
-| `/fleet/poses` | twinrover_interfaces/RoverPose | Every rover's `base_footprint` in the shared `map`, with its name and circumscribed radius, from each rover's `fleet_member` at 2 Hz. Each rover's costmaps mark the others from it | 2.4 |
+| `/fleet/poses` | twinrover_interfaces/RoverPose | Every rover's `base_footprint` in the shared `map`, with its name and circumscribed radius, from each rover's `fleet_member` at 2 Hz. A rover whose `map` → `base_footprint` is more than 2 s old (`stale_s`) publishes nothing. Each rover's costmaps mark the others from it | 2.4 |
 | `/fleet/events` | twinrover_interfaces/FleetEvent | "found object", "need help", "blocked" from the rovers, and "lost contact" and "back in contact" from the coordinator | 2.4 |
 
 Both are reliable and volatile, with a depth of 10, so a node that starts late gets no old poses or events. `/fleet/poses` only means something when every rover's `map` is the same place, so the rovers of a fleet localize in one saved map ([ADR 0010](adr/0010-one-saved-map-for-the-fleet.md)). Each `fleet_member` also publishes `fleet/peers` in its rover's namespace for that rover's costmaps. It's internal to the rover and not part of the contract.

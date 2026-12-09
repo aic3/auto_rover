@@ -4,7 +4,10 @@
 /**/fleet_member:
   ros__parameters:
     rate_hz: 2.0            # poses on /fleet/poses and points on fleet/peers per second
-    stale_s: 2.0            # no new points for a peer not heard from for this long. Old marks stay until the lidar or a recovery clears them
+    # No new points for a peer not heard from for this long. Old marks stay
+    # until the lidar or a recovery clears them. It also stops this rover's own
+    # pose once its map -> base_footprint is this old (PR 142 review, F7).
+    stale_s: 2.0
     point_spacing: 0.05     # m between the points on a peer's footprint circle: one global costmap cell, two local ones
 
 /**/fleet_coordinator:
