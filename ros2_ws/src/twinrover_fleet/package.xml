@@ -3,7 +3,7 @@
 <package format="3">
   <name>twinrover_fleet</name>
   <version>0.1.0</version>
-  <description>The fleet layer: each rover's pose on /fleet/poses, its peers for the costmaps, /fleet/events, and the base station's coordinator.</description>
+  <description>The fleet layer: each rover's pose on /fleet/poses, its peers for the costmaps, /fleet/events, the base station's coordinator, and the Zenoh routers the fleet runs on.</description>
   <maintainer email="maintainer@example.com">TwinRover maintainers</maintainer>
   <license>TBD</license>
 
@@ -17,6 +17,7 @@
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>rclpy</exec_depend>
+  <exec_depend>rmw_zenoh_cpp</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>sensor_msgs_py</exec_depend>
   <exec_depend>std_msgs</exec_depend>

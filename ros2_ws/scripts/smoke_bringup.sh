@@ -68,8 +68,12 @@ fi
 # shutdown. A subshell can restore SIGINT before it runs launch, and $! is
 # still the launch process, since setsid doesn't fork when it isn't a group
 # leader.
+# smoke_zenoh.sh sets TWINROVER_LAUNCH_ZENOH_CONFIG_OVERRIDE, so the launched
+# nodes use another Zenoh router than the checks below.
+launch_env=()
+[ -z "${TWINROVER_LAUNCH_ZENOH_CONFIG_OVERRIDE:-}" ] || launch_env=(env "ZENOH_CONFIG_OVERRIDE=$TWINROVER_LAUNCH_ZENOH_CONFIG_OVERRIDE")
 ( trap - INT
-  exec setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true \
+  exec setsid "${launch_env[@]}" ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true \
     navigation:="$navigation" use_sim_time:="$sim_time" >"$log" 2>&1 ) &
 launch_pid=$!
 

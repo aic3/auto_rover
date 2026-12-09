@@ -187,3 +187,11 @@ jobs:
               *) scripts/smoke_bringup.sh "$profile" ;;
             esac
           done
+      - name: Launch bringup on Zenoh across two routers
+        working-directory: ros2_ws
+        timeout-minutes: 5
+        run: |
+          source install/setup.bash
+          # A domain no profile above used, and a fresh ros2 daemon with it.
+          export ROS_DOMAIN_ID=20
+          scripts/smoke_zenoh.sh
