@@ -16,7 +16,7 @@
 ros2 launch twinrover_bringup bringup.launch.py navigation:=true foxglove:=true
 ```
 
-`foxglove:=true` starts `foxglove_bridge` on port 8765. It isn't a dependency of `twinrover_bringup`, because we haven't confirmed a Lyrical release of it, so install it first: `sudo apt install ros-lyrical-foxglove-bridge`, or build it from [source](https://github.com/foxglove/foxglove-sdk) in `ros2_ws/src` if apt doesn't have it. In Foxglove, open a connection to `ws://<pi or pc>:8765`, then use Layouts > Import from file and pick `twinrover.json`.
+`foxglove:=true` starts `foxglove_bridge` on port 8765. `rosdep install` brings it in with `twinrover_bringup`. In Foxglove, open a connection to `ws://<pi or pc>:8765`, then use Layouts > Import from file and pick `twinrover.json`.
 
 ## Recordings
 
@@ -24,7 +24,7 @@ ros2 launch twinrover_bringup bringup.launch.py navigation:=true foxglove:=true
 ros2 launch twinrover_bringup bringup.launch.py navigation:=true record:=true
 ```
 
-`record:=true` writes an MCAP file under `~/twinrover_bags/<profile>_<start time>/`, with the topics in `record/record.yaml`. Open the folder's `.mcap` file in Foxglove with the same layout. `ros2 bag info <folder>` lists the metadata the recording carries in `custom_data`: the git commit and whether the checkout had changes, the profile's name, file and SHA-256, the namespace, iteration and environment, the contract version, and whether it came from the sim or the rover. The firmware version joins it once the firmware publishes one (iteration 1).
+`record:=true` writes an MCAP file under `~/twinrover_bags/<profile>_<start time>/`, with the topics in `record/record.yaml`. Open the folder's `.mcap` file in Foxglove with the same layout. `ros2 bag info <folder>` lists the metadata the recording carries in `custom_data`: the git commit and whether the checkout had changes, the profile's name, file and SHA-256, the namespace, iteration and environment, the contract version, and whether it came from the sim or the rover. The firmware version reads `none` in the sim and `unknown` on the rover until the firmware publishes one (iteration 1).
 
 ## Other rovers
 

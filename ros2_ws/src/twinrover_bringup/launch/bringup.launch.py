@@ -15,7 +15,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -102,8 +102,7 @@ def _launch(context):
                               "record_name": LaunchConfiguration("record_name").perform(context)}.items(),
         ))
     if launch_args.flag(context, "foxglove"):
-        # Not in package.xml: install ros-lyrical-foxglove-bridge first
-        # (foxglove/README.md). One bridge per machine serves every rover. It offers each rover's
+        # One bridge per machine serves every rover. It offers each rover's
         # topics under its namespace, and the layout in foxglove/ reads rover_1.
         # It runs outside any namespace, so the TF remaps change nothing for
         # it. They're here so every node we start passes them (ADR 0006).
@@ -120,10 +119,7 @@ def generate_launch_description():
         launch_args.declare_flag("navigation", "false", "true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
         launch_args.declare_flag("rviz", "false", "Open RViz showing the rover's model and TF"),
         launch_args.declare_flag("record", "false", "true to record the run to MCAP (record.launch.py)"),
-        DeclareLaunchArgument("record_dir", default_value="~/twinrover_bags",
-                              description="With record:=true, the folder that holds one subfolder per recording"),
-        DeclareLaunchArgument("record_name", default_value="",
-                              description="With record:=true, the recording's folder name (default: profile and start time)"),
+        *launch_args.declare_record(),
         launch_args.declare_flag("foxglove", "false", "true to start foxglove_bridge on port 8765"),
         OpaqueFunction(function=_launch),
     ])

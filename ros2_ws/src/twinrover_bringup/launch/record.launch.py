@@ -14,13 +14,12 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, OpaqueFunction
+from launch.actions import ExecuteProcess, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 
 from twinrover_description import launch_args, recording
 
 PACKAGE = "twinrover_bringup"
-DEFAULT_DIR = os.path.join("~", "twinrover_bags")
 
 
 def _launch(context):
@@ -42,15 +41,5 @@ def _launch(context):
     return [ExecuteProcess(cmd=cmd, name="recorder", output="screen", sigterm_timeout="10")]
 
 
-def declare():
-    """record_dir:= and record_name:=, shared with bringup."""
-    return [
-        DeclareLaunchArgument("record_dir", default_value=DEFAULT_DIR,
-                              description="Folder that holds one subfolder per recording"),
-        DeclareLaunchArgument("record_name", default_value="",
-                              description="The recording's folder name (default: profile and start time)"),
-    ]
-
-
 def generate_launch_description():
-    return LaunchDescription([*launch_args.declare(), *declare(), OpaqueFunction(function=_launch)])
+    return LaunchDescription([*launch_args.declare(), *launch_args.declare_record(), OpaqueFunction(function=_launch)])

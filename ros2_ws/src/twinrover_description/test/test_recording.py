@@ -85,6 +85,15 @@ def test_command_records_to_mcap_with_metadata(config, tmp_path):
     assert "--use-sim-time" not in recording.command(config, "rover_1", tmp_path, {})
 
 
+def test_hidden_action_topics_are_allowed_when_listed(config, tmp_path):
+    # rosbag2 skips hidden topics named in --topics without this flag (PR 134 review, F1).
+    assert "/rover_1/navigate_to_pose/_action/feedback" in recording.topics(config, "rover_1")
+    assert "--include-hidden-topics" in recording.command(config, "rover_1", tmp_path, {})
+    plain = {**config, "topics": ["scan", "/clock"]}
+    assert "--include-hidden-topics" not in recording.command(plain, "rover_1", tmp_path, {})
+    assert recording.hidden("/r/navigate_to_pose/_action/status") and not recording.hidden("/r/cmd_vel/nav")
+
+
 def test_metadata_names_the_commit_profile_and_contract(v1, tmp_path):
     repo = tmp_path / "repo"
     (repo / "docs").mkdir(parents=True)
@@ -106,6 +115,8 @@ def test_metadata_names_the_commit_profile_and_contract(v1, tmp_path):
     (repo / "docs" / "ros2-contract.md").write_text("changed\n")
     data = recording.metadata(v1, "rover_1", repo, sim=False)
     assert data["git_dirty"] == "true" and data["contract"] == "unknown" and data["source"] == "rover"
+    assert data["firmware"] == "unknown"     # until iteration 1 publishes it (PR 134 review, F2)
+    assert recording.metadata(v1, "rover_1", repo, sim=False, firmware="1.2.0")["firmware"] == "1.2.0"
 
 
 def test_metadata_outside_git(v1, tmp_path):

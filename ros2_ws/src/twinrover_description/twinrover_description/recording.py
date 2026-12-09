@@ -46,6 +46,11 @@ def full_name(namespace, topic):
     return f"/{ns}/{topic}" if ns else f"/{topic}"
 
 
+def hidden(name):
+    """True for a hidden topic: one with a name part starting with _."""
+    return any(part.startswith("_") for part in name.split("/"))
+
+
 def topics(config, namespace):
     """The absolute topic names to record, in config order, without repeats."""
     seen = []
@@ -85,13 +90,15 @@ def file_sha256(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def metadata(profile, namespace, repo_dir, sim, firmware="none"):
+def metadata(profile, namespace, repo_dir, sim, firmware=None):
     """Key-value pairs for the recording's custom data, all strings.
 
     `firmware` is the firmware version string. The sim has none, and on the
     rover it comes from the firmware once iteration 1 publishes it
-    (firmware/README.md).
+    (firmware/README.md). Until then a rover recording says "unknown".
     """
+    if firmware is None:
+        firmware = "none" if sim else "unknown"
     commit, dirty = git_state(repo_dir)
     path = profile["profile_path"]
     return {
@@ -124,7 +131,12 @@ def command(config, namespace, out_dir, custom, sim_time=False):
         cmd += ["--max-bag-duration", str(int(config["max_bag_duration_s"]))]
     if sim_time:
         cmd += ["--use-sim-time"]
-    cmd += ["--topics", *topics(config, namespace)]
+    names = topics(config, namespace)
+    # rosbag2 drops a hidden topic, such as an action's feedback, even when
+    # --topics names it, unless hidden topics are allowed (PR 134 review, F1).
+    if any(hidden(name) for name in names):
+        cmd += ["--include-hidden-topics"]
+    cmd += ["--topics", *names]
     if custom:
         cmd += ["--custom-data", *(f"{k}={v}" for k, v in custom.items())]
     return cmd
@@ -146,7 +158,7 @@ def repo_root(start):
 # What a recording of a Nav2 drive must hold, as relative names. CI's sim job
 # checks its recording against these (ros2_ws/scripts/route_drive.sh).
 DRIVE_TOPICS = ("scan", "tf", "tf_static", "imu/data", "wheel/odom", "odometry/filtered", "map",
-                "cmd_vel/nav", "cmd_vel", "/clock")
+                "cmd_vel/nav", "cmd_vel", "/clock", "navigate_to_pose/_action/feedback")
 REQUIRED_METADATA = ("git_commit", "profile", "profile_sha256", "contract", "source")
 
 
