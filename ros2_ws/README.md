@@ -12,6 +12,23 @@ ros2 launch twinrover_bringup bringup.launch.py joint_state_publisher:=true
 
 Add `navigation:=true` to also start slam_toolbox and Nav2. It needs a profile with a lidar and a scan from the sim or the LD19. Add `use_sim_time:=true` when you run against the Unity sim or a replay, so every node follows `/clock`.
 
+### Sharing one map
+
+The rovers of a fleet localize in one saved map, so their `map` frames are the same place ([ADR 0010](../docs/adr/0010-one-saved-map-for-the-fleet.md)). First let one rover map the site: run bringup with `navigation:=true` and drive it everywhere the fleet will go. While it still runs, save its map:
+
+```bash
+scripts/save_map.sh rover_1 ~/maps/house
+```
+
+That writes `~/maps/house.posegraph` and `~/maps/house.data`. The map's origin is where `rover_1` started, with x along its heading. Copy both files to every rover, then start each one in the map with where it starts, as x,y,yaw in meters and radians:
+
+```bash
+ros2 launch twinrover_bringup bringup.launch.py navigation:=true map:=~/maps/house map_pose:=0,0,0
+ros2 launch twinrover_bringup bringup.launch.py profile:=variants/scout.yaml navigation:=true map:=~/maps/house map_pose:=0,0.44,0
+```
+
+With `map:=`, slam_toolbox runs in localization mode and doesn't change the saved map. If a rover gets lost, give it a pose estimate on its `initialpose` topic, for example with RViz's "2D Pose Estimate" tool in the rover's namespace.
+
 ## Packages
 
 | Package | Holds | Since |

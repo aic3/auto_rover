@@ -3,6 +3,12 @@
     ros2 launch twinrover_navigation navigation.launch.py
     ros2 launch twinrover_navigation navigation.launch.py profile:=variants/scout.yaml
     ros2 launch twinrover_navigation navigation.launch.py use_sim_time:=true   # with the sim
+    ros2 launch twinrover_navigation navigation.launch.py map:=~/maps/house map_pose:=1.5,-0.4,3.14
+
+With no map:=, slam_toolbox builds a new map from where the rover starts.
+With map:=, it localizes in a map that scripts/save_map.sh saved, starting
+at map_pose:= (x,y,yaw in the map), so every rover that loads the same map
+shares one map frame (ADR 0010).
 
 Bringup includes this with navigation:=true. It needs the description, the EKF
 and a scan, so run it alongside bringup, not on its own. Nav2 publishes to
@@ -12,11 +18,12 @@ cmd_vel/nav, which twist_mux and the collision monitor pass on to cmd_vel.
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import OpaqueFunction
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 from twinrover_description import launch_args
 from twinrover_navigation import params
-from twinrover_navigation.nodes import self_managed
+from twinrover_navigation.nodes import declare_map, self_managed
 
 PACKAGE = "twinrover_navigation"
 
@@ -49,18 +56,26 @@ def _launch(context):
         node = Node(package=package, executable=executable, name=name, namespace=namespace,
                     parameters=[param_file], remappings=launch_args.remaps(*remappings), respawn=True, respawn_delay=2.0)
         nodes += [node, self_managed(node, namespace, name, AFTER.get(name, ()))]
-    return launch_args.clock(context) + _slam_toolbox(namespace, param_file) + nodes
+    # Checked before anything starts, so a missing map stops the launch with its name.
+    saved = params.localization(LaunchConfiguration("map").perform(context),
+                                LaunchConfiguration("map_pose").perform(context))
+    return launch_args.clock(context) + _slam_toolbox(namespace, param_file, saved) + nodes
 
 
-def _slam_toolbox(namespace, param_file):
+def _slam_toolbox(namespace, param_file, saved):
     """slam_toolbox, brought to active by lifecycle_up.sh each time its process starts.
+
+    With a saved map, it's the localization node, which loads the map when
+    it's configured and then only tracks the rover in it.
 
     The Lyrical release throws bad_weak_ptr when it creates its bond to a
     lifecycle manager (fixed upstream in slam_toolbox#921), so it runs with
     use_lifecycle_manager: false. The costmaps wait for map -> odom.
     """
-    slam = Node(package="slam_toolbox", executable="async_slam_toolbox_node", name="slam_toolbox",
-                namespace=namespace, parameters=[param_file], remappings=launch_args.remaps(),
+    executable = "localization_slam_toolbox_node" if saved else "async_slam_toolbox_node"
+    slam = Node(package="slam_toolbox", executable=executable, name="slam_toolbox",
+                namespace=namespace, parameters=[param_file, saved] if saved else [param_file],
+                remappings=launch_args.remaps(),
                 respawn=True, respawn_delay=2.0)
     return [slam, self_managed(slam, namespace, "slam_toolbox")]
 
@@ -68,5 +83,6 @@ def _slam_toolbox(namespace, param_file):
 def generate_launch_description():
     return LaunchDescription([
         *launch_args.declare(),
+        *declare_map(),
         OpaqueFunction(function=_launch),
     ])

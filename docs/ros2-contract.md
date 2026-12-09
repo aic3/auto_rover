@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.4.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.5.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -40,6 +40,7 @@
 | `cmd_vel` | geometry_msgs/TwistStamped | Collision monitor → ESP32 | Collision monitor → Unity drive | 2.0 |
 | `odometry/filtered` | nav_msgs/Odometry | robot_localization | Same | 1.0 |
 | `map` | nav_msgs/OccupancyGrid | slam_toolbox | Same | 1.1 |
+| `initialpose` | geometry_msgs/PoseWithCovarianceStamped | An operator's pose estimate, read by slam_toolbox when the rover localizes in a saved map ([ADR 0010](adr/0010-one-saved-map-for-the-fleet.md)) | Same, or the drive scripts | 2.5 |
 | `robot_description`, `tf_static` | URDF, TF | robot_state_publisher | Same | 1.0 |
 | `tf` | TF | robot_state_publisher (wheels), robot_localization (`odom` → `base_footprint`), slam_toolbox (`map` → `odom`) | Same | 1.0, sources listed in 1.3 |
 | `gnss/fix` | sensor_msgs/NavSatFix | GNSS driver | Unity GNSS twin | 1.0, reserved for the GNSS add-on |
@@ -59,7 +60,7 @@
 | `/fleet/poses` | twinrover_interfaces/RoverPose | Every rover's `base_footprint` in the shared `map`, with its name and circumscribed radius, from each rover's `fleet_member` at 2 Hz. Each rover's costmaps mark the others from it | 2.4 |
 | `/fleet/events` | twinrover_interfaces/FleetEvent | "found object", "need help", "blocked" from the rovers, and "lost contact" and "back in contact" from the coordinator | 2.4 |
 
-Both are reliable and volatile, with a depth of 10, so a node that starts late gets no old poses or events. `/fleet/poses` only means something once every rover's `map` is the same place, which iteration 6 decides. Each `fleet_member` also publishes `fleet/peers` in its rover's namespace for that rover's costmaps. It's internal to the rover and not part of the contract.
+Both are reliable and volatile, with a depth of 10, so a node that starts late gets no old poses or events. `/fleet/poses` only means something when every rover's `map` is the same place, so the rovers of a fleet localize in one saved map ([ADR 0010](adr/0010-one-saved-map-for-the-fleet.md)). Each `fleet_member` also publishes `fleet/peers` in its rover's namespace for that rover's costmaps. It's internal to the rover and not part of the contract.
 
 ## Services and actions
 

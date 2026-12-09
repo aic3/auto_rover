@@ -40,6 +40,7 @@ topics:
   # State estimate, map and TF
   - odometry/filtered
   - map
+  - initialpose   # pose estimates in a saved map (contract 2.5)
   - tf
   - tf_static
   - robot_description

@@ -6,8 +6,9 @@ Kept apart from params.py so the parameter code and its tests don't need ROS.
 import os
 
 from ament_index_python.packages import get_package_prefix
-from launch.actions import ExecuteProcess, RegisterEventHandler
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, RegisterEventHandler
 from launch.event_handlers import OnProcessStart
+from launch.substitutions import LaunchConfiguration
 
 
 def self_managed(node, namespace, name, after=()):
@@ -36,3 +37,21 @@ def self_managed(node, namespace, name, after=()):
         on_start=lambda event, context: [
             ExecuteProcess(cmd=cmd + [str(event.pid)] + tail, output="screen")],
     ))
+
+
+MAP_ARGS = ("map", "map_pose")
+
+
+def declare_map():
+    """map:= and map_pose:=, for navigation.launch.py and for bringup, which passes them on (ADR 0010)."""
+    return [
+        DeclareLaunchArgument("map", default_value="",
+                              description="A map saved with scripts/save_map.sh, to localize in instead of building a new one"),
+        DeclareLaunchArgument("map_pose", default_value="",
+                              description="x,y,yaw where the rover starts in map:=, in meters and radians"),
+    ]
+
+
+def map_args(context):
+    """map:= and map_pose:= as they were given, for an included launch file."""
+    return {name: LaunchConfiguration(name).perform(context) for name in MAP_ARGS}

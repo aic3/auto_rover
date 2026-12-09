@@ -314,3 +314,56 @@ def test_bt_navigator_settings_from_ci_failures(v1, environment):
     assert value(nav, "/**/bt_navigator", "default_server_timeout") >= 100
     assert value(nav, "/**/bt_navigator", "navigators") == ["navigate_to_pose"]
     assert value(nav, "/**/bt_navigator", "navigate_to_pose.plugin") == "nav2_bt_navigator::NavigateToPoseNavigator"
+
+
+# Localizing in a saved map (ADR 0010).
+
+def saved_map(tmp_path, name="house"):
+    for suffix in params.MAP_SUFFIXES:
+        (tmp_path / (name + suffix)).write_text("x")
+    return tmp_path / name
+
+
+def test_no_map_builds_a_new_one():
+    assert params.localization("", "") == {}
+
+
+def test_a_map_switches_slam_toolbox_to_localization(tmp_path):
+    stem = saved_map(tmp_path)
+    assert params.localization(str(stem), "1.5, -0.4,3.14") == {
+        "mode": "localization", "map_file_name": str(stem), "map_start_pose": [1.5, -0.4, 3.14]}
+
+
+def test_the_map_may_be_named_by_its_posegraph(tmp_path):
+    stem = saved_map(tmp_path)
+    assert params.map_stem(str(stem) + ".posegraph") == str(stem)
+
+
+def test_a_relative_map_becomes_absolute(tmp_path, monkeypatch):
+    saved_map(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert params.map_stem("house") == str(tmp_path / "house")
+
+
+@pytest.mark.parametrize("suffix", params.MAP_SUFFIXES)
+def test_a_missing_map_file_is_named(tmp_path, suffix):
+    stem = saved_map(tmp_path)
+    (tmp_path / ("house" + suffix)).unlink()
+    with pytest.raises(ValueError, match=f"no {stem}{suffix}"):
+        params.localization(str(stem), "0,0,0")
+
+
+def test_a_map_needs_a_start_pose(tmp_path):
+    with pytest.raises(ValueError, match="set map_pose"):
+        params.localization(str(saved_map(tmp_path)), "")
+
+
+def test_a_start_pose_needs_a_map():
+    with pytest.raises(ValueError, match="without map:="):
+        params.localization("", "0,0,0")
+
+
+@pytest.mark.parametrize("text", ["1,2", "1,2,3,4", "a,b,c", "1,nan,0", "1,2,inf", ""])
+def test_a_bad_start_pose_is_refused(text):
+    with pytest.raises(ValueError, match="x,y,yaw"):
+        params.map_pose(text)
