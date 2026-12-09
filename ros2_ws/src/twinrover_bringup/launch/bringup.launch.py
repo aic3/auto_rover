@@ -5,9 +5,10 @@
     ros2 launch twinrover_bringup bringup.launch.py use_sim_time:=true   # with the Unity sim
 
 Config layers: config/base/*.yaml, then config/env/<environment>/*.yaml if present.
-navigation:=true adds slam_toolbox and Nav2. record:=true records the run to
-MCAP (record.launch.py), and foxglove:=true starts foxglove_bridge on port
-8765 for Foxglove's live view (foxglove/README.md). Drivers and voice are added
+navigation:=true adds slam_toolbox, Nav2 and the rover's fleet_member.
+record:=true records the run to MCAP (record.launch.py), and foxglove:=true
+starts foxglove_bridge on port 8765 for Foxglove's live view
+(foxglove/README.md). Drivers and voice are added
 per iteration (see docs/iterations.md).
 """
 
@@ -92,6 +93,14 @@ def _launch(context):
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(
                 get_package_share_directory("twinrover_navigation"), "launch", "navigation.launch.py")),
+            launch_arguments=forward.items(),
+        ))
+        # The rover's pose on /fleet/poses and the other rovers for its costmaps
+        # (issue 37). It needs the map frame and Nav2's goal status, so it comes
+        # with navigation. Alone, it publishes an empty fleet/peers.
+        actions.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(
+                get_package_share_directory("twinrover_fleet"), "launch", "member.launch.py")),
             launch_arguments=forward.items(),
         ))
     if launch_args.flag(context, "record"):

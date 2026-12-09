@@ -127,7 +127,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [ ] Write a variant profile; print and build the second rover
 - [ ] `rmw_zenoh` with routers; namespaces from profiles
 - [ ] Decide how the rovers share one `map` frame: localize in one saved map, or merge the rovers' maps ([ADR 0006](adr/0006-per-rover-tf-topics.md))
-- [ ] `twinrover_fleet`: coordinator, `/fleet/poses`, `/fleet/events`
+- [x] `twinrover_fleet`: coordinator, `/fleet/poses`, `/fleet/events` (contract 2.4). Each rover's costmaps mark the others from `/fleet/poses`. Two rovers haven't driven together yet, in the sim or for real
 - [ ] Unity spawns N rovers from profiles; Shadow mode shows the fleet
 
 **Gate:** two rovers share one map and pass each other without contact.

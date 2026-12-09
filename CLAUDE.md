@@ -22,7 +22,7 @@ Every PR we open goes through the same loop, decided by the repo owner on 2026-1
 
 ```bash
 python3 tools/check_prose.py
-(cd ros2_ws && PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test)
+(cd ros2_ws && PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation:src/twinrover_fleet pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test src/twinrover_fleet/test)
 PYTHONPATH=tools pytest -q tools
 cd ros2_ws/src/twinrover_description && PYTHONPATH=. python3 -m twinrover_description.profile --check profiles
 ```

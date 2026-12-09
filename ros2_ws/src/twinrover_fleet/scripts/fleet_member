@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""fleet_member: one rover's link to the fleet (issue 37).
+
+    ros2 run twinrover_fleet fleet_member --ros-args -r __ns:=/rover_1 -p rover:=rover_1 -p radius:=0.169
+
+At rate_hz it looks up base_footprint in map and publishes it on /fleet/poses
+as a RoverPose. It reads every rover's pose there, and publishes the others
+that it heard from in the last stale_s as points around each one's footprint
+on fleet/peers (PointCloud2, frame map), which both costmaps mark. When Nav2
+aborts a goal that no newer goal preempted, it publishes a BLOCKED event on
+/fleet/events.
+
+bringup starts it with the profile's namespace and footprint radius, and the
+TF remaps of ADR 0006, so it reads only its own rover's TF.
+"""
+
+import rclpy
+from action_msgs.msg import GoalStatusArray
+from rclpy.duration import Duration
+from rclpy.node import Node
+from rclpy.time import Time
+from sensor_msgs.msg import PointCloud2
+from sensor_msgs_py import point_cloud2
+from std_msgs.msg import Header
+from tf2_ros import Buffer, TransformException, TransformListener
+
+from twinrover_fleet.fleet import BLOCKED, AbortWatch, PeerTable, peer_points
+from twinrover_interfaces.msg import FleetEvent, RoverPose
+
+# Where the peers' points sit, in meters: inside every costmap's obstacle height band.
+POINT_Z = 0.1
+
+
+class FleetMember(Node):
+    def __init__(self):
+        super().__init__("fleet_member")
+        value = lambda name, default: self.declare_parameter(name, default).value  # noqa: E731
+        self.rover = value("rover", self.get_namespace().strip("/"))
+        self.radius = float(value("radius", 0.2))
+        spacing = float(value("point_spacing", 0.05))
+        self.table = PeerTable(self.rover, float(value("stale_s", 2.0)))
+        self.spacing = spacing
+        self.aborts = AbortWatch()
+        self.tf = Buffer()
+        self.listener = TransformListener(self.tf, self)
+        self.poses = self.create_publisher(RoverPose, "/fleet/poses", 10)
+        self.events = self.create_publisher(FleetEvent, "/fleet/events", 10)
+        self.peers = self.create_publisher(PointCloud2, "fleet/peers", 10)
+        self.create_subscription(RoverPose, "/fleet/poses", self.on_pose, 10)
+        self.create_subscription(GoalStatusArray, "navigate_to_pose/_action/status", self.on_status, 10)
+        self.create_timer(1.0 / float(value("rate_hz", 2.0)), self.tick)
+        self.warned = False
+        self.last_pose = None
+
+    def seconds(self):
+        return self.get_clock().now().nanoseconds / 1e9
+
+    def on_pose(self, msg):
+        self.table.update(msg.rover, msg.pose.position.x, msg.pose.position.y, msg.radius, self.seconds())
+
+    def on_status(self, msg):
+        statuses = [(bytes(s.goal_info.goal_id.uuid).hex(), s.status) for s in msg.status_list]
+        for gid in self.aborts.aborted(statuses):
+            event = FleetEvent(rover=self.rover, kind=BLOCKED, detail=f"Nav2 aborted goal {gid[:8]}")
+            event.header.stamp = self.get_clock().now().to_msg()
+            if self.last_pose is not None:
+                event.header.frame_id = "map"
+                event.has_position = True
+                event.position = self.last_pose.position
+            self.events.publish(event)
+            self.get_logger().warning(f"blocked: {event.detail}")
+
+    def tick(self):
+        try:
+            t = self.tf.lookup_transform("map", "base_footprint", Time(), timeout=Duration(seconds=0.0))
+        except TransformException as error:
+            if not self.warned:
+                self.get_logger().info(f"no map -> base_footprint yet, so nothing on /fleet/poses or fleet/peers: {error}")
+                self.warned = True
+            return
+        msg = RoverPose(rover=self.rover, radius=self.radius)
+        msg.header = Header(stamp=t.header.stamp, frame_id="map")
+        msg.pose.position.x = t.transform.translation.x
+        msg.pose.position.y = t.transform.translation.y
+        msg.pose.position.z = t.transform.translation.z
+        msg.pose.orientation = t.transform.rotation
+        self.last_pose = msg.pose
+        self.poses.publish(msg)
+        # The costmaps look up base_footprint, their sensor_frame, at the
+        # cloud's stamp. The stamp of the transform we just found is one TF
+        # surely has, where now() could be ahead of the newest odometry.
+        points = [(x, y, POINT_Z) for x, y in peer_points(self.table, self.seconds(), self.spacing)]
+        header = Header(stamp=t.header.stamp, frame_id="map")
+        self.peers.publish(point_cloud2.create_cloud_xyz32(header, points))
+
+
+def main():
+    rclpy.init()
+    node = FleetMember()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

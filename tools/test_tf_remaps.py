@@ -41,7 +41,7 @@ def uses_tf_remaps(call):
 def test_there_are_nodes_to_check():
     # The node calls in our launch code today. Update this when you add or
     # remove one. A lower count means the file list stopped matching.
-    assert sum(len(node_calls(path)) for path in FILES) == 10
+    assert sum(len(node_calls(path)) for path in FILES) == 12
 
 
 @pytest.mark.parametrize("path", [p for p in FILES if node_calls(p)], ids=lambda p: str(p.relative_to(ROOT)))

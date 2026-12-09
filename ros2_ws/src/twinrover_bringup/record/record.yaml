@@ -46,6 +46,9 @@ topics:
   # Sim and lab only
   - ground_truth/pose
   - /clock
+  # The fleet's topics, from every rover (contract 2.4)
+  - /fleet/poses
+  - /fleet/events
   # Nav2, not part of the contract
   - plan
   - navigate_to_pose/_action/feedback

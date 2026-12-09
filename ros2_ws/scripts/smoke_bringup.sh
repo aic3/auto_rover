@@ -136,6 +136,11 @@ if [ "$navigation" = true ]; then
     "/$namespace/follow_path|action"
     "/$namespace/compute_path_to_pose|action"
     "/$namespace/navigate_to_pose|action"
+    # fleet_member starts with navigation. With no map -> base_footprint it
+    # sends no poses, but it creates its publishers and subscription at start.
+    "/fleet/poses|publisher"
+    "/fleet/poses|subscriber"
+    "/$namespace/fleet/peers|publisher"
   )
 fi
 if [ "$sim_time" = true ]; then
