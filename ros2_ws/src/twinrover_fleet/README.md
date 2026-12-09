@@ -9,7 +9,7 @@ The fleet layer for iteration 6 ([issue 37](https://github.com/aic3/auto_rover/i
 
 `fleet/peers` is a PointCloud2 in `map`: points every 5 cm around each other rover's footprint circle, for the rovers heard from in the last 2 s. It stays inside the rover's namespace and isn't part of the contract. Both Nav2 costmaps mark it as the `fleet` source of their obstacle layer, out to 3 m from the rover, and the inflation layer keeps the rover clear of it.
 
-The obstacle layer keeps a mark until something clears it. The `fleet` source only marks, so a peer that moves on, or goes quiet for 2 s, leaves its old marks. This rover's lidar clears them when its rays cross those cells, as with any obstacle, and the behavior tree's clear-costmap recovery wipes them after a failed plan. We only mark peers within the lidar's 3 m raytrace range, so the lidar can clear what we mark. A layer that forgets old marks on its own is left for when two rovers drive together.
+The obstacle layer keeps a mark until something clears it. The `fleet` source only marks, so a peer that moves on, or goes quiet for 2 s, leaves its old marks. This rover's lidar clears them when a ray that hits something crosses those cells, as with any obstacle. A ray that hits nothing reads +Inf and clears nothing, because the scan sources leave `inf_is_valid` false, so in open ground the marks stay until the behavior tree's clear-costmap recovery wipes them after a failed plan. We only mark peers within the lidar's 3 m raytrace range, so no mark is out of the lidar's reach. A layer that forgets old marks on its own is left for when two rovers drive together.
 
 The poses only line up once every rover's `map` is the same place. How the fleet shares a map is still open in `docs/iterations.md`.
 

@@ -168,9 +168,11 @@
         # The cloud is in map, so sensor_frame puts its origin at this rover.
         # Without it the origin is map's, and the local costmap drops the whole
         # cloud once map's origin leaves its 3 m window (PR 138 review).
-        # Marking only, so a mark stays until this rover's lidar rays cross it
-        # or a clear-costmap recovery runs. The range matches the lidar's
-        # 3 m raytrace range, so we only mark peers the lidar can clear later.
+        # Marking only, so a mark stays until a lidar ray with a return
+        # crosses it or a clear-costmap recovery runs. A miss (+Inf) clears
+        # nothing, since the scan sources leave inf_is_valid false, so in open
+        # ground old marks wait for the recovery. The range matches the lidar's
+        # 3 m raytrace range, so no mark is out of the lidar's reach.
         topic: fleet/peers
         data_type: PointCloud2
         sensor_frame: base_footprint
@@ -209,9 +211,11 @@
         # The cloud is in map, so sensor_frame puts its origin at this rover.
         # Without it the origin is map's, and the local costmap drops the whole
         # cloud once map's origin leaves its 3 m window (PR 138 review).
-        # Marking only, so a mark stays until this rover's lidar rays cross it
-        # or a clear-costmap recovery runs. The range matches the lidar's
-        # 3 m raytrace range, so we only mark peers the lidar can clear later.
+        # Marking only, so a mark stays until a lidar ray with a return
+        # crosses it or a clear-costmap recovery runs. A miss (+Inf) clears
+        # nothing, since the scan sources leave inf_is_valid false, so in open
+        # ground old marks wait for the recovery. The range matches the lidar's
+        # 3 m raytrace range, so no mark is out of the lidar's reach.
         topic: fleet/peers
         data_type: PointCloud2
         sensor_frame: base_footprint
