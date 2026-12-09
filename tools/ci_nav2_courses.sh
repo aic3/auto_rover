@@ -69,7 +69,12 @@ unity_profile() {
   local profile
   profile="$(sed -n 's/^profile: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$eval_dir/gates/$1.yaml")"
   [ -n "$profile" ] && [ -f "$profiles_dir/$profile" ] || return 0
-  sed -n 's/^name: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$profiles_dir/$profile"
+  profile_name "$profiles_dir/$profile"
+}
+
+# The `name` in a profile file, plain or quoted.
+profile_name() {
+  sed -n 's/^name: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$1"
 }
 
 gate_name=""
@@ -115,7 +120,7 @@ fleet_profile="${FLEET_PROFILE:-variants/scout.yaml}"
 fleet_name=""
 if [[ " ${courses[*]} " == *_fleet\ * ]]; then
   if [[ "$fleet_profile" =~ ^[a-z0-9_/]+\.yaml$ ]] && [ -f "$profiles_dir/$fleet_profile" ]; then
-    fleet_name="$(sed -n 's/^name: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$profiles_dir/$fleet_profile")"
+    fleet_name="$(profile_name "$profiles_dir/$fleet_profile")"
   fi
   if [ -z "$fleet_name" ]; then
     echo "::error::no profile with a name at $profiles_dir/$fleet_profile for the second rover (FLEET_PROFILE)" >&2

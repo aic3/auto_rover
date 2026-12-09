@@ -141,6 +141,11 @@ for i in "${!namespaces[@]}"; do
     for other in "${logs[@]}"; do
       [ "$other" = "$log" ] || { echo "--- $other ---" >&2; cat "$other" >&2; }
     done
+    # Without the daemon, so this shows what a new participant discovers.
+    echo "--- ros2 node list --no-daemon ---" >&2
+    timeout -k 2 20 ros2 node list --no-daemon 2>&1 | grep "^/$ns/" >&2 || true
+    echo "--- ros2 service list --no-daemon, $ns planner ---" >&2
+    timeout -k 2 20 ros2 service list --no-daemon 2>&1 | grep "^/$ns/.*\(is_path_valid\|planner_server\)" >&2 || true
     report
   fi
   echo "ok  Nav2 is active on $ns after $SECONDS s"

@@ -18,6 +18,13 @@
     # Nav2's 20, goal 0 of rooms_s2 aborted once in CI run 48152555144 with
     # error 107, "Behavior Tree action client timed out waiting" (issue 131).
     default_server_timeout: 100
+    # How long each behavior tree node waits for its server to be found
+    # when the tree loads, in ms. With Nav2's 1000, scout's bt_navigator
+    # failed to load its tree 15 times, about 12 s apart, in PR 143's CI run
+    # 48403859234: "is_path_valid" was "not available after waiting for
+    # 1.00s" while the planner was active. That run had two rovers' nodes
+    # and Unity on 4 cores, so a new client's discovery can take longer.
+    wait_for_service_timeout: 10000
     # Only the navigator we use. Nav2 also loads navigate_through_poses, whose
     # tree needs the planner's compute_path_through_poses. In CI run
     # 48130579476 bt_navigator didn't find that server for 2 min, so it never
