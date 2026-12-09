@@ -13,4 +13,30 @@ The obstacle layer keeps a mark until something clears it. The `fleet` source on
 
 The poses only line up once every rover's `map` is the same place. How the fleet shares a map is still open in `docs/iterations.md`.
 
-The rules live in `twinrover_fleet/fleet.py`, so `test/test_fleet.py` checks them without ROS. Every number in `config/fleet.yaml` is proposed until two rovers drive together.
+## Running the fleet on Zenoh
+
+The fleet runs on `rmw_zenoh_cpp` ([issue 36](https://github.com/aic3/auto_rover/issues/36)), as `docs/design.md` plans. Every host runs one Zenoh router before its ROS nodes start. A host's nodes connect to their own router on `tcp/localhost:7447`, and each rover's router connects to the base station's, so nothing depends on DDS multicast over Wi-Fi.
+
+On the base station:
+
+```bash
+export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+ros2 launch twinrover_fleet router.launch.py
+ros2 launch twinrover_fleet coordinator.launch.py
+```
+
+On each rover, with `base.local` standing for the base station's name or address:
+
+```bash
+export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+ros2 launch twinrover_fleet router.launch.py connect:=tcp/base.local:7447
+ros2 launch twinrover_bringup bringup.launch.py profile:=<profile> navigation:=true
+```
+
+Set `RMW_IMPLEMENTATION` in every shell that runs a ROS command, `ros2 topic` included. `listen` and `connect` take comma-separated endpoints, and a bare host means `tcp/HOST:7447`. `twinrover_fleet/zenoh.py` checks them and builds the router's `ZENOH_CONFIG_OVERRIDE`. Each rover's topics stay under its profile's namespace, so the rovers' topics never collide.
+
+`scripts/smoke_zenoh.sh` runs the bringup smoke test with the launched nodes on one router and the checks on a second router that the first connects to, and CI runs it for `twinrover_v1.yaml` with Nav2. We haven't run two routers over Wi-Fi yet, so the router layout is proposed until the second rover drives.
+
+## Tests
+
+The rules live in `twinrover_fleet/fleet.py`, so `test/test_fleet.py` checks them without ROS. `test/test_zenoh.py` checks the router settings. Every number in `config/fleet.yaml` is proposed until two rovers drive together.
