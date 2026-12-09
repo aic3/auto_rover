@@ -126,8 +126,8 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 
 - [ ] Write a variant profile; print and build the second rover
 - [x] `rmw_zenoh` with routers; namespaces from profiles: `router.launch.py`, one router per host, and CI's smoke test across two routers. Not yet run over Wi-Fi
-- [x] Decide how the rovers share one `map` frame: every rover localizes in one saved map ([ADR 0010](adr/0010-one-saved-map-for-the-fleet.md)), with bringup's `map:=` and `map_pose:=` and `scripts/save_map.sh`. Not yet driven with two rovers
-- [x] `twinrover_fleet`: coordinator, `/fleet/poses`, `/fleet/events` (contract 2.4). Each rover's costmaps mark the others from `/fleet/poses`. Two rovers haven't driven together yet, in the sim or for real
+- [x] Decide how the rovers share one `map` frame: every rover localizes in one saved map ([ADR 0010](adr/0010-one-saved-map-for-the-fleet.md)), with bringup's `map:=` and `map_pose:=` and `scripts/save_map.sh`. CI's sim job drives two rovers in a saved map of `clutter_s1` (`scripts/fleet_drive.sh`). Not yet tried on hardware
+- [x] `twinrover_fleet`: coordinator, `/fleet/poses`, `/fleet/events` (contract 2.4). Each rover's costmaps mark the others from `/fleet/poses`. In the sim, `rover_1` drives `clutter_s1` with `scout` standing beside the start. Two rovers haven't driven together for real, or both moving at once
 - [ ] Unity spawns N rovers from profiles; Shadow mode shows the fleet
 
 **Gate:** two rovers share one map and pass each other without contact.
