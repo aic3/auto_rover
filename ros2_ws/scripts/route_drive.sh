@@ -29,6 +29,9 @@ course="${1:?usage: route_drive.sh COURSE OUT_DIR}"
 out="${2:?usage: route_drive.sh COURSE OUT_DIR}"
 mkdir -p "$out"
 rm -f "$out/done" "$out/stop"
+# ros2 bag record won't start in a folder that exists, and the check would
+# then read the last run's bag.
+rm -rf "$out/bag"
 
 # report() and crash_report() in smoke_lib.sh read these.
 profile="($course)"
