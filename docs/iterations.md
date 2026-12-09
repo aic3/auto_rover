@@ -135,7 +135,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 
 - [ ] Enclosure for the MK3; ASA and TPU tolerance coupons
 - [ ] Reprint exposed parts in ASA; print P03 gasket, P13 glands, P22 seal, P10 hood
-- [ ] Outdoor overlay without GNSS: slam_toolbox outdoor map, local EKF, lower speed limits, IMU tilt limits; `twinrover_v1_outdoor.yaml`
+- [x] Outdoor overlay without GNSS: slam_toolbox outdoor map, local EKF, lower speed limits, IMU tilt limits; `twinrover_v1_outdoor.yaml`. The outdoor values are proposed until the rover drives a yard
 - [ ] Unity terrain worlds with walls and fences in lidar range; sun-degraded ToF
 - [ ] Splash test with a garden hose spray; inspect inside the tub
 

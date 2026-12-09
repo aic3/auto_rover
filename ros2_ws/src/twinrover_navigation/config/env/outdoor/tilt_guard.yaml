@@ -1,0 +1,8 @@
+# Outdoors (iteration 7): a 2D lidar can't see slopes, so the IMU's tilt is
+# the guard (design.md, "Indoor and outdoor"). 20° is about a 36 % grade,
+# steeper than a yard should need. Proposed until iteration 7 drives real
+# slopes.
+/**/tilt_guard:
+  ros__parameters:
+    max_tilt_deg: 20.0
+    clear_tilt_deg: 15.0

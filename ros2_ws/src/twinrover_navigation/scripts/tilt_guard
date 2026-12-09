@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""tilt_guard: publish tilt_lock from imu/data (twinrover_navigation/tilt.py has the rule).
+
+    ros2 run twinrover_navigation tilt_guard --ros-args -r __ns:=/rover_1 -p max_tilt_deg:=20.0
+
+Publishes std_msgs/Bool on tilt_lock at 10 Hz, true while driving is locked,
+for twist_mux's tilt lock. Logs each change, with the reason.
+"""
+
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Imu
+from std_msgs.msg import Bool
+
+from twinrover_navigation.tilt import TiltLatch, tilt_deg
+
+
+class TiltGuard(Node):
+    def __init__(self):
+        super().__init__("tilt_guard")
+        value = lambda name, default: self.declare_parameter(name, default).value  # noqa: E731
+        self.latch = TiltLatch(value("max_tilt_deg", 30.0), value("clear_tilt_deg", 25.0),
+                               value("clear_hold_s", 1.0), value("imu_timeout_s", 0.5))
+        self.lock = self.create_publisher(Bool, "tilt_lock", 10)
+        self.create_subscription(Imu, "imu/data", self.on_imu, qos_profile_sensor_data)
+        self.create_timer(0.1, self.publish)
+        self.last_reason = None
+
+    def now(self):
+        return self.get_clock().now().nanoseconds / 1e9
+
+    def on_imu(self, msg):
+        q = msg.orientation
+        try:
+            tilt = tilt_deg(q.x, q.y, q.z, q.w)
+        except ValueError:
+            return    # an all-zero orientation means the IMU doesn't report one yet
+        self.latch.reading(tilt, self.now())
+
+    def publish(self):
+        reason = self.latch.reason(self.now())
+        if reason != self.last_reason and (reason is None) != (self.last_reason is None):
+            if reason is None:
+                self.get_logger().info("tilt lock off: level again")
+            else:
+                self.get_logger().warn(f"tilt lock on: {reason}")
+        self.last_reason = reason
+        self.lock.publish(Bool(data=reason is not None))
+
+
+def main():
+    rclpy.init()
+    node = TiltGuard()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

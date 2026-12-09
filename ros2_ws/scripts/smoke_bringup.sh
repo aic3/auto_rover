@@ -109,6 +109,11 @@ checks=(
   "/$namespace/cmd_vel|TwistStamped"
   "/$namespace/ekf_filter_node|active"
   "/$namespace/collision_monitor|active"
+  # The tilt guard publishes tilt_lock and twist_mux's tilt lock reads it.
+  # Every profile has an IMU. With no IMU running here, the lock is on, which
+  # blocks Nav2 but not the teleop command the header check below sends.
+  "/$namespace/tilt_lock|publisher"
+  "/$namespace/tilt_lock|subscriber"
 )
 if [ "$navigation" = true ]; then
   # The controller and planner servers' lifecycle services block while their

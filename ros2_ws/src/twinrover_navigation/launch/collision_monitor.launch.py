@@ -1,10 +1,13 @@
-"""Start the collision monitor for one rover: cmd_vel_mux in, cmd_vel out.
+"""Start the collision monitor for one rover (cmd_vel_mux in, cmd_vel out), and the tilt guard.
 
     ros2 launch twinrover_navigation collision_monitor.launch.py
     ros2 launch twinrover_navigation collision_monitor.launch.py profile:=variants/scout.yaml
     ros2 launch twinrover_navigation collision_monitor.launch.py use_sim_time:=true   # with the sim
 
-Bringup includes this, so you only run it by hand to test it alone.
+Bringup includes this, so you only run it by hand to test it alone. The tilt
+guard publishes tilt_lock for twist_mux from imu/data (config/base/tilt_guard.yaml).
+A profile with no enabled IMU gets no tilt guard, so tilt_lock stays unset and
+twist_mux doesn't lock.
 """
 
 from ament_index_python.packages import get_package_share_directory
@@ -43,7 +46,12 @@ def _launch(context):
     # transition once and waits for the reply, and a reply lost while DDS
     # discovery catches up left the monitor inactive with every command
     # dropped. lifecycle_up.sh retries with a 5 s timeout until it's active.
-    return warnings + [monitor, self_managed(monitor, namespace, "collision_monitor")]
+    actions = warnings + [monitor, self_managed(monitor, namespace, "collision_monitor")]
+    if "imu" in profile["enabled_sensors"]:
+        tilt_files = config_layers(get_package_share_directory(PACKAGE), "tilt_guard.yaml", profile["environment"])
+        actions.append(Node(package=PACKAGE, executable="tilt_guard", name="tilt_guard", namespace=namespace,
+                            parameters=tilt_files, remappings=launch_args.remaps(), respawn=True, respawn_delay=2.0))
+    return actions
 
 
 def generate_launch_description():

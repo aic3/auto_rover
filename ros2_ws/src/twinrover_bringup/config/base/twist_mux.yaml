@@ -28,3 +28,7 @@
         topic: e_stop              # std_msgs/Bool; true blocks everything below 255
         timeout: 0.0
         priority: 255
+      tilt:
+        topic: tilt_lock           # std_msgs/Bool from tilt_guard; true blocks voice, nav and policy
+        timeout: 0.0               # tilt_guard itself locks when the IMU goes quiet
+        priority: 90               # below teleop (100), so a person can drive back to level ground

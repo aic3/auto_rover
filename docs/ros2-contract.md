@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.2.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.3.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -36,6 +36,7 @@
 | `e_stop` | std_msgs/Bool | ESP32 (hardware + RC) | Unity console | 1.0 |
 | `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/TwistStamped | Command sources | Same | 2.0 |
 | `cmd_vel_mux` | geometry_msgs/TwistStamped | twist_mux output | Same | 2.0 |
+| `tilt_lock` | std_msgs/Bool | `tilt_guard` from `imu/data`: true while the rover leans past its limit or the IMU is silent. twist_mux's tilt lock then blocks voice, Nav2 and the policy, not teleop | Same | 2.3 |
 | `cmd_vel` | geometry_msgs/TwistStamped | Collision monitor → ESP32 | Collision monitor → Unity drive | 2.0 |
 | `odometry/filtered` | nav_msgs/Odometry | robot_localization | Same | 1.0 |
 | `map` | nav_msgs/OccupancyGrid | slam_toolbox | Same | 1.1 |

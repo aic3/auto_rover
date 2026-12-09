@@ -1,0 +1,11 @@
+# Outdoors (iteration 7): a yard or patio is bigger than a room, and walls,
+# fences and buildings are farther apart, so slam_toolbox looks for loop
+# closures farther out and updates the map less often. The laser range still
+# comes from the profile (12 m for the LD19). Every value here is proposed
+# until iteration 7 maps a real yard.
+/**/slam_toolbox:
+  ros__parameters:
+    minimum_travel_distance: 0.3    # m between scans that update the map, 0.2 indoors
+    map_update_interval: 3.0        # s, 2.0 indoors
+    loop_search_maximum_distance: 6.0   # m, slam_toolbox's default is 3.0
+    loop_match_minimum_chain_size: 10   # scans, the default, written out so the outdoor value is plain
