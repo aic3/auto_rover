@@ -12,13 +12,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "ros2_ws" / "scripts" / "save_map.sh"
 
 # Logs its arguments, then writes the two files the request names unless
-# FAKE_NO_FILES is set, or exits 1 if FAKE_FAIL is set.
+# FAKE_NO_FILES is set, or exits 1 if FAKE_FAIL is set. It answers with
+# FAKE_RESULT, 0 by default.
 FAKE_ROS2 = r"""#!/bin/bash
 printf '%s\n' "$@" > "$FAKE_LOG"
 [ -n "${FAKE_FAIL:-}" ] && exit 1
 file=$(printf %s "$5" | sed -E "s/^\{filename: '(.*)'\}$/\1/")
-if [ -z "${FAKE_NO_FILES:-}" ]; then echo graph > "$file.posegraph"; echo data > "$file.data"; fi
-echo "response: slam_toolbox.srv.SerializePoseGraph_Response(result=0)"
+if [ -z "${FAKE_NO_FILES:-}" ]; then sleep 0.01; echo graph > "$file.posegraph"; echo data > "$file.data"; fi
+echo "response: slam_toolbox.srv.SerializePoseGraph_Response(result=${FAKE_RESULT:-0})"
 """
 
 
@@ -53,8 +54,29 @@ def test_no_answer_says_what_to_check(tmp_path):
 def test_missing_files_fail_with_the_reply(tmp_path):
     result = run(tmp_path, "rover_1", "house", FAKE_NO_FILES="1")
     assert result.returncode == 1
-    assert "house.posegraph is missing or empty" in result.stderr
+    assert "house.posegraph is missing, empty or older than this save" in result.stderr
     assert "result=0" in result.stderr
+
+
+def test_an_old_map_left_by_a_failed_save_fails(tmp_path):
+    # The service says it couldn't write, and last week's files are still there.
+    for suffix in (".posegraph", ".data"):
+        old = tmp_path / ("house" + suffix)
+        old.write_text("old")
+        os.utime(old, (1_000_000, 1_000_000))
+    result = run(tmp_path, "rover_1", "house", FAKE_NO_FILES="1", FAKE_RESULT="255")
+    assert result.returncode == 1
+    assert "didn't save the map" in result.stderr
+
+
+def test_old_files_with_a_success_reply_still_fail(tmp_path):
+    for suffix in (".posegraph", ".data"):
+        old = tmp_path / ("house" + suffix)
+        old.write_text("old")
+        os.utime(old, (1_000_000, 1_000_000))
+    result = run(tmp_path, "rover_1", "house", FAKE_NO_FILES="1")
+    assert result.returncode == 1
+    assert "older than this save" in result.stderr
 
 
 def test_bad_arguments_print_usage(tmp_path):

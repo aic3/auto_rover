@@ -66,7 +66,12 @@ def _slam_toolbox(namespace, param_file, saved):
     """slam_toolbox, brought to active by lifecycle_up.sh each time its process starts.
 
     With a saved map, it's the localization node, which loads the map when
-    it's configured and then only tracks the rover in it.
+    it's configured and then only tracks the rover in it. That one doesn't
+    respawn: a new process would load the map again at the launch's
+    map_pose, wherever the rover is by then, lock onto the wrong spot, and
+    send a wrong pose to the fleet. With no slam_toolbox, map -> odom stops,
+    so Nav2 stops and the fleet coordinator reports the rover lost
+    (PR 142 review, F3).
 
     The Lyrical release throws bad_weak_ptr when it creates its bond to a
     lifecycle manager (fixed upstream in slam_toolbox#921), so it runs with
@@ -76,7 +81,7 @@ def _slam_toolbox(namespace, param_file, saved):
     slam = Node(package="slam_toolbox", executable=executable, name="slam_toolbox",
                 namespace=namespace, parameters=[param_file, saved] if saved else [param_file],
                 remappings=launch_args.remaps(),
-                respawn=True, respawn_delay=2.0)
+                respawn=not saved, respawn_delay=2.0)
     return [slam, self_managed(slam, namespace, "slam_toolbox")]
 
 

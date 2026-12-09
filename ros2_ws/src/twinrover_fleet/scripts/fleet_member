@@ -24,7 +24,7 @@ from sensor_msgs_py import point_cloud2
 from std_msgs.msg import Header
 from tf2_ros import Buffer, TransformException, TransformListener
 
-from twinrover_fleet.fleet import BLOCKED, AbortWatch, PeerTable, peer_points
+from twinrover_fleet.fleet import BLOCKED, AbortWatch, PeerTable, fresh, peer_points
 from twinrover_interfaces.msg import FleetEvent, RoverPose
 
 # Where the peers' points sit, in meters: inside every costmap's obstacle height band.
@@ -50,6 +50,7 @@ class FleetMember(Node):
         self.create_subscription(GoalStatusArray, "navigate_to_pose/_action/status", self.on_status, 10)
         self.create_timer(1.0 / float(value("rate_hz", 2.0)), self.tick)
         self.warned = False
+        self.stale_warned = False
         self.last_pose = None
 
     def seconds(self):
@@ -78,6 +79,14 @@ class FleetMember(Node):
                 self.get_logger().info(f"no map -> base_footprint yet, so nothing on /fleet/poses or fleet/peers: {error}")
                 self.warned = True
             return
+        stamp, now = Time.from_msg(t.header.stamp).nanoseconds / 1e9, self.seconds()
+        if not fresh(stamp, now, self.table.stale_s):
+            if not self.stale_warned:
+                self.get_logger().warning(f"map -> base_footprint is {now - stamp:.1f} s old, so nothing on "
+                                          "/fleet/poses or fleet/peers until slam_toolbox localizes again")
+                self.stale_warned = True
+            return
+        self.stale_warned = False
         msg = RoverPose(rover=self.rover, radius=self.radius)
         msg.header = Header(stamp=t.header.stamp, frame_id="map")
         msg.pose.position.x = t.transform.translation.x

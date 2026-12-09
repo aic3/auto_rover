@@ -91,7 +91,12 @@ def _launch(context):
     # clock() comes first, so use_sim_time reaches every node here and in the included files.
     actions = [*launch_args.clock(context), description, ekf,
                self_managed(ekf, namespace, "ekf_filter_node"), mux, safety]
-    if launch_args.flag(context, "navigation"):
+    navigation = launch_args.flag(context, "navigation")
+    given = [f"{name}:=" for name, value in map_args(context).items() if value]
+    if given and not navigation:
+        # Only slam_toolbox reads them (PR 142 review, F5).
+        raise ValueError(f"{' and '.join(given)} need navigation:=true, which starts slam_toolbox")
+    if navigation:
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(
                 get_package_share_directory("twinrover_navigation"), "launch", "navigation.launch.py")),

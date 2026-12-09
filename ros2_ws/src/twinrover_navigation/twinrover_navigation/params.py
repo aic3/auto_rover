@@ -238,6 +238,9 @@ def localization(map_path, pose_text):
         return {}
     if not pose_text:
         raise ValueError(f"map {map_path}: set map_pose:=x,y,yaw, where the rover starts in the map")
+    # The executable picks the mode, and slam_toolbox's code doesn't read
+    # `mode`. We set it anyway, so the parameters say what the node does
+    # (PR 142 review, F4).
     return {"mode": "localization", "map_file_name": map_stem(map_path), "map_start_pose": map_pose(pose_text)}
 
 

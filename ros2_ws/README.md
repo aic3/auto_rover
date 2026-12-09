@@ -14,7 +14,7 @@ Add `navigation:=true` to also start slam_toolbox and Nav2. It needs a profile w
 
 ### Sharing one map
 
-The rovers of a fleet localize in one saved map, so their `map` frames are the same place ([ADR 0010](../docs/adr/0010-one-saved-map-for-the-fleet.md)). First let one rover map the site: run bringup with `navigation:=true` and drive it everywhere the fleet will go. While it still runs, save its map:
+The rovers of a fleet localize in one saved map, so their `map` frames are the same place ([ADR 0010](../docs/adr/0010-one-saved-map-for-the-fleet.md)). First let one rover map the site: run bringup with `navigation:=true` and drive it everywhere the fleet will go. While it still runs, save its map, on the machine where that rover's slam_toolbox runs, since that's where the files are written:
 
 ```bash
 scripts/save_map.sh rover_1 ~/maps/house
@@ -27,7 +27,7 @@ ros2 launch twinrover_bringup bringup.launch.py navigation:=true map:=~/maps/hou
 ros2 launch twinrover_bringup bringup.launch.py profile:=variants/scout.yaml navigation:=true map:=~/maps/house map_pose:=0,0.44,0
 ```
 
-With `map:=`, slam_toolbox runs in localization mode and doesn't change the saved map. If a rover gets lost, give it a pose estimate on its `initialpose` topic, for example with RViz's "2D Pose Estimate" tool in the rover's namespace.
+With `map:=`, slam_toolbox runs in localization mode and doesn't change the saved map. If a rover gets lost, give it a pose estimate on its `initialpose` topic, for example with RViz's "2D Pose Estimate" tool in the rover's namespace. In this mode slam_toolbox doesn't respawn after a crash, so the rover stops and drops off `/fleet/poses` until you restart navigation with its pose. `map:=` and `map_pose:=` need `navigation:=true`.
 
 ## Packages
 
