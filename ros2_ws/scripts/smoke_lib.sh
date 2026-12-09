@@ -95,10 +95,11 @@ check_ok() {
     # As for topics below, the daemon's graph can miss an action server for
     # the whole wait. In CI runs on PR 138 and PR 140, a planner and a
     # controller that had configured, and so created their actions, were
-    # missing from the daemon's list for 90 s. `ros2 action list` has no
-    # --no-daemon, but `ros2 action info` does.
-    info="$(timeout -k 2 10 ros2 action info "$1" --no-daemon 2>/dev/null || true)"
-    grep -Eq '^Action servers:[[:space:]]*[1-9]' <<<"$info"
+    # missing from the daemon's list for 90 s. Neither `ros2 action list` nor
+    # `ros2 action info` takes --no-daemon on lyrical (job 148063558929), so
+    # look for the server's own status publisher on the hidden topic instead.
+    info="$(timeout -k 2 10 ros2 topic info "$1/_action/status" --no-daemon 2>/dev/null || true)"
+    grep -Eq '^[[:space:]]*Publisher count:[[:space:]]*[1-9]' <<<"$info"
     return
   fi
   case "$2" in
@@ -168,8 +169,8 @@ report() {
         echo "--- ros2 param get $name use_sim_time, through the daemon ---" >&2; timeout -k 2 10 ros2 param get "$name" use_sim_time >&2 || true ;;
       action)
         # An action isn't a topic, so `ros2 topic info` would only say it's unknown.
-        echo "--- ros2 action info $name --no-daemon ---" >&2; timeout -k 2 10 ros2 action info "$name" --no-daemon >&2 || true
-        echo "--- ros2 action info $name, through the daemon ---" >&2; timeout -k 2 10 ros2 action info "$name" >&2 || true ;;
+        echo "--- ros2 action info $name ---" >&2; timeout -k 2 10 ros2 action info "$name" >&2 || true
+        echo "--- ros2 topic info $name/_action/status --no-daemon ---" >&2; timeout -k 2 10 ros2 topic info "$name/_action/status" --no-daemon >&2 || true ;;
       *)
         echo "--- ros2 topic info $name --no-daemon ---" >&2; timeout -k 2 10 ros2 topic info "$name" --no-daemon >&2 || true
         echo "--- ros2 topic info $name, through the daemon ---" >&2; timeout -k 2 10 ros2 topic info "$name" >&2 || true ;;

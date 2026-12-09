@@ -100,20 +100,17 @@ def test_the_sim_time_check_asks_directly_only_when_the_daemon_misses_the_node(t
     assert result.stdout.strip() == "fail"
 
 
-ACTION = "Action: /r/follow_path\nAction clients: 0\nAction servers: {}\n"
-
-
 def test_an_action_check_asks_directly_when_the_daemon_misses_the_action(tmp_path):
     # CI runs on PR 138 (job 148041791902) and PR 140 (job 148060244728): a
     # configured server's action was missing from the daemon's list for 90 s.
-    answers = {"action list": "/r/navigate_to_pose\n", "action info /r/follow_path --no-daemon": ACTION.format(1)}
+    answers = {"action list": "/r/navigate_to_pose\n", "topic info /r/follow_path/_action/status --no-daemon": TOPIC.format(1, 0)}
     result = run(tmp_path, 'if check_ok /r/follow_path action; then echo pass; else echo fail; fi', answers)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "pass"
 
 
 def test_an_action_check_fails_when_neither_answer_has_a_server(tmp_path):
-    answers = {"action list": "/r/navigate_to_pose\n", "action info /r/follow_path --no-daemon": ACTION.format(0)}
+    answers = {"action list": "/r/navigate_to_pose\n", "topic info /r/follow_path/_action/status --no-daemon": TOPIC.format(0, 1)}
     result = run(tmp_path, 'if check_ok /r/follow_path action; then echo pass; else echo fail; fi', answers)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "fail"
@@ -175,13 +172,15 @@ def test_report_shows_action_details_for_a_missing_action(tmp_path):
     assert "/r/follow_path is not an action server" in err
     assert "/r/bt is not configured" in err
     assert err.count("--- actions ---") == 1
-    assert "--- ros2 action info /r/follow_path --no-daemon ---" in err
-    assert "--- ros2 action info /r/follow_path, through the daemon ---" in err
-    assert "--- ros2 action info /r/navigate_to_pose --no-daemon ---" in err
+    assert "--- ros2 action info /r/follow_path ---" in err
+    assert "--- ros2 topic info /r/follow_path/_action/status --no-daemon ---" in err
+    assert "--- ros2 action info /r/navigate_to_pose ---" in err
     assert "--- ros2 lifecycle get /r/bt --no-daemon ---" in err
     assert "--- ros2 lifecycle get /r/bt, through the daemon ---" in err
     assert "--- ros2 lifecycle get /r/ekf --no-daemon ---" in err
-    assert "ros2 topic info" not in err
+    # An action isn't a topic, so only its server's status topic gets a topic info.
+    assert "ros2 topic info /r/follow_path " not in err
+    assert "ros2 topic info /r/navigate_to_pose " not in err
     assert err.rstrip().endswith("launch log text")
     assert "clock log" not in err
 
