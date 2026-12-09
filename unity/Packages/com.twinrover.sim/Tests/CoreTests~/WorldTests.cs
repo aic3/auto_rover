@@ -254,11 +254,14 @@ public class CourseTests
     }
 
     [Fact]
-    public void HillsAddUpWhereTheyOverlap()
+    public void OverlappingHillsAreRefused()
     {
-        var course = Course.FromJson(WithExtra(@"""terrain"": {""hills"": [
-            {""x"": 2, ""y"": 1.5, ""radius"": 1.0, ""height"": 0.05}, {""x"": 2.5, ""y"": 1.5, ""radius"": 1.0, ""height"": 0.05}]}"));
-        Assert.Equal(2 * 0.05 * (1 + Math.Cos(Math.PI / 4)) / 2, course.GroundHeight(2.25, 1.5), 12);
+        var e = Assert.Throws<CourseException>(() => Course.FromJson(WithExtra(@"""terrain"": {""hills"": [
+            {""x"": 2, ""y"": 1.5, ""radius"": 1.0, ""height"": 0.1}, {""x"": 2.5, ""y"": 1.5, ""radius"": 1.0, ""height"": 0.1}]}")));
+        Assert.Contains("hill 1 overlaps hill 0", e.Message);
+        // Touching is fine.
+        Course.FromJson(WithExtra(@"""terrain"": {""hills"": [
+            {""x"": 1, ""y"": 1.5, ""radius"": 0.9, ""height"": 0.1}, {""x"": 2.9, ""y"": 1.5, ""radius"": 1.0, ""height"": 0.1}]}"));
     }
 
     [Fact]
@@ -393,6 +396,24 @@ public class TerrainMeshTests
             Vector3d a = mesh.Vertices[mesh.Triangles[t]], b = mesh.Vertices[mesh.Triangles[t + 1]], c = mesh.Vertices[mesh.Triangles[t + 2]];
             var normalZ = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
             Assert.True(normalZ > 0, $"triangle {t / 3} faces down");
+        }
+    }
+
+    [Fact]
+    public void UnityTrianglesFaceUpAfterTheAxesChange()
+    {
+        // Unity's front faces wind clockwise as seen from the front, so for the
+        // ground to face up, Vector3.Cross(b - a, c - a) must point up (Unity's y).
+        // Vector3.Cross is the usual component formula, written out below.
+        var mesh = TerrainMesh.Build(Course.FromJson(Hilly), margin: 1, step: 0.25);
+        var unity = mesh.Vertices.Select(v => RosFrames.ToUnity(v)).ToArray();
+        var tris = mesh.UnityTriangles();
+        Assert.Equal(mesh.Triangles.Length, tris.Length);
+        for (var t = 0; t < tris.Length; t += 3)
+        {
+            var (a, b, c) = (unity[tris[t]], unity[tris[t + 1]], unity[tris[t + 2]]);
+            var crossY = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+            Assert.True(crossY > 0, $"triangle {t / 3} faces down in Unity");
         }
     }
 

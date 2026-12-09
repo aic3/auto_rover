@@ -204,6 +204,14 @@ namespace TwinRover.Sim.Core.World
                         reader.Inside(label, "y", y, "y");
                         if (hill.SlopeDeg > MaxHillSlopeDeg)
                             throw new CourseException($"{course.Name}: {label}: {hill.SlopeDeg:F1} deg steep, more than {MaxHillSlopeDeg}");
+                        // Overlapping slopes would add up past the limit. Touching is fine.
+                        for (var j = 0; j < course.hills.Count; j++)
+                        {
+                            var other = course.hills[j];
+                            double dx = hill.X - other.X, dy = hill.Y - other.Y;
+                            if (Math.Sqrt(dx * dx + dy * dy) < hill.Radius + other.Radius)
+                                throw new CourseException($"{course.Name}: {label} overlaps hill {j}");
+                        }
                         course.hills.Add(hill);
                     }
                 }

@@ -94,7 +94,7 @@ def test_one_course_passes(tmp_path):
     assert "<details><summary>clutter_s1</summary>" in summary
     assert (tmp_path / "out/clutter_s1/stop").exists()
     unity = [c for c in calls if "unity-editor" in c]
-    assert len(unity) == 1 and "TWINROVER_ROUTE_TIMEOUT_S=900" in unity[0]
+    assert len(unity) == 1 and "TWINROVER_ROUTE_TIMEOUT_S=1200" in unity[0]
 
 
 def test_gate_drives_every_course_and_scores_it(tmp_path):

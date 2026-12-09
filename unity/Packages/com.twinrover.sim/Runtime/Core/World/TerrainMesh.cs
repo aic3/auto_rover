@@ -6,8 +6,8 @@
 // every `step` meters or less, at Course.GroundHeight. Vertices are in the
 // course frame (ROS: x forward, y left, z up). Each triangle winds
 // counterclockwise seen from above, so its normal points up in ROS. Converting
-// to Unity's left-handed axes flips that, so the world builder reverses each
-// triangle's order to keep the faces up.
+// to Unity's left-handed axes flips that, so the world builder takes
+// UnityTriangles, with each triangle's order reversed, to keep the faces up.
 using System;
 using System.Collections.Generic;
 
@@ -53,6 +53,19 @@ namespace TwinRover.Sim.Core.World
                 triangles.AddRange(new[] { a, b, e, a, e, d });
             }
             return new TerrainMesh(vertices, triangles.ToArray(), columns, rows);
+        }
+
+        /// <summary>Triangles for the vertices converted to Unity's axes: each one's last two indices swapped, so it still faces up.</summary>
+        public int[] UnityTriangles()
+        {
+            var reversed = new int[Triangles.Length];
+            for (var t = 0; t < reversed.Length; t += 3)
+            {
+                reversed[t] = Triangles[t];
+                reversed[t + 1] = Triangles[t + 2];
+                reversed[t + 2] = Triangles[t + 1];
+            }
+            return reversed;
         }
     }
 }

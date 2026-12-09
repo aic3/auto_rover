@@ -68,7 +68,7 @@ namespace TwinRover.Sim.Sensors
         {
             var klux = Daylight.Klux;
             if (klux <= 0) return sun = null;
-            if (sun == null || sun.Klux != klux) sun = new TofSun(klux, seed);
+            if (sun == null || sun.Klux != klux) sun = new TofSun(klux, grid.Settings, seed);
             return sun;
         }
 

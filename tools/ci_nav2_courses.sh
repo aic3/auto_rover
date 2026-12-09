@@ -20,9 +20,10 @@
 # `unity`, which builds that course. When the editor exits, it tells the ROS
 # side to stop and waits for it, so the next course gets the endpoint's port.
 #
-# Unity gives each course NAV2_COURSE_TIMEOUT_S, 900 s by default, from when
-# the scene loads: route_drive.sh's 300 s for Nav2 to come up, the gate's
-# 4 goals of 120 s each, and some room. Without it, a ROS side that never
+# Unity gives each course NAV2_COURSE_TIMEOUT_S, 1200 s by default, from when
+# the scene loads: route_drive.sh's 300 s for Nav2 to come up, 4 goals of up
+# to 180 s each (the iteration-7 gate's limit, 120 s for iteration 0), and
+# some room. Without it, a ROS side that never
 # answered would hold the seat for the test's default of 1800 s per course.
 #
 # Each course's files go to OUT_DIR/COURSE: the gate runner's run log, the ROS
@@ -51,10 +52,14 @@ gate_of() {
 
 # The Unity profile name for a gate: the `name` in its profile file, such as
 # twinrover_v1_outdoor, which names the profile's JSON in Unity's Resources.
+# Plain or quoted values both work. It prints nothing if it can't find one,
+# and the caller refuses the course then, so Unity never silently keeps its
+# default profile while ROS drives another (PR 136 review, F4).
 unity_profile() {
   local profile
-  profile="$(sed -n 's/^profile: *\([^ #]*\).*/\1/p' "$eval_dir/gates/$1.yaml")"
-  sed -n 's/^name: *\([^ #]*\).*/\1/p' "$profiles_dir/$profile"
+  profile="$(sed -n 's/^profile: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$eval_dir/gates/$1.yaml")"
+  [ -n "$profile" ] && [ -f "$profiles_dir/$profile" ] || return 0
+  sed -n 's/^name: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$profiles_dir/$profile"
 }
 
 gate_name=""
@@ -76,6 +81,10 @@ fi
 for course in "${courses[@]}"; do
   if ! [[ "$course" =~ ^[a-z0-9_]+$ ]] || [ -z "$(gate_of "$course")" ]; then
     echo "::error::no course $course in $eval_dir/courses" >&2
+    exit 2
+  fi
+  if [ -z "$(unity_profile "$(gate_of "$course")")" ]; then
+    echo "::error::no profile name for gate $(gate_of "$course") of $course" >&2
     exit 2
   fi
 done
@@ -107,7 +116,7 @@ for course in "${courses[@]}"; do
     # Unity exits with 2 when a test fails and 1 when it can't run the tests.
     docker exec -e TWINROVER_ROUTE_DIR="$dir" -e TWINROVER_ROUTE_COURSE="$course" \
       -e TWINROVER_ROUTE_PROFILE="$(unity_profile "$(gate_of "$course")")" \
-      -e TWINROVER_ROUTE_TIMEOUT_S="${NAV2_COURSE_TIMEOUT_S:-900}" unity \
+      -e TWINROVER_ROUTE_TIMEOUT_S="${NAV2_COURSE_TIMEOUT_S:-1200}" unity \
       unity-editor -batchmode -nographics \
         -projectPath unity/TwinRoverSim \
         -runTests -testPlatform PlayMode -testFilter Nav2RouteTest \

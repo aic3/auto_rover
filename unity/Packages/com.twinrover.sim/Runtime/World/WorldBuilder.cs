@@ -103,15 +103,8 @@ namespace TwinRover.Sim.World
             var terrain = TerrainMesh.Build(Course, floorMargin, terrainStep);
             var vertices = new Vector3[terrain.Vertices.Length];
             for (var i = 0; i < vertices.Length; i++) vertices[i] = terrain.Vertices[i].ToUnity();
-            // TerrainMesh winds each triangle counterclockwise from above in ROS.
-            // Unity's axes are left-handed, so reverse each one to keep it facing up.
-            var triangles = new int[terrain.Triangles.Length];
-            for (var t = 0; t < triangles.Length; t += 3)
-            {
-                triangles[t] = terrain.Triangles[t];
-                triangles[t + 1] = terrain.Triangles[t + 2];
-                triangles[t + 2] = terrain.Triangles[t + 1];
-            }
+            // Reversed for Unity's left-handed axes, so the ground faces up (TerrainMesh).
+            var triangles = terrain.UnityTriangles();
             var mesh = new Mesh { name = "Terrain " + Course.Name, indexFormat = IndexFormat.UInt32 };
             mesh.vertices = vertices;
             mesh.triangles = triangles;

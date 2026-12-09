@@ -71,7 +71,9 @@ sensors:
     xyz: [0.100, 0.049, 0.020]
     rpy: [0.0, 0.17, 0.349]
     topic: tof/left
-    params: {zones: 8, fov_deg: 45, range_max: 4.0, rate_hz: 15}
+    params: {zones: 8, fov_deg: 45, range_max: 4.0, rate_hz: 15,
+             # proposed: sunlight halves the range at 25 klux, plus noise (TofSun)
+             sun_half_range_klux: 25.0, sun_noise_per_klux_m2: 0.0002}
   tof_right:
     type: tof_imager
     model: ST VL53L5CX
@@ -80,7 +82,9 @@ sensors:
     xyz: [0.100, -0.049, 0.020]
     rpy: [0.0, 0.17, -0.349]
     topic: tof/right
-    params: {zones: 8, fov_deg: 45, range_max: 4.0, rate_hz: 15}
+    params: {zones: 8, fov_deg: 45, range_max: 4.0, rate_hz: 15,
+             # proposed: sunlight halves the range at 25 klux, plus noise (TofSun)
+             sun_half_range_klux: 25.0, sun_noise_per_klux_m2: 0.0002}
   imu:
     type: imu
     model: BNO085

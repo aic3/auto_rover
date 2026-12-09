@@ -20,17 +20,18 @@ the ROS 2 contract. Unity converts to its own axes inside its bridge folder.
       "sun": {"illuminance_klux": 60}                                            # optional
     }
 
-The robot starts at `start`.
+The robot starts at `start`. slam_toolbox puts the `map` origin at that pose,
+so the gate runner sends goals converted with `to_start_frame`.
 
 `terrain` and `sun` are for outdoor courses, and a course without them is flat
 and indoors. Each hill is a smooth bump, `height` meters tall at its center,
-that falls to 0 at `radius` as a raised cosine (`ground_height`). Hills add up
-where they overlap. A hill may be at most MAX_HILL_SLOPE_DEG steep, and the
-generator keeps hills off walls, obstacles and the start, since those stand on
-z = 0. The clearance checks ignore hills, because the rover drives over them.
-`sun` is the daylight on the course, which the ToF twin turns into lost range
-and noise. It's 0 indoors and about 100 klux in full sun. slam_toolbox puts the `map` origin at that pose,
-so the gate runner sends goals converted with `to_start_frame`.
+that falls to 0 at `radius` as a raised cosine (`ground_height`). A hill may
+be at most MAX_HILL_SLOPE_DEG steep, and hills may not overlap, since their
+slopes would add up. The generator keeps hills off walls, obstacles and the
+start, since those stand on z = 0. The clearance checks ignore hills, because
+the rover drives over them. `sun` is the daylight on the course, which the
+ToF twin turns into lost range and noise. It's 0 indoors and about 100 klux
+in full sun.
 """
 
 import json
@@ -279,6 +280,7 @@ def _check_terrain(course, good_bounds, errors):
     if not isinstance(hills, list):
         errors.append(f"terrain.hills must be a list, got {_brief(hills)}")
         return
+    good = []
     for i, hill in enumerate(hills):
         label = f"hill {i}"
         if not isinstance(hill, dict):
@@ -293,6 +295,11 @@ def _check_terrain(course, good_bounds, errors):
         if hill_slope_deg(hill) > MAX_HILL_SLOPE_DEG:
             errors.append(f"{label}: height {_show(hill['height'])} m over radius {_show(hill['radius'])} m "
                           f"is {hill_slope_deg(hill):.1f} deg steep, more than {MAX_HILL_SLOPE_DEG:g}")
+        # Touching is fine: both heights are 0 at the edge.
+        for j, other in good:
+            if math.hypot(hill["x"] - other["x"], hill["y"] - other["y"]) < hill["radius"] + other["radius"]:
+                errors.append(f"{label} overlaps hill {j}")
+        good.append((i, hill))
 
 
 def _check_sun(course, errors):

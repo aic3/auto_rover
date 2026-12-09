@@ -315,10 +315,12 @@ def test_a_hill_is_a_raised_cosine():
     assert crs.ground_height(room, 3.5, 1.5) == 0
 
 
-def test_hills_add_up_where_they_overlap():
-    hill = {"x": 2, "y": 1.5, "radius": 1.0, "height": 0.05}
-    room = open_room(terrain={"hills": [hill, dict(hill, x=2.5)]})
-    assert crs.ground_height(room, 2.25, 1.5) == pytest.approx(2 * 0.05 * (1 + math.cos(math.pi / 4)) / 2)
+def test_overlapping_hills_are_refused():
+    # Two hills just under the limit on one spot would make a slope twice as steep.
+    hill = {"x": 2, "y": 1.5, "radius": 1.0, "height": 0.1}
+    with pytest.raises(crs.CourseError, match="hill 1 overlaps hill 0"):
+        crs.validate(open_room(terrain={"hills": [hill, dict(hill, x=2.5)]}))
+    crs.validate(open_room(terrain={"hills": [dict(hill, x=1, radius=0.9), dict(hill, x=2.9, radius=1.0)]}))
 
 
 def test_slope_is_steepest_halfway_out():
