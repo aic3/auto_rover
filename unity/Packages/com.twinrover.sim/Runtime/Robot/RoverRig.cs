@@ -17,10 +17,13 @@ namespace TwinRover.Sim.Robot
 
         /// <summary>When set, every RoverRig loads this profile instead of its own, as WorldBuilder.CourseOverride does for courses. Set it before the scene loads, and set it back to null after.</summary>
         // It changes the twins' settings, not the body the URDF Importer built,
-        // so use it only for a profile with the same geometry, such as
-        // twinrover_v1_outdoor for twinrover_v1. Nothing checks that yet
-        // (PR 136 review, F7).
+        // so use it only for a profile with the same body, such as
+        // twinrover_v1_outdoor for twinrover_v1. Awake logs an error for one
+        // with another body (PR 136 review F7, PR 141 review F4).
         public static string ProfileOverride;
+
+        /// <summary>The profile for the next RoverRig to wake, which wins over ProfileOverride. The fleet spawner sets it just before it clones a rover, and Awake clears it (issue 38).</summary>
+        public static string NextProfile;
 
         public RobotProfile Profile { get; private set; }
         public IRosBridge Bridge => bridge;
@@ -28,7 +31,16 @@ namespace TwinRover.Sim.Robot
 
         void Awake()
         {
-            if (!string.IsNullOrEmpty(ProfileOverride)) profileName = ProfileOverride;
+            // The profile the scene's rover was imported with. A clone's is
+            // already checked by FleetSpawner.
+            string imported = null;
+            if (!string.IsNullOrEmpty(NextProfile)) profileName = NextProfile;
+            else if (!string.IsNullOrEmpty(ProfileOverride) && ProfileOverride != profileName)
+            {
+                imported = profileName;
+                profileName = ProfileOverride;
+            }
+            NextProfile = null;
             var json = Resources.Load<TextAsset>("TwinRover/Profiles/" + profileName);
             if (json == null)
             {
@@ -37,6 +49,12 @@ namespace TwinRover.Sim.Robot
                 return;
             }
             Profile = RobotProfile.FromJson(json.text);
+            if (imported != null)
+            {
+                var importedJson = Resources.Load<TextAsset>("TwinRover/Profiles/" + imported);
+                if (importedJson != null && !RobotProfile.FromJson(importedJson.text).SameBody(Profile))
+                    Debug.LogError($"ProfileOverride {profileName} has another body than {imported}, which {name} was imported with (geometry, mass or sensor mounts)");
+            }
             bridge = new RosTcpBridge();
 
             var clock = FindAnyObjectByType<SimClock>();

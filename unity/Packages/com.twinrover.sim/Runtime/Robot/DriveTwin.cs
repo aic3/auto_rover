@@ -124,6 +124,15 @@ namespace TwinRover.Sim.Robot
         // item 9). Unity still reports its contacts to the wheel's body.
         static void MakeRound(ArticulationBody body, double radius)
         {
+            // A fleet's clone copies the first rover's sphere, with the importer's
+            // colliders already off, so reuse it (PR 141 review, F6).
+            var existing = body.transform.Find("tire_sphere");
+            var sphere = existing != null ? existing.GetComponent<SphereCollider>() : null;
+            if (sphere != null)   // Unity's null check, which a pattern match would skip
+            {
+                sphere.radius = (float)radius;
+                return;
+            }
             var layer = body.gameObject.layer;
             foreach (var c in body.GetComponentsInChildren<Collider>())
             {

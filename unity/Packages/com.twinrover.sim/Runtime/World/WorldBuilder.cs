@@ -14,6 +14,11 @@
 // place of the box floor, and its sun goes to Daylight for the ToF twin
 // (issue 43). Walls and obstacles still stand on z = 0, which the generator
 // keeps off the hills.
+//
+// Profile names in `fleet` add more rovers, cloned from the first one and
+// started beside or behind it (FleetSpawner, issue 38). FleetOverride sets
+// them for every WorldBuilder, as CourseOverride does for the course.
+using System.Collections.Generic;
 using System.IO;
 using TwinRover.Sim.Core;
 using TwinRover.Sim.Core.World;
@@ -40,11 +45,20 @@ namespace TwinRover.Sim.World
         public float floorMargin = 1f;
         [Tooltip("The most room between the terrain mesh's vertices, in m")]
         public float terrainStep = 0.1f;
+        [Tooltip("Profile names for more rovers, cloned from the first one. Each needs the first rover's body and its own namespace, such as scout beside twinrover_v1")]
+        public string[] fleet = new string[0];
 
         public Course Course { get; private set; }
 
+        /// <summary>The rovers this builder placed: the first one, then the clones. Empty until Start has run.</summary>
+        public IReadOnlyList<RoverRig> Fleet => placed;
+        readonly List<RoverRig> placed = new List<RoverRig>();
+
         /// <summary>When set, every WorldBuilder reads this course from courseFolder instead of its own course. Set it before the scene loads, and set it back to null after.</summary>
         public static string CourseOverride;
+
+        /// <summary>When set, every WorldBuilder adds these rovers instead of its own fleet. Set it before the scene loads, and set it back to null after.</summary>
+        public static string[] FleetOverride;
 
         void Awake()
         {
@@ -75,7 +89,16 @@ namespace TwinRover.Sim.World
                 return;
             }
             Place(rover, Course.Start, Course.GroundHeight(Course.Start.X, Course.Start.Y));
-            rover.gameObject.AddComponent<GroundTruthTwin>();
+            placed.Add(rover);
+            // Clone before the first rover gets its GroundTruthTwin, so the clones don't copy it.
+            // If the spawn throws, the first rover still gets its ground truth (PR 141 review, F3).
+            var names = FleetOverride ?? fleet;
+            try
+            {
+                if (names != null && names.Length > 0)
+                    placed.AddRange(FleetSpawner.Spawn(rover, names, Course));
+            }
+            finally { rover.gameObject.AddComponent<GroundTruthTwin>(); }
         }
 
         void OnDestroy() => Daylight.Klux = 0;
@@ -152,7 +175,7 @@ namespace TwinRover.Sim.World
             return go;
         }
 
-        static void Place(RoverRig rig, Pose2d start, double ground)
+        internal static void Place(RoverRig rig, Pose2d start, double ground)
         {
             var position = new Vector3d(start.X, start.Y, ground + 0.01).ToUnity();   // 1 cm up, so the wheels settle onto the ground
             var rotation = RosFrames.FromYaw(start.Yaw).ToUnity();

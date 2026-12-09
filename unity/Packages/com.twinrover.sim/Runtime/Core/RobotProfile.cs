@@ -35,6 +35,35 @@ namespace TwinRover.Sim.Core
         public SensorSpec Sensor(string name) =>
             Sensors.TryGetValue(name, out var spec) ? spec : throw new ProfileException($"{Name}: no sensor {name}");
 
+        /// <summary>
+        /// The radius of the circle around base_link that holds the whole
+        /// footprint, in meters, as footprint() in profile.py: the tub or the
+        /// tires, whichever reaches further, each way.
+        /// </summary>
+        [JsonIgnore]
+        public double FootprintRadius
+        {
+            get
+            {
+                var g = Geometry ?? throw new ProfileException($"{Name}: no geometry");
+                var length = System.Math.Max(g.Tub?.Length ?? 0, g.Wheelbase + 2 * g.WheelRadius);
+                var width = System.Math.Max(g.Tub?.Width ?? 0, g.Track + g.WheelWidth);
+                return System.Math.Sqrt(length * length / 4 + width * width / 4);
+            }
+        }
+
+        // What the URDF is built from: the geometry, the masses, and where each
+        // enabled sensor sits. Kept as JSON from the file, so SameBody compares
+        // every key, including ones this class doesn't read.
+        [JsonIgnore] JObject body;
+
+        /// <summary>
+        /// True if the other profile builds the same URDF body, so a scene's
+        /// imported rover can run it. A fleet clones one body for every rover
+        /// (issue 38), so only rovers with the same body can share a scene.
+        /// </summary>
+        public bool SameBody(RobotProfile other) => JToken.DeepEquals(body, other.body);
+
         /// <summary>The topic a sensor publishes on, resolved under this rover's namespace.</summary>
         public string TopicFor(string sensor) => RosNames.Resolve(Namespace, Sensor(sensor).Topic);
 
@@ -77,6 +106,15 @@ namespace TwinRover.Sim.Core
             if (listed.Count != profile.EnabledSensorNames.Count || !listed.SetEquals(enabled))
                 throw new ProfileException($"{label}: enabled_sensors [{string.Join(", ", profile.EnabledSensorNames)}] " +
                                            $"doesn't match the sensors with enabled: true [{string.Join(", ", enabled.OrderBy(n => n, System.StringComparer.Ordinal))}]");
+            // Checked above: every listed sensor is an object in "sensors".
+            var mounts = new JObject();
+            foreach (var name in profile.EnabledSensorNames)
+            {
+                var sensor = (JObject)raw["sensors"][name];
+                mounts[name] = new JObject { ["type"] = sensor["type"], ["parent"] = sensor["parent"],
+                                             ["xyz"] = sensor["xyz"], ["rpy"] = sensor["rpy"] };
+            }
+            profile.body = new JObject { ["geometry"] = raw["geometry"]?.DeepClone(), ["mass"] = raw["mass"]?.DeepClone(), ["sensors"] = mounts };
             return profile;
         }
     }
@@ -84,6 +122,12 @@ namespace TwinRover.Sim.Core
     public sealed class GeometrySpec
     {
         public double WheelRadius, WheelWidth, Wheelbase, Track, GroundClearance;
+        public TubSpec Tub;
+    }
+
+    public sealed class TubSpec
+    {
+        public double Length, Width, Height;
     }
 
     public sealed class MassSpec
