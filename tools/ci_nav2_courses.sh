@@ -38,8 +38,9 @@ shift
 [ "$#" -gt 0 ] || { echo "usage: tools/ci_nav2_courses.sh OUT_DIR gate|COURSE..." >&2; exit 2; }
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
-eval_dir="$PWD/ros2_ws/src/twinrover_eval"
-profiles_dir="$PWD/ros2_ws/src/twinrover_description/profiles"
+# The tests point these at a gate and profile of their own.
+eval_dir="${NAV2_EVAL_DIR:-$PWD/ros2_ws/src/twinrover_eval}"
+profiles_dir="${NAV2_PROFILES_DIR:-$PWD/ros2_ws/src/twinrover_description/profiles}"
 # How long to wait for the ROS side to stop after Unity is done, in s.
 stop_wait="${NAV2_STOP_WAIT_S:-120}"
 

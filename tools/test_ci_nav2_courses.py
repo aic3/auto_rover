@@ -208,3 +208,31 @@ def test_a_gate_that_doesnt_exist_is_refused(tmp_path):
         result, calls = run(tmp_path, arg)
         assert result.returncode == 2, arg
         assert calls == []
+
+
+def own_gate(tmp_path, profile_line, name_line="name: rover_q"):
+    """A gate `gq` with one course, `quoted_s1`, and its profile, outside the repo."""
+    eval_dir, profiles = tmp_path / "eval", tmp_path / "profiles"
+    (eval_dir / "courses" / "gq").mkdir(parents=True)
+    (eval_dir / "gates").mkdir()
+    profiles.mkdir()
+    (eval_dir / "courses" / "gq" / "quoted_s1.json").write_text("{}")
+    (eval_dir / "gates" / "gq.yaml").write_text(f"gate: gq\n{profile_line}\n")
+    (profiles / "q.yaml").write_text(f"{name_line}\n")
+    return {"NAV2_EVAL_DIR": str(eval_dir), "NAV2_PROFILES_DIR": str(profiles)}
+
+
+def test_quoted_gate_and_profile_values_are_read(tmp_path):
+    env = own_gate(tmp_path, "profile: \"q.yaml\"   # quoted", "name: 'rover_q'")
+    result, calls = run(tmp_path, "quoted_s1", **env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert unity_env(calls, "quoted_s1")["TWINROVER_ROUTE_PROFILE"] == "rover_q"
+
+
+def test_a_course_without_a_unity_profile_is_refused(tmp_path):
+    # Unity would keep its default profile while ROS drives another (PR 136 review, F4).
+    env = own_gate(tmp_path, "profile: missing.yaml")
+    result, calls = run(tmp_path, "quoted_s1", **env)
+    assert result.returncode == 2
+    assert "no profile name for gate gq of quoted_s1" in result.stderr
+    assert calls == []
