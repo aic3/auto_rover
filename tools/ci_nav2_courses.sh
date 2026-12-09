@@ -5,12 +5,21 @@
 #   tools/ci_nav2_courses.sh OUT_DIR COURSE...
 #   tools/ci_nav2_courses.sh OUT_DIR gate
 #   tools/ci_nav2_courses.sh OUT_DIR gate:iteration7
+#   tools/ci_nav2_courses.sh OUT_DIR fleet:clutter_s1
 #
 # `gate` means every course of the iteration-0 gate, scored with score_gate at
 # the end, as on your PC (ros2_ws/src/twinrover_eval/README.md), and
 # `gate:NAME` every course of gates/NAME.yaml. A course named on its own can
 # come from any gate's folder, such as yard_s1 from courses/iteration7, and
 # Unity's rover gets that gate's profile, as the ROS side does.
+#
+# `fleet:COURSE` drives COURSE as usual and saves the rover's map, then drives
+# it again with two rovers localized in that map (ADR 0010). FLEET_PROFILE,
+# variants/scout.yaml by default, is the second rover's profile file: the ROS
+# side gets its path, and Unity gets the `name` in it, so both sides always add
+# the same rover (PR 143 review, F5). The second run is COURSE_fleet, in
+# OUT_DIR/COURSE_fleet, through ros2_ws/scripts/fleet_drive.sh, and it's
+# skipped when the first run saved no map.
 #
 # Run from the repo root. It needs two containers on the host's network, both
 # with the repo at the same path as here: `ros`, in ros2_ws with the workspace
@@ -60,7 +69,12 @@ unity_profile() {
   local profile
   profile="$(sed -n 's/^profile: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$eval_dir/gates/$1.yaml")"
   [ -n "$profile" ] && [ -f "$profiles_dir/$profile" ] || return 0
-  sed -n 's/^name: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$profiles_dir/$profile"
+  profile_name "$profiles_dir/$profile"
+}
+
+# The `name` in a profile file, plain or quoted.
+profile_name() {
+  sed -n 's/^name: *["'"'"']\{0,1\}\([^"'"'"' #]*\).*/\1/p' "$1"
 }
 
 gate_name=""
@@ -76,10 +90,20 @@ if [ "$*" = gate ] || [[ "$*" =~ ^gate:[a-z0-9_]+$ ]]; then
   [ "${#courses[@]}" -gt 0 ] || { echo "no courses in $courses_dir" >&2; exit 2; }
 else
   gate=false
-  courses=("$@")
+  courses=()
+  for arg in "$@"; do
+    if [[ "$arg" == fleet:* ]]; then
+      courses+=("${arg#fleet:}" "${arg#fleet:}_fleet")
+    else
+      courses+=("$arg")
+    fi
+  done
 fi
+# The course a run drives: a fleet run COURSE_fleet drives COURSE.
+course_of() { echo "${1%_fleet}"; }
 # A course name goes into a bash -c string, so it must be a committed course.
-for course in "${courses[@]}"; do
+for run in "${courses[@]}"; do
+  course="$(course_of "$run")"
   if ! [[ "$course" =~ ^[a-z0-9_]+$ ]] || [ -z "$(gate_of "$course")" ]; then
     echo "::error::no course $course in $eval_dir/courses" >&2
     exit 2
@@ -90,6 +114,19 @@ for course in "${courses[@]}"; do
   fi
 done
 gate_file="$eval_dir/gates/${gate_name:-iteration0}.yaml"
+# The second rover of a fleet run. Its path goes into a bash -c string, so it
+# must be a committed profile with a name Unity knows.
+fleet_profile="${FLEET_PROFILE:-variants/scout.yaml}"
+fleet_name=""
+if [[ " ${courses[*]} " == *_fleet\ * ]]; then
+  if [[ "$fleet_profile" =~ ^[a-z0-9_/]+\.yaml$ ]] && [ -f "$profiles_dir/$fleet_profile" ]; then
+    fleet_name="$(profile_name "$profiles_dir/$fleet_profile")"
+  fi
+  if [ -z "$fleet_name" ]; then
+    echo "::error::no profile with a name at $profiles_dir/$fleet_profile for the second rover (FLEET_PROFILE)" >&2
+    exit 2
+  fi
+fi
 
 summary="$out/summary.md"
 {
@@ -102,21 +139,42 @@ summary="$out/summary.md"
 failed=()
 logs=()
 domain=0
-for course in "${courses[@]}"; do
+for run in "${courses[@]}"; do
+  course="$(course_of "$run")"
   domain=$((domain + 1))
-  dir="$out/$course"
+  dir="$out/$run"
   rm -rf "$dir"
   mkdir -p "$dir"
   start=$SECONDS
-  echo "::group::$course"
+  echo "::group::$run"
+
+  # A fleet run drives in the map that its course's first run saved.
+  fleet_env=()
+  script=route_drive.sh
+  ros_cmd="scripts/route_drive.sh '$course' '$dir'"
+  if [ "$run" != "$course" ]; then
+    map="$out/$course/map/$course"
+    if [ ! -s "$map.posegraph" ]; then
+      echo "::error::$run: skipped, because $course saved no map"
+      echo "::endgroup::"
+      echo "| $run | skipped: $course saved no map | not run | 0 s |" >> "$summary"
+      failed+=("$run")
+      continue
+    fi
+    script=fleet_drive.sh
+    ros_cmd="FLEET_PROFILE='$fleet_profile' scripts/fleet_drive.sh '$course' '$map' '$dir'"
+    fleet_env=(-e TWINROVER_ROUTE_FLEET="$fleet_name")
+  elif [[ " ${courses[*]} " == *" ${course}_fleet "* ]]; then
+    ros_cmd="ROUTE_SAVE_MAP='$dir/map/$course' $ros_cmd"
+  fi
 
   # Its own ROS domain, as in the bringup smoke test (issue 116), so nothing
   # the last course left behind reaches this one.
   if docker exec -d -e ROS_DOMAIN_ID="$domain" ros bash -c \
-    "source install/setup.bash && scripts/route_drive.sh '$course' '$dir' > '$dir/route.log' 2>&1; echo \$? > '$dir/exit'"; then
+    "source install/setup.bash && $ros_cmd > '$dir/route.log' 2>&1; echo \$? > '$dir/exit'"; then
     # Unity exits with 2 when a test fails and 1 when it can't run the tests.
     docker exec -e TWINROVER_ROUTE_DIR="$dir" -e TWINROVER_ROUTE_COURSE="$course" \
-      -e TWINROVER_ROUTE_PROFILE="$(unity_profile "$(gate_of "$course")")" \
+      -e TWINROVER_ROUTE_PROFILE="$(unity_profile "$(gate_of "$course")")" "${fleet_env[@]}" \
       -e TWINROVER_ROUTE_TIMEOUT_S="${NAV2_COURSE_TIMEOUT_S:-1200}" unity \
       unity-editor -batchmode -nographics \
         -projectPath unity/TwinRoverSim \
@@ -126,7 +184,7 @@ for course in "${courses[@]}"; do
     unity=$?
   else
     # No ROS side, so don't start Unity to wait for it.
-    echo "::error::$course: couldn't start route_drive.sh in the ros container"
+    echo "::error::$run: couldn't start $script in the ros container"
     echo "couldn't start" > "$dir/exit"
     unity=1
   fi
@@ -138,8 +196,8 @@ for course in "${courses[@]}"; do
     route="$(cat "$dir/exit")"
   else
     route=missing
-    echo "::warning::$course: the ROS side didn't stop in $stop_wait s, so its processes were killed"
-    docker exec ros pkill -KILL -f 'route_drive.sh|ros2 launch|default_server_endpoint|gate_runner' || true
+    echo "::warning::$run: the ROS side didn't stop in $stop_wait s, so its processes were killed"
+    docker exec ros pkill -KILL -f 'route_drive.sh|fleet_drive.sh|ros2 launch|default_server_endpoint|gate_runner' || true
   fi
   took=$((SECONDS - start))
 
@@ -162,7 +220,7 @@ for course in "${courses[@]}"; do
     # the loop-rate jitter and the start-up notes they print on every course.
     echo "--- Nav2 warnings and errors ---"
     grep -E '\[(WARN|ERROR)\].*\[[a-z0-9_]+\.(bt_navigator|planner_server|controller_server|behavior_server|collision_monitor)\]' \
-      "$dir/launch.log" 2>/dev/null |
+      "$dir"/launch*.log 2>/dev/null |
       grep -vE 'loop missed|Control loop|error_code_name_prefixes|No (goal checker|progress checker|path handler) was specified' |
       tail -n 80
   fi
@@ -171,24 +229,25 @@ for course in "${courses[@]}"; do
   verdict="$(grep -E "^$course: " "$dir/route.log" 2>/dev/null | tail -n 1)"
   [ -n "$verdict" ] || verdict="$course: the gate runner didn't finish"
   case "$unity" in 0) test_result=passed ;; 2) test_result="failed (exit 2)" ;; *) test_result="couldn't run (exit $unity)" ;; esac
-  echo "| $course | ${verdict#"$course: "} (exit $route) | $test_result | $took s |" >> "$summary"
-  echo "$course: gate runner exit $route, Unity exit $unity, $took s"
+  echo "| $run | ${verdict#"$course: "} (exit $route) | $test_result | $took s |" >> "$summary"
+  echo "$run: gate runner exit $route, Unity exit $unity, $took s"
   [ -s "$dir/$course.json" ] && logs+=("$dir/$course.json")
   if [ "$route" != 0 ] || [ "$unity" -ne 0 ]; then
-    failed+=("$course")
-    echo "::error::$course failed: gate runner exit $route, Unity exit $unity"
+    failed+=("$run")
+    echo "::error::$run failed: gate runner exit $route, Unity exit $unity"
   fi
 done
 
 {
   echo
-  for course in "${courses[@]}"; do
-    dir="$out/$course"
+  for run in "${courses[@]}"; do
+    course="$(course_of "$run")"
+    dir="$out/$run"
     grep -qE "^  - " "$dir/route.log" 2>/dev/null || [ -s "$dir/cpu.md" ] || continue
-    echo "<details><summary>$course</summary>"
+    echo "<details><summary>$run</summary>"
     echo
     echo '```'
-    grep -E "^$course: |^  - " "$dir/route.log" 2>/dev/null
+    grep -E "^$course: |^  - |/fleet/poses has|on /fleet/poses|ground_truth/pose" "$dir/route.log" 2>/dev/null
     echo '```'
     echo
     cat "$dir/cpu.md" 2>/dev/null

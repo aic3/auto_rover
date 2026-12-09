@@ -8,10 +8,14 @@ name: unity
 # - A Nav2 drive in the sim (docs/iterations.md, iteration 0). It plays the
 #   Course scene with ROS beside it and drives courses with Nav2 and the gate
 #   runner. Branch pushes and pull requests drive one course, clutter_s1 with 4
-#   goals. The nightly run, and a run you start by hand, drive the whole
+#   goals, and save its map. Then they drive it again with a second rover,
+#   scout, both localized in that map (ADR 0010): rover_1 drives the goals
+#   around scout, and both rovers' poses in the map must be within 0.2 m of
+#   where Unity has them. The nightly run, and a run you start by hand, drive the whole
 #   iteration-0 gate, 6 courses and 24 goals, and score it with score_gate. By
 #   hand you can also give gate:NAME for another gate, such as gate:iteration7
-#   for the outdoor yards, or a list of course names.
+#   for the outdoor yards, or a list of course names, each with fleet: in front
+#   for the two-rover drive.
 #
 # The whole gate takes about 6 times as long as one course, so pull requests
 # keep the one course and the nightly run checks the gate on main.
@@ -30,6 +34,9 @@ on:
       - "unity/**"
       - "ros2_ws/src/**"
       - "ros2_ws/scripts/route_drive.sh"
+      - "ros2_ws/scripts/fleet_drive.sh"
+      - "ros2_ws/scripts/fleet_check.py"
+      - "ros2_ws/scripts/save_map.sh"
       - "ros2_ws/scripts/proc_cpu.py"
       - "ros2_ws/scripts/smoke_lib.sh"
       - "tools/unity_license.sh"
@@ -41,6 +48,9 @@ on:
       - "unity/**"
       - "ros2_ws/src/**"
       - "ros2_ws/scripts/route_drive.sh"
+      - "ros2_ws/scripts/fleet_drive.sh"
+      - "ros2_ws/scripts/fleet_check.py"
+      - "ros2_ws/scripts/save_map.sh"
       - "ros2_ws/scripts/proc_cpu.py"
       - "ros2_ws/scripts/smoke_lib.sh"
       - "tools/unity_license.sh"
@@ -53,7 +63,7 @@ on:
   workflow_dispatch:
     inputs:
       courses:
-        description: "gate for every course of the iteration-0 gate, gate:NAME for another gate such as gate:iteration7, or course names separated by spaces"
+        description: "gate for every course of the iteration-0 gate, gate:NAME for another gate such as gate:iteration7, or course names separated by spaces, fleet:NAME for two rovers"
         default: gate
         type: string
 
@@ -77,7 +87,7 @@ jobs:
     # request doesn't run the same commit again.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    # One course takes about 5 min and the gate about 25 min.
+    # One course takes about 5 min, its fleet run about as long again, and the gate about 25 min.
     timeout-minutes: 90
     permissions:
       contents: read
@@ -92,7 +102,7 @@ jobs:
       ROS_CI_IMAGE: ghcr.io/${{ github.repository }}/ros-ci
       # The branch the Unity README names, at the commit we checked it on.
       ENDPOINT_COMMIT: 54c1a64b6d5ef6ffa0a0431570bb74329b79b15b
-      COURSES: ${{ github.event_name == 'schedule' && 'gate' || inputs.courses || 'clutter_s1' }}
+      COURSES: ${{ github.event_name == 'schedule' && 'gate' || inputs.courses || 'fleet:clutter_s1' }}
     steps:
       - uses: actions/checkout@v4
 

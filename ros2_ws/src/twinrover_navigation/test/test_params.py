@@ -309,9 +309,11 @@ def test_a_turn_at_the_goal_counts_as_progress(v1, environment):
 def test_bt_navigator_settings_from_ci_failures(v1, environment):
     # Issue 131: Nav2's 20 ms server timeout aborted a goal with error 107, and
     # the unused navigate_through_poses navigator once kept bt_navigator from
-    # activating for 2 min.
+    # activating for 2 min. PR 143: with Nav2's 1 s wait for a server when
+    # the tree loads, scout's tree failed 15 times on is_path_valid.
     nav = params.merged(nav_files(environment), v1)
     assert value(nav, "/**/bt_navigator", "default_server_timeout") >= 100
+    assert value(nav, "/**/bt_navigator", "wait_for_service_timeout") >= 10000
     assert value(nav, "/**/bt_navigator", "navigators") == ["navigate_to_pose"]
     assert value(nav, "/**/bt_navigator", "navigate_to_pose.plugin") == "nav2_bt_navigator::NavigateToPoseNavigator"
 

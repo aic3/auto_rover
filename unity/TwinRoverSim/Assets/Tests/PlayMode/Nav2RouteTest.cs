@@ -19,6 +19,9 @@
 // TWINROVER_ROUTE_PROFILE names the gate's profile, such as
 // twinrover_v1_outdoor for the iteration-7 yards, through
 // RoverRig.ProfileOverride, so Unity's twins match the ROS side's profile.
+// TWINROVER_ROUTE_FLEET, comma-separated profile names such as scout, adds
+// rovers through WorldBuilder.FleetOverride, for ros2_ws/scripts/fleet_drive.sh
+// (ADR 0010). Then every rover must stay upright.
 //
 // Without TWINROVER_ROUTE_DIR it's ignored, so the smoke test's run, which has
 // no ROS, skips it. ROS-TCP-Connector connects to 127.0.0.1:10000, its default.
@@ -54,6 +57,9 @@ namespace TwinRover.Sim.SmokeTests
             if (string.IsNullOrEmpty(dir)) Assert.Ignore("TWINROVER_ROUTE_DIR isn't set, so there's no ROS side to drive the rover");
             var course = Environment.GetEnvironmentVariable("TWINROVER_ROUTE_COURSE");
             var profile = Environment.GetEnvironmentVariable("TWINROVER_ROUTE_PROFILE");
+            // TrimEntries isn't in Unity's .NET Standard 2.1, so trim by hand.
+            var fleet = (Environment.GetEnvironmentVariable("TWINROVER_ROUTE_FLEET") ?? "")
+                .Split(',').Select(name => name.Trim()).Where(name => name.Length > 0).ToArray();
             var limit = float.TryParse(Environment.GetEnvironmentVariable("TWINROVER_ROUTE_TIMEOUT_S"), out var s) ? s : 1800f;
             var done = Path.Combine(dir, "done");
 
@@ -78,6 +84,7 @@ namespace TwinRover.Sim.SmokeTests
             Application.logMessageReceived += onLog;
             WorldBuilder.CourseOverride = string.IsNullOrEmpty(course) ? null : course;
             RoverRig.ProfileOverride = string.IsNullOrEmpty(profile) ? null : profile;
+            WorldBuilder.FleetOverride = fleet.Length > 0 ? fleet : null;
             try
             {
                 yield return SceneManager.LoadSceneAsync("Course", LoadSceneMode.Single);
@@ -87,11 +94,12 @@ namespace TwinRover.Sim.SmokeTests
                 Assert.That(builder, Is.Not.Null, "no WorldBuilder in Course");
                 if (!string.IsNullOrEmpty(course))
                     Assert.That(builder.courseName, Is.EqualTo(course), "the scene builds another course than the ROS side drives");
-                var rig = UnityEngine.Object.FindAnyObjectByType<RoverRig>();
-                Assert.That(rig, Is.Not.Null, "no RoverRig in Course");
+                Assert.That(builder.Fleet.Count, Is.EqualTo(1 + fleet.Length), "WorldBuilder didn't place every rover");
+                var rig = builder.Fleet[0];
                 if (!string.IsNullOrEmpty(profile))
                     Assert.That(rig.profileName, Is.EqualTo(profile), "the rover has another profile than the ROS side");
-                var root = rig.GetComponentsInChildren<ArticulationBody>().First(b => b.isRoot);
+                var roots = builder.Fleet.Select(r => r.GetComponentsInChildren<ArticulationBody>().First(b => b.isRoot)).ToList();
+                var root = roots[0];
 
                 var started = Time.realtimeSinceStartup;
                 var nextLog = started;
@@ -101,7 +109,7 @@ namespace TwinRover.Sim.SmokeTests
                     var now = Time.realtimeSinceStartup;
                     Assert.That(now - started, Is.LessThan(limit), $"the ROS side didn't write {done} in {limit:F0} s");
                     Assert.That(errors, Is.Empty, "the scene logged errors");
-                    minUp = Mathf.Min(minUp, Vector3.Dot(root.transform.up, Vector3.up));
+                    foreach (var r in roots) minUp = Mathf.Min(minUp, Vector3.Dot(r.transform.up, Vector3.up));
                     if (now >= nextLog)
                     {
                         var p = root.transform.position;
@@ -113,11 +121,12 @@ namespace TwinRover.Sim.SmokeTests
                 Debug.Log($"route: the ROS side finished with exit code {File.ReadAllText(done).Trim()} after {Time.realtimeSinceStartup - started:F0} s, at {Time.time:F1} s sim");
                 Debug.Log($"route: {startupErrors} \"{NotRegistered}\" errors while the bridge started up, {errors.Count} other errors");
                 Assert.That(errors, Is.Empty, "the scene logged errors");
-                Assert.That(minUp, Is.GreaterThan(MinUpright), $"the rover tipped: lowest up axis {minUp:F2}");
+                Assert.That(minUp, Is.GreaterThan(MinUpright), $"a rover tipped: lowest up axis {minUp:F2}");
             }
             finally
             {
                 WorldBuilder.CourseOverride = null;
+                WorldBuilder.FleetOverride = null;
                 RoverRig.ProfileOverride = null;
                 Application.logMessageReceived -= onLog;
                 LogAssert.ignoreFailingMessages = false;
