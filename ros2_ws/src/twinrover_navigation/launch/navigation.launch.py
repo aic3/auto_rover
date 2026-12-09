@@ -26,8 +26,11 @@ PACKAGE = "twinrover_navigation"
 # behavior_server and bt_navigator were never configured. lifecycle_up.sh
 # retries, and brings a respawned server back too. With no manager, nothing
 # holds a server back until the one before it is active, except bt_navigator,
-# which waits for the planner (AFTER).
-AFTER = {"bt_navigator": "planner_server"}
+# which waits for the other three (AFTER). It needs the planner to load its
+# tree. A goal sent as soon as it's active needs the controller and behavior
+# servers too: in CI run 48142905586 bt_navigator turned active first, and
+# goals 0 and 1 of rooms_s2 were rejected within 0.5 s (issue 131).
+AFTER = {"bt_navigator": ("planner_server", "controller_server", "behavior_server")}
 NODES = [
     ("nav2_controller", "controller_server", "controller_server", [("cmd_vel", "cmd_vel/nav")]),
     ("nav2_planner", "planner_server", "planner_server", []),
@@ -45,7 +48,7 @@ def _launch(context):
     for package, executable, name, remappings in NODES:
         node = Node(package=package, executable=executable, name=name, namespace=namespace,
                     parameters=[param_file], remappings=launch_args.remaps(*remappings), respawn=True, respawn_delay=2.0)
-        nodes += [node, self_managed(node, namespace, name, AFTER.get(name))]
+        nodes += [node, self_managed(node, namespace, name, AFTER.get(name, ()))]
     return launch_args.clock(context) + _slam_toolbox(namespace, param_file) + nodes
 
 

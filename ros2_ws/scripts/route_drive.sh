@@ -10,8 +10,9 @@
 # slam_toolbox and Nav2 on sim time, as for a gate run on your PC
 # (twinrover_eval/README.md). Once bt_navigator is active, it runs the gate
 # runner on COURSE, such as clutter_s1, which must be the course the scene
-# builds. The run log goes to OUT_DIR/COURSE.json, and the CPU each ROS process
-# used while the rover drove goes to OUT_DIR/cpu.md.
+# builds. The run log goes to OUT_DIR/COURSE.json, the CPU each ROS process
+# used while the rover drove goes to OUT_DIR/cpu.md, and bringup's MCAP
+# recording goes to OUT_DIR/bag, which must hold the drive's topics.
 #
 # OUT_DIR is how the two sides talk. When the gate runner is done, this writes
 # its exit code to OUT_DIR/done, and the Unity test stops once it sees that
@@ -28,6 +29,9 @@ course="${1:?usage: route_drive.sh COURSE OUT_DIR}"
 out="${2:?usage: route_drive.sh COURSE OUT_DIR}"
 mkdir -p "$out"
 rm -f "$out/done" "$out/stop"
+# ros2 bag record won't start in a folder that exists, and the check would
+# then read the last run's bag.
+rm -rf "$out/bag"
 
 # report() and crash_report() in smoke_lib.sh read these.
 profile="($course)"
@@ -55,6 +59,13 @@ finish() {
     wait "$pid" 2>/dev/null || true
   done
   [ ! -s "$log" ] || crash_report
+  # The run's MCAP recording (issue 18). The recorder closes it when the
+  # launch stops, so check it only now. A drive that reached the gate runner
+  # must leave a recording with the drive's topics and its metadata.
+  if [ -n "$launch_pid" ] && [ -s "$out/$course.json" ]; then
+    python3 -m twinrover_description.recording --check "$out/bag" "$namespace" || status=1
+  fi
+  exit "$status"
 }
 trap finish EXIT
 
@@ -91,11 +102,13 @@ done
 echo "ok  /clock is running after $SECONDS s"
 
 ( trap - INT
-  exec setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$profile_file" navigation:=true use_sim_time:=true >"$log" 2>&1 ) &
+  exec setsid ros2 launch twinrover_bringup bringup.launch.py profile:="$profile_file" navigation:=true use_sim_time:=true \
+    record:=true record_dir:="$out" record_name:=bag >"$log" 2>&1 ) &
 launch_pid=$!
 
-# bt_navigator is the last Nav2 server to activate, and it waits for the
-# planner, which waits for TF from the EKF and slam_toolbox.
+# bt_navigator is the last Nav2 server to activate. It waits for the planner,
+# controller and behavior servers (issue 131), and the planner waits for TF
+# from the EKF and slam_toolbox.
 SMOKE_WAIT_S="${ROUTE_NAV2_WAIT_S:-300}" wait_for "/$namespace/bt_navigator|active" || report
 echo "ok  Nav2 is active after $SECONDS s"
 
