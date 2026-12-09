@@ -100,6 +100,25 @@ def test_the_sim_time_check_asks_directly_only_when_the_daemon_misses_the_node(t
     assert result.stdout.strip() == "fail"
 
 
+ACTION = "Action: /r/follow_path\nAction clients: 0\nAction servers: {}\n"
+
+
+def test_an_action_check_asks_directly_when_the_daemon_misses_the_action(tmp_path):
+    # CI runs on PR 138 (job 148041791902) and PR 140 (job 148060244728): a
+    # configured server's action was missing from the daemon's list for 90 s.
+    answers = {"action list": "/r/navigate_to_pose\n", "action info /r/follow_path --no-daemon": ACTION.format(1)}
+    result = run(tmp_path, 'if check_ok /r/follow_path action; then echo pass; else echo fail; fi', answers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "pass"
+
+
+def test_an_action_check_fails_when_neither_answer_has_a_server(tmp_path):
+    answers = {"action list": "/r/navigate_to_pose\n", "action info /r/follow_path --no-daemon": ACTION.format(0)}
+    result = run(tmp_path, 'if check_ok /r/follow_path action; then echo pass; else echo fail; fi', answers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "fail"
+
+
 @pytest.mark.parametrize("daemon_answer", ["", TOPIC.format(0, 1)])
 def test_a_topic_check_asks_directly_when_the_daemon_misses_the_topic(tmp_path, daemon_answer):
     # CI runs 47704633780 and 47729375155: the daemon answered "Unknown topic" or
@@ -156,8 +175,9 @@ def test_report_shows_action_details_for_a_missing_action(tmp_path):
     assert "/r/follow_path is not an action server" in err
     assert "/r/bt is not configured" in err
     assert err.count("--- actions ---") == 1
-    assert "--- ros2 action info /r/follow_path ---" in err
-    assert "--- ros2 action info /r/navigate_to_pose ---" in err
+    assert "--- ros2 action info /r/follow_path --no-daemon ---" in err
+    assert "--- ros2 action info /r/follow_path, through the daemon ---" in err
+    assert "--- ros2 action info /r/navigate_to_pose --no-daemon ---" in err
     assert "--- ros2 lifecycle get /r/bt --no-daemon ---" in err
     assert "--- ros2 lifecycle get /r/bt, through the daemon ---" in err
     assert "--- ros2 lifecycle get /r/ekf --no-daemon ---" in err

@@ -91,7 +91,14 @@ check_ok() {
   fi
   if [ "$2" = action ]; then
     info="$(timeout -k 2 10 ros2 action list 2>/dev/null || true)"
-    grep -Fxq "$1" <<<"$info"
+    grep -Fxq "$1" <<<"$info" && return
+    # As for topics below, the daemon's graph can miss an action server for
+    # the whole wait. In CI runs on PR 138 and PR 140, a planner and a
+    # controller that had configured, and so created their actions, were
+    # missing from the daemon's list for 90 s. `ros2 action list` has no
+    # --no-daemon, but `ros2 action info` does.
+    info="$(timeout -k 2 10 ros2 action info "$1" --no-daemon 2>/dev/null || true)"
+    grep -Eq '^Action servers:[[:space:]]*[1-9]' <<<"$info"
     return
   fi
   case "$2" in
@@ -117,7 +124,7 @@ check_ok() {
 # only the checks still missing. A check can take up to 12 s when a service
 # doesn't answer, counting the KILL 2 s after the timeout, or 24 s for a
 # check that tries again without the daemon. Lifecycle and sim_time checks do
-# that on "Node not found", and topic checks on every miss. So the loop stops
+# that on "Node not found", and topic and action checks on every miss. So the loop stops
 # at a deadline instead of after a count of passes.
 wait_for() {
   local deadline=$((SECONDS + ${SMOKE_WAIT_S:-90})) check still
@@ -161,7 +168,8 @@ report() {
         echo "--- ros2 param get $name use_sim_time, through the daemon ---" >&2; timeout -k 2 10 ros2 param get "$name" use_sim_time >&2 || true ;;
       action)
         # An action isn't a topic, so `ros2 topic info` would only say it's unknown.
-        echo "--- ros2 action info $name ---" >&2; timeout -k 2 10 ros2 action info "$name" >&2 || true ;;
+        echo "--- ros2 action info $name --no-daemon ---" >&2; timeout -k 2 10 ros2 action info "$name" --no-daemon >&2 || true
+        echo "--- ros2 action info $name, through the daemon ---" >&2; timeout -k 2 10 ros2 action info "$name" >&2 || true ;;
       *)
         echo "--- ros2 topic info $name --no-daemon ---" >&2; timeout -k 2 10 ros2 topic info "$name" --no-daemon >&2 || true
         echo "--- ros2 topic info $name, through the daemon ---" >&2; timeout -k 2 10 ros2 topic info "$name" >&2 || true ;;
