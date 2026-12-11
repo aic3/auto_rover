@@ -153,6 +153,34 @@ def test_the_backup_recovery_can_leave_a_door_jamb():
     assert recoveries == ["Sequence", "BackUp", "Spin", "Wait"]
 
 
+def codes_checked(node):
+    return {int(code) for code in node.get("error_codes_to_check").split(";")}
+
+
+def test_near_goal_and_empty_planner_aborts_get_a_recovery():
+    # Issue 129: the controller's 103 ("0 poses") ended goals at the goal.
+    # Issue 131: the planner aborted once with error 0 and no message.
+    # Nav2's WouldA...RecoveryHelp ignore error_codes_to_check, so neither may
+    # stand where we need our own list.
+    import xml.etree.ElementTree as ET
+    tree = ET.parse(SHARE / "behavior_trees" / "navigate_to_pose.xml")
+    planner_retry = tree.find(".//RecoveryNode[@name='ComputePathToPose']/Sequence")
+    planner_check = planner_retry[0]
+    assert planner_check.tag == "AreErrorCodesPresent"
+    assert planner_check.get("error_code") == "{compute_path_error_code}"
+    assert codes_checked(planner_check) == {0, 200, 207, 208}
+
+    outer_check = tree.find(".//RecoveryNode[@name='NavigateRecovery']/Sequence/Fallback")
+    controller_check, planner_outer = list(outer_check)
+    assert controller_check.tag == "AreErrorCodesPresent"
+    assert controller_check.get("error_code") == "{follow_path_error_code}"
+    assert codes_checked(controller_check) == {100, 103, 104, 105, 106}
+    assert planner_outer.tag == "WouldAPlannerRecoveryHelp"
+    # A WouldA...RecoveryHelp with its own list would silently use Nav2's.
+    for node in tree.iter():
+        assert not (node.tag.startswith("WouldA") and node.get("error_codes_to_check"))
+
+
 def test_navigation_needs_a_lidar(v1):
     v1["enabled_sensors"].remove("lidar")
     with pytest.raises(ValueError, match="lidar_2d"):

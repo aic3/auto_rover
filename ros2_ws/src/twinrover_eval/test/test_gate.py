@@ -158,6 +158,36 @@ def test_stop_note_says_where_a_failed_goal_left_the_rover():
     assert stop_note("timeout", None) == ""
 
 
+def test_motion_window_sums_up_the_last_ten_seconds():
+    # Issue 129: what Nav2 asked for and what the rover did before a 105.
+    from twinrover_eval.gate_runner import MotionWindow
+    window = MotionWindow(window_s=10.0)
+    window.add("command", 100.0, 0.5, 0.0)      # dropped: older than 10 s by the end
+    window.add("command", 105.0, 0.04, -0.2)
+    window.add("command", 112.0, 0.06, 1.2)
+    window.add("measured", 112.0, 0.0, -0.02)
+    assert window.note(113.0) == ("; last 10 s: command |v| 0.05 m/s (max 0.06), |w| 0.70 rad/s (max 1.20);"
+                                  " measured |v| 0.00 m/s (max 0.00), |w| 0.02 rad/s (max 0.02)")
+    window.clear()
+    assert window.note(113.0) == "; last 10 s: no command speeds; no measured speeds"
+
+
+def test_estimate_note_compares_nav2s_pose_with_the_goal_and_the_truth():
+    from twinrover_eval.gate_runner import estimate_note
+    goal = (2.0, 1.0, math.radians(120))
+    note = estimate_note((2.0, 0.88, math.radians(49)), goal, (2.0, 0.85, 0.0))
+    assert note == "; Nav2's estimate 0.12 m from the goal, 71 deg off its heading, 0.03 m from the ground truth"
+    assert estimate_note((2.0, 0.88, 0.0), goal, None).endswith("120 deg off its heading")
+    assert estimate_note(None, goal, None) == "; no feedback from Nav2"
+
+
+def test_error_note_gives_nav2s_code_and_message():
+    from twinrover_eval.gate_runner import error_note
+    assert error_note(103, "Resulting plan has 0 poses in it.") == "; Nav2 error 103: Resulting plan has 0 poses in it."
+    assert error_note(0, "") == ""
+    assert error_note(9000, " ") == "; Nav2 error 9000"
+
+
 def test_goal_timer_counts_ros_time_not_wall_time():
     from twinrover_eval.gate_runner import GoalTimer
     timer = GoalTimer(limit_s=120.0, ros_now_s=1000.0, wall_now_s=0.0)
