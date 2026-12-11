@@ -21,6 +21,8 @@ openscad --hardwarnings -D 'material="TPU"' -o coupon_TPU.stl tolerance_coupon.s
 | PLA (or ASA in iteration 7) | 78 × 76 × 7.5 mm, three pieces | about 12 g | The settings you'll print parts with: 0.2 mm layers, 3 walls, 25 % infill. Flat on the bed, no supports |
 | TPU | 78 × 14 × 4 mm | about 4 g | The settings for the tires (P06): 0.2 mm layers, slow, 100 % infill |
 
+Slice with PrusaSlicer's "Original Prusa i3 MK3S & MK3S+" printer profile, as for parts.
+
 Don't commit the STL files. They're made from the `.scad` file in seconds.
 
 Each feature has its drawn offset from nominal engraved beside it, in hundredths of a millimeter, so `+20` means 0.20 mm over.

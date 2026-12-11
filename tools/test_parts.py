@@ -64,7 +64,7 @@ def test_every_part_source_is_listed():
 
 @needs_openscad
 @pytest.mark.parametrize("source, piece", CASES, ids=[f"{s.split('/')[0]}-{p or 'part'}" for s, p in CASES])
-def test_part_renders_and_fits_the_mk3(source, piece, tmp_path):
+def test_part_renders_and_fits_the_mk3s(source, piece, tmp_path):
     out = tmp_path / "part.stl"
     result = render(source, piece, out)
     assert result.returncode == 0, result.stderr
