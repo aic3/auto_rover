@@ -200,9 +200,9 @@ def estimate_note(estimate, goal_map, truth_map):
 
 
 def error_note(code, message):
-    """Nav2's error for a failed goal, or nothing if it gave none."""
-    if not code and not message:
-        return ""
+    """Nav2's error for a failed goal. Error 0 with no message is issue 131's empty abort."""
+    if not code and not message.strip():
+        return "; Nav2 gave no error code"
     return f"; Nav2 error {code}" + (f": {message.strip()}" if message.strip() else "")
 
 

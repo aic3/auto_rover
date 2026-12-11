@@ -184,7 +184,7 @@ def test_estimate_note_compares_nav2s_pose_with_the_goal_and_the_truth():
 def test_error_note_gives_nav2s_code_and_message():
     from twinrover_eval.gate_runner import error_note
     assert error_note(103, "Resulting plan has 0 poses in it.") == "; Nav2 error 103: Resulting plan has 0 poses in it."
-    assert error_note(0, "") == ""
+    assert error_note(0, "") == "; Nav2 gave no error code"
     assert error_note(9000, " ") == "; Nav2 error 9000"
 
 
