@@ -7,8 +7,8 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 - **IDs are permanent.** A new part takes the next free number (P24 is next). A retired part stays in the table, marked retired. Never reuse an ID.
 - **Revisions are letters** (rA, rB). Bump the revision when fit or a joint changes, and note it in the CHANGELOG.
 - **Joints are interfaces.** Change both sides of a joint together; a new joint takes the next free letter (L is next).
-- **Material** listed is the target material. Until we switch, every part prints in PLA on the Prusa i3 MK3, TPU parts included ([ADR 0009](adr/0009-pla-for-every-part-for-now.md)). The print note says what a PLA print of a TPU part does differently.
-- **Every part fits the MK3's build volume,** 250 × 210 × 210 mm. Put the long side along X.
+- **Material** listed is the target material. Until we switch, every part prints in PLA on the Prusa i3 MK3S, TPU parts included ([ADR 0009](adr/0009-pla-for-every-part-for-now.md)). The print note says what a PLA print of a TPU part does differently.
+- **Every part fits the MK3S's build volume,** 250 × 210 × 210 mm. Put the long side along X.
 
 ## Parts
 

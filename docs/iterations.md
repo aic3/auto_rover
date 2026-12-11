@@ -28,7 +28,7 @@ flowchart TB
 | 4 Voice, remote, shell | P07, P08, P14–P17, P21, P23 | Mic array, I2S amp + speaker, LED strip | Text-injected voice, spatial audio | about $55 |
 | 5 Learned policy | None | None | Domain randomization, training, held-out worlds | $0 |
 | 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $665 per rover, less the spares from packs |
-| 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | Membrane vent, ToF cover windows, sealed connectors, TPU 95A filament | Terrain worlds, sun-degraded ToF | about $75 with the TPU, plus an enclosure for the MK3 for ASA |
+| 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | Membrane vent, ToF cover windows, sealed connectors, TPU 95A filament | Terrain worlds, sun-degraded ToF | about $75 with the TPU, plus an enclosure for the MK3S for ASA |
 
 A complete v1 rover costs about $766 across iterations 0–4 and 7. The figures above are rounded up, so they add to about $775. The GNSS add-on (about $300 with its antenna, described at the end of this page) brings that to about $1,066. The [BOM](bom.md) links a listing for every item and says which prices we checked, so check current listings before you buy.
 
@@ -134,7 +134,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 
 ## Iteration 7 — Outdoor
 
-- [ ] Enclosure for the MK3; ASA and TPU tolerance coupons
+- [ ] Enclosure for the MK3S; ASA and TPU tolerance coupons
 - [ ] Reprint exposed parts in ASA; print P03 gasket, P13 glands, P22 seal, P10 hood
 - [x] Outdoor overlay without GNSS: slam_toolbox outdoor map, local EKF, lower speed limits, IMU tilt limits; `twinrover_v1_outdoor.yaml`. The outdoor values are proposed until the rover drives a yard
 - [x] Unity terrain worlds with walls and fences in lidar range; sun-degraded ToF: the `yard` courses of `gates/iteration7.yaml`. The ToF's loss of range and noise in sunlight are proposed until we measure them in a yard
