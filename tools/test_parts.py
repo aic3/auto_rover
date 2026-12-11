@@ -1,6 +1,6 @@
-"""Every printed part renders without a warning and fits the Prusa i3 MK3.
+"""Every printed part renders without a warning and fits the Prusa i3 MK3S.
 
-ADR 0009: every part prints on the MK3, whose build volume is 250 x 210 x 210 mm.
+ADR 0009: every part prints on the MK3S, whose build volume is 250 x 210 x 210 mm.
 A part may turn on the bed, so its footprint must fit 250 x 210 either way, and
 its height as drawn (the print orientation) must be at most 210 mm.
 
@@ -71,8 +71,8 @@ def test_part_renders_and_fits_the_mk3(source, piece, tmp_path):
     assert "WARNING" not in result.stderr and "ERROR" not in result.stderr, result.stderr
     x, y, z = bounds(out)
     footprint = sorted((x, y), reverse=True)
-    assert footprint[0] <= BED[0] and footprint[1] <= BED[1], f"{x:.1f} x {y:.1f} mm doesn't fit the MK3's {BED} bed"
-    assert z <= MAX_HEIGHT, f"{z:.1f} mm tall, over the MK3's {MAX_HEIGHT} mm"
+    assert footprint[0] <= BED[0] and footprint[1] <= BED[1], f"{x:.1f} x {y:.1f} mm doesn't fit the MK3S's {BED} bed"
+    assert z <= MAX_HEIGHT, f"{z:.1f} mm tall, over the MK3S's {MAX_HEIGHT} mm"
 
 
 @needs_openscad

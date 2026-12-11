@@ -194,7 +194,7 @@ Safety: "stop" and "all rovers stop" are matched at the wake-word stage and act 
 
 **Sim-to-real.** Domain randomization from day one (friction, mass, motor strength, wheel radius, noise, latency), as surveyed in [Muratore et al.](https://arxiv.org/pdf/2111.00956). Noise on observations and actions. Measure first, then model. Fixed physics step and realistic acceleration caps. Nav2 is the baseline every policy must beat. Safety sits below any learned controller.
 
-**Printing.** Parametric CAD under version control, fed by the profile. Design for the Prusa i3 MK3's 250 × 210 × 210 mm build volume. Heat-set M3 inserts in every bolted joint. Orient parts so layers aren't loaded in tension. Print a tolerance coupon per printer and material. Weigh parts and update the profile.
+**Printing.** Parametric CAD under version control, fed by the profile. Design for the Prusa i3 MK3S's 250 × 210 × 210 mm build volume. Heat-set M3 inserts in every bolted joint. Orient parts so layers aren't loaded in tension. Print a tolerance coupon per printer and material. Weigh parts and update the profile.
 
 **Data and software.** The contract is reviewed like an API and versioned. Every real run recorded with its metadata. Seeded scenes. CI validates profiles and the URDF on every pull request.
 
