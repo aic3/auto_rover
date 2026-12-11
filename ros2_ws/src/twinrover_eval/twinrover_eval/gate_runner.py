@@ -11,6 +11,8 @@ the rover's namespace, which it reads from the gate's robot profile (or
   navigate_to_pose   (action)  goals, sent in the `map` frame
   bumper             (in)      each press counts as one collision
   ground_truth/pose  (in)      where the rover really is, in the course frame
+  cmd_vel/nav        (in)      Nav2's commands, for a failed goal's log line
+  odometry/filtered  (in)      the measured speeds, for the same line
 
 slam_toolbox puts the `map` origin at the start pose, so goals are converted
 from the course frame first. Each goal's time and limit are on the ROS clock,
@@ -26,11 +28,19 @@ clock_stalled rather than waiting forever. If it goes backward (the sim was
 reset), the goal and every goal after it end as clock_reset.
 Score a set of runs with `python3 -m twinrover_eval.gate`.
 
+A goal that doesn't succeed gets more on its log line (issue 129): Nav2's
+error code and message, where Nav2 thought the rover was (its estimate, from
+the action's feedback) against the goal and the ground truth, and the mean and
+largest commanded and measured speeds over the last WINDOW_S. That's the
+window the controller's progress checker judges, so a "Failed to make
+progress" shows whether Nav2 asked for no motion or the rover didn't follow.
+
 Everything that doesn't need ROS is a plain function here, so the tests cover
 it without a ROS graph. run_course() is the thin ROS layer on top.
 """
 
 import argparse
+import collections
 import json
 import math
 import sys
@@ -46,6 +56,7 @@ CANCEL_TIMEOUT_S = 5.0
 SETTLE_S = 1.0              # wait for a fresh ground-truth pose after each goal
 CLOCK_STALL_S = 30.0        # wall seconds with no ROS clock progress before giving up
 SPIN_S = 0.1                # longest wait between clock checks; any callback wakes the loop sooner
+WINDOW_S = 10.0             # s of speeds a failed goal reports: the progress checker's movement_time_allowance
 
 
 class GoalTimer:
@@ -132,6 +143,69 @@ def stop_note(status, pose):
     return f", stopped at ({x:.2f}, {y:.2f}) facing {math.degrees(yaw):.0f} deg"
 
 
+class MotionWindow:
+    """The commanded and measured speeds of the last `window_s` of ROS time.
+
+    add() takes a sample's ROS time and its linear (m/s) and angular (rad/s)
+    speeds, under "command" or "measured". note() sums them up for a failed
+    goal's log line.
+    """
+
+    KINDS = ("command", "measured")
+
+    def __init__(self, window_s=WINDOW_S):
+        self.window_s = window_s
+        self.samples = {kind: collections.deque() for kind in self.KINDS}
+
+    def add(self, kind, t_s, linear, angular):
+        samples = self.samples[kind]
+        samples.append((t_s, abs(linear), abs(angular)))
+        while samples and samples[0][0] < t_s - self.window_s:
+            samples.popleft()
+
+    def clear(self):
+        for samples in self.samples.values():
+            samples.clear()
+
+    def note(self, now_s):
+        parts = []
+        for kind in self.KINDS:
+            recent = [s for s in self.samples[kind] if s[0] >= now_s - self.window_s]
+            if not recent:
+                parts.append(f"no {kind} speeds")
+                continue
+            v = [s[1] for s in recent]
+            w = [s[2] for s in recent]
+            parts.append(f"{kind} |v| {sum(v) / len(v):.2f} m/s (max {max(v):.2f}),"
+                         f" |w| {sum(w) / len(w):.2f} rad/s (max {max(w):.2f})")
+        return f"; last {self.window_s:.0f} s: " + "; ".join(parts)
+
+
+def estimate_note(estimate, goal_map, truth_map):
+    """Where Nav2 thought a failed goal left the rover, for its log line.
+
+    `estimate` is Nav2's (x, y, yaw) in `map` from the last feedback, or None.
+    `goal_map` is the goal's (x, y, yaw) in `map`, and `truth_map` is the
+    ground truth's (x, y, yaw) in `map`, or None.
+    """
+    if estimate is None:
+        return "; no feedback from Nav2"
+    x, y, yaw = estimate
+    gx, gy, gyaw = goal_map
+    turn = math.degrees(math.atan2(math.sin(gyaw - yaw), math.cos(gyaw - yaw)))
+    note = f"; Nav2's estimate {math.hypot(gx - x, gy - y):.2f} m from the goal, {abs(turn):.0f} deg off its heading"
+    if truth_map is not None:
+        note += f", {math.hypot(truth_map[0] - x, truth_map[1] - y):.2f} m from the ground truth"
+    return note
+
+
+def error_note(code, message):
+    """Nav2's error for a failed goal. Error 0 with no message is issue 131's empty abort."""
+    if not code and not message.strip():
+        return "; Nav2 gave no error code"
+    return f"; Nav2 error {code}" + (f": {message.strip()}" if message.strip() else "")
+
+
 def status_name(code):
     return STATUS_NAMES.get(code, f"status_{code}")
 
@@ -174,8 +248,9 @@ def resolve_settings(gate_path=None, profile=None, namespace=None):
 def run_course(course, limits, namespace, server_timeout_s=60.0):
     """Run every goal of `course` and return the run log. Needs a running ROS graph."""
     import rclpy
-    from geometry_msgs.msg import PoseStamped
+    from geometry_msgs.msg import PoseStamped, TwistStamped
     from nav2_msgs.action import NavigateToPose
+    from nav_msgs.msg import Odometry
     from rclpy.action import ActionClient
     from rclpy.qos import qos_profile_sensor_data
     from std_msgs.msg import Bool
@@ -183,6 +258,8 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
     node = rclpy.create_node("gate_runner", namespace=namespace)
     bumper = BumperCounter()
     truth = {"pose": None, "frame": None}
+    motion = MotionWindow()
+    feedback = {"pose": None}
 
     def on_pose(msg):
         o = msg.pose.orientation
@@ -194,15 +271,26 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
     node.create_subscription(Bool, "bumper", lambda msg: bumper.update(msg.data), 10)
     # Best effort receives from both reliable and best-effort publishers.
     node.create_subscription(PoseStamped, "ground_truth/pose", on_pose, qos_profile_sensor_data)
+
+    def ros_now():
+        return node.get_clock().now().nanoseconds / 1e9
+
+    def on_speeds(kind, twist):
+        motion.add(kind, ros_now(), twist.linear.x, twist.angular.z)
+
+    node.create_subscription(TwistStamped, "cmd_vel/nav", lambda msg: on_speeds("command", msg.twist), 10)
+    node.create_subscription(Odometry, "odometry/filtered", lambda msg: on_speeds("measured", msg.twist.twist), 10)
+
+    def on_feedback(msg):
+        p = msg.feedback.current_pose.pose
+        o = p.orientation
+        feedback["pose"] = (p.position.x, p.position.y, yaw_of((o.x, o.y, o.z, o.w)))
     client = ActionClient(node, NavigateToPose, "navigate_to_pose")
 
     try:
         if not client.wait_for_server(timeout_sec=server_timeout_s):
             node.get_logger().error(f"no navigate_to_pose server under /{namespace} after {server_timeout_s:.0f} s")
             return unreachable_log(course)
-
-        def ros_now():
-            return node.get_clock().now().nanoseconds / 1e9
 
         if not wait_for_clock(lambda: rclpy.spin_once(node, timeout_sec=SPIN_S), ros_now, time.monotonic):
             node.get_logger().error(f"the ROS clock didn't start in {CLOCK_STALL_S:.0f} s; is /clock published?")
@@ -218,7 +306,9 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
             o.x, o.y, o.z, o.w = q
 
             timer = GoalTimer(float(limits["goal_timeout_s"]), ros_now(), time.monotonic())
-            sent = client.send_goal_async(request)
+            feedback["pose"] = None
+            motion.clear()
+            sent = client.send_goal_async(request, feedback_callback=on_feedback)
             rclpy.spin_until_future_complete(node, sent, timeout_sec=SEND_TIMEOUT_S)
             handle = sent.result()
             if handle is None or not handle.accepted:
@@ -229,12 +319,16 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
             while not done.done() and ended is None:
                 rclpy.spin_once(node, timeout_sec=SPIN_S)
                 ended = timer.update(ros_now(), time.monotonic())
+            error = ""
             if done.done():
                 status = status_name(done.result().status)
+                error = error_note(done.result().result.error_code, done.result().result.error_msg)
             else:
                 status = ended
                 rclpy.spin_until_future_complete(node, handle.cancel_goal_async(), timeout_sec=CANCEL_TIMEOUT_S)
             elapsed = timer.elapsed(ros_now())
+            # Taken now, before the settle wait adds a second of standing still.
+            motion_note = motion.note(ros_now())
 
             # Let a fresh ground-truth pose arrive before measuring the error.
             truth["pose"] = None
@@ -243,9 +337,16 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
                 rclpy.spin_once(node, timeout_sec=0.1)
             entry = goal_entry(index, status, elapsed, truth["pose"], goal)
             log["goals"].append(entry)
-            node.get_logger().info(f"goal {index}: {status} in {elapsed:.1f} s"
-                                   + ("" if entry["error_m"] is None else f", {entry['error_m']:.2f} m from the goal")
-                                   + stop_note(status, truth["pose"]))
+            line = (f"goal {index}: {status} in {elapsed:.1f} s"
+                    + ("" if entry["error_m"] is None else f", {entry['error_m']:.2f} m from the goal")
+                    + stop_note(status, truth["pose"]))
+            if status != "succeeded":
+                truth_map = None
+                if truth["pose"] is not None:
+                    t = crs.to_start_frame(dict(zip(("x", "y", "yaw"), truth["pose"])), course["start"])
+                    truth_map = (t["x"], t["y"], t["yaw"])
+                line += error + estimate_note(feedback["pose"], (x, y, yaw_of(q)), truth_map) + motion_note
+            node.get_logger().info(line)
             if status == "clock_reset":
                 # The course no longer matches the sim, so the rest measure nothing.
                 log["goals"] += [goal_entry(i, "clock_reset") for i in range(index + 1, len(course["goals"]))]

@@ -53,6 +53,7 @@ if args[:2] == ["exec", "-d"]:
         "[controller_server-6] [WARN] [1.2] [rover_1.controller_server]: Control loop missed its desired rate of 20.0 Hz.\n"
         "[slam_toolbox-5] [WARN] [1.3] [rover_1.slam_toolbox]: message filter dropped a scan\n"
         "[planner_server-7] [ERROR] [2.0] [rover_1.planner_server]: Failed to create a plan from potential\n"
+        "[controller_server-6] [ERROR] [2.5] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame\n"
         "[bt_navigator-9] [ERROR] [3.0] [rover_1.bt_navigator]: Goal failed error_code:208\n")
     if fleet:
         (out / "route.log").write_text((out / "route.log").read_text() + "ok    scout: /fleet/poses has (0.00, 0.44), truly at (0.00, 0.44), 0.010 m off (limit 0.2 m)\n")
@@ -187,6 +188,8 @@ def test_a_failed_course_prints_why_nav2_gave_up(tmp_path):
     section = nav2_section(result.stdout, "rooms_s2")
     assert "[rover_1.planner_server]: Failed to create a plan from potential" in section
     assert "Goal failed error_code:208" in section
+    # A helper's logger inside a Nav2 server shows too (issue 129).
+    assert "[transformPoseInTargetFrame]: Extrapolation Error" in section
     # Not the notes and jitter every course prints, nor other nodes.
     for noise in ("error_code_name_prefixes", "No goal checker", "Control loop missed", "slam_toolbox"):
         assert noise not in section

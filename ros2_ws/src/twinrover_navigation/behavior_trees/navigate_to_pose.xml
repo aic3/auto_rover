@@ -1,6 +1,6 @@
 <!--
   Nav2's navigate_to_pose_w_replanning_and_recovery.xml from the lyrical
-  branch, with one change to its recoveries (issue 128).
+  branch, with changes to its recoveries (issues 128, 129 and 131).
 
   BackUp runs without its own collision check, and before Spin. A rover whose
   corner has come within a few centimeters of a door jamb is in collision by
@@ -10,6 +10,32 @@
   collision monitor, which slows the rover 1 s before its footprint would
   touch a lidar point, so the rover backs 0.30 m away unless the scan shows
   something behind it.
+
+  Two more failures get a recovery instead of ending the goal. Nav2's
+  WouldAControllerRecoveryHelp and WouldAPlannerRecoveryHelp set their codes
+  in their constructors and ignore error_codes_to_check, so we use
+  AreErrorCodesPresent with our own lists:
+
+  - The controller's 103, "Resulting plan has 0 poses in it". Nav2's
+    FeasiblePathHandler throws it when the first pose of a new plan lands
+    outside the local costmap. A plan is never empty (Smac 2D returns at
+    least the goal), so we think a failed transform of that pose left it at
+    odom's origin. The handler ignores the transform's result. It came right
+    after a 105 or 106 near the goal: rooms_s2 goal 0 at 0.11 m in CI run
+    48130579476, clutter_s1 goal 2 at 0.12 m in run 48073911572, clutter_s2
+    goal 1 at 0.15 m in run 48185989093, and clutter_s1 goal 2 at 0.25 m in
+    run 48416426169 (issue 129). Nav2 doesn't count 103 as one a recovery can
+    help, so each of those goals aborted at once. Now the round robin clears
+    the costmaps, backs up 0.30 m, and the rover drives in again on a new plan.
+  - A planner abort with error 0 and no message. Nav2's action server sends
+    that when a newer request replaces a pending one, as in CI run
+    48142905586, where rooms_s2 goal 1 aborted after 6.7 s (issue 131). We
+    think that's the reason there, since the log has no other planner
+    warning. The planner's own recovery now clears the global costmap and
+    plans again.
+
+  The controller's 100, 104, 105 and 106 and the planner's 200, 207 and 208
+  are Nav2's defaults.
 
   The tree's ID is our own, since bt_navigator loads every tree in Nav2's
   folder too and skips a second tree with the same ID. The rest matches
@@ -38,7 +64,7 @@
               <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}" error_msg="{compute_path_error_msg}"/>
             </Fallback>
             <Sequence>
-              <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+              <AreErrorCodesPresent name="WouldAPlannerRecoveryHelp" error_code="{compute_path_error_code}" error_codes_to_check="0;200;207;208"/>
               <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
             </Sequence>
           </RecoveryNode>
@@ -53,7 +79,7 @@
       </PipelineSequence>
       <Sequence>
         <Fallback>
-          <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+          <AreErrorCodesPresent name="WouldAControllerRecoveryHelp" error_code="{follow_path_error_code}" error_codes_to_check="100;103;104;105;106"/>
           <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
         </Fallback>
         <ReactiveFallback name="RecoveryFallback">
