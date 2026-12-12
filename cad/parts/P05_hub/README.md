@@ -6,7 +6,7 @@ The hub is a cup. Its face flange sits in the tire's outboard counterbore, its r
 
 | | |
 | --- | --- |
-| Size | Hub Ø 89.7 × 33 mm, side ring Ø 89.7 × 3 mm |
+| Size | Hub Ø 89.9 × 33 mm, side ring Ø 91.9 × 3 mm (STL bounding boxes) |
 | Print | Hub face down (dish up), ring flat. No supports. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
 | Hardware per wheel | 1 M3 × 8 set screw, 3 × M3 × 8 screws, 4 M3 heat-set inserts |
 
@@ -18,14 +18,15 @@ openscad --hardwarnings -o P05_hub_rA_PLA.stl P05_hub.scad
 openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rA_PLA.stl P05_hub.scad
 ```
 
+## Test fit
+
+On 2026-12-11 the owner printed one hub, one side ring and one P06 tire on the Prusa i3 MK3S at the measured slot fit, `latch_clearance` 0.10 mm. The tire went onto the rim, a tight fit, which we keep, so a tire can't slip on the rim. PrusaSlicer estimated 4 h 16 min and 48.6 g for the hub and 47 min and 9.5 g for the ring. If a tire is too hard to push on, sand the rim's outer face lightly. That print had a few strings at 210 °C, so print the rest at 205 °C (210 °C for the first layer).
+
 ## Not measured yet
 
-Print one hub, one ring and one tire and check they fit before you print four. The tire slides onto the rim with the slot fit, `latch_clearance`, which the coupon measures on a 5 mm tab. Shrinkage on the Ø 84 mm rim can be larger.
-
-
-- The shaft is a placeholder: a 4 mm D-shaft, 3.5 mm across the flat, 12 mm into the boss (`SHAFT_*` in `joint_D.scad`). It's common on JGA25-370 gearmotors. Measure ours before printing four.
-- The hole and insert fits are placeholders until the PLA coupon's holes and bores are measured: 0.20 mm on holes and a 4.10 mm insert bore (`cad/lib/fits.scad`). The render says so. The slot fit, `latch_clearance`, is measured: 0.10 mm, from the 2026-12-06 coupon. The tab fit snugly in the `+10` slot, the narrowest on that coupon, so test-fit one tire on one hub before you print four.
-- Not printed or weighed yet.
+- The shaft is a placeholder: a 4 mm D-shaft, 3.5 mm across the flat, 12 mm into the boss (`SHAFT_*` in `joint_D.scad`). It's common on JGA25-370 gearmotors. Measure ours before you fit the motors.
+- The hole and insert fits are placeholders until the PLA coupon's holes and bores are measured: 0.20 mm on holes and a 4.10 mm insert bore (`cad/lib/fits.scad`). The render says so. The slot fit, `latch_clearance`, is measured: 0.10 mm, from the snug fit in the `+10` slot of the 2026-12-06 coupon.
+- Not weighed yet.
 
 ## Revisions
 

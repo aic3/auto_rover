@@ -19,14 +19,14 @@ cd cad/parts/P06_tire/src
 openscad --hardwarnings -o P06_tire_rA_PLA.stl P06_tire.scad
 ```
 
+## Test fit
+
+One tire went onto one P05 hub on 2026-12-11, a tight fit at `latch_clearance` 0.10 mm, which we keep (see the P05 README). PrusaSlicer estimated 5 h 12 min and 47.3 g.
+
 ## Not measured yet
 
-Print one tire with one hub and ring and check the fit before you print four (see the P05 README).
-
-
-- The slot fit is measured: `latch_clearance` is 0.10 mm, from the 2026-12-06 coupon. The tab fit snugly in the `+10` slot, the narrowest on that coupon, so test-fit one tire first.
 - Grip and slip with PLA tires: iteration 1's system identification measures them.
-- Not printed or weighed yet.
+- Not weighed yet.
 
 ## Revisions
 
