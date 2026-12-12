@@ -47,7 +47,7 @@ Screws only clamp: ribs, keys and slots carry the load, so plastic threads never
 | A | P02 lid ↔ P01 tub | TPU gasket in a groove inside the screw line | 10 × M3 × 12, heat-set inserts |
 | B | P13 gland ↔ P01 tub | Printed coarse thread into a boss; cap squeezes TPU ring on the cable | none |
 | C | P04 pod ↔ P01 tub | Ribs into tub slots carry load; pod nests inside the dished hub | 16 × M3 × 16, inserts |
-| D | P05 hub ↔ shaft, P06 tire ↔ hub | D-bore + set screw, reached through a hole in the tire; six hub lugs engage keys in the tire, one wider; a screwed side ring, 1 mm larger than the flange so a flipped tire won't take it, retains it. A PLA tire slides on with `latch_clearance`. Drawn in `cad/joints/joint_D.scad` | 4 × M3 × 8 set screws, 12 × M3 × 8, 16 inserts |
+| D | P05 hub ↔ shaft, P06 tire ↔ hub | D-bore + set screw, reached through a hole in the tire; six hub lugs engage keys in the tire, one wider; a screwed side ring, 2 mm larger across than the flange so a flipped tire won't take it, retains it. A PLA tire slides on with `latch_clearance`. Drawn in `cad/joints/joint_D.scad` | 4 × M3 × 8 set screws, 12 × M3 × 8, 16 inserts |
 | E | P07 shell ↔ P02 lid | Quarter-turn latches, two locating pins, TPU edge seal on the tub wall below the lid seam | none |
 | F | P09 mast ↔ P02 lid, through P07 collar | Key tab fixes lidar zero to the URDF; collar never touches the mast | 3 × M3 × 12; 4 × M2.5 for the lidar |
 | G | P10 hood ↔ P09 mast | Three slim pillars snap in; their scan angles are masked | none |
