@@ -2,7 +2,7 @@
 
 Revision **rA**, in PLA ([ADR 0009](../../../docs/adr/0009-pla-for-every-part-for-now.md)). Four per rover. Joint D ([docs/parts.md](../../../docs/parts.md)), drawn in [cad/joints/joint_D.scad](../../joints/joint_D.scad).
 
-A rigid ring, Ø 100 × 36 mm over the tread, from the profile's `wheel_radius` and `wheel_width`. Eighteen transverse lugs stand 3 mm proud of a Ø 94 mm base. Six key slots in the bore take the hub's lugs with `latch_clearance`, and one is wider, which fixes its rotation. The outboard counterbore takes the hub's flange and the 1 mm larger inboard one the side ring, so it only assembles one way round. A Ø 6 mm hole between two tread lugs lines up with the hub's set screw. Two grooves through the tread lugs take 4 mm cord O-rings if PLA slips on our floors. The grooves are off center, at 18 mm and 27 mm from the outboard face, to stay clear of the access hole.
+A rigid ring, Ø 100 × 36 mm over the tread, from the profile's `wheel_radius` and `wheel_width`. Eighteen transverse lugs stand 3 mm proud of a Ø 94 mm base. Six key slots in the bore take the hub's lugs with `latch_clearance`, and one is wider, which fixes its rotation. The outboard counterbore takes the hub's flange and the inboard one, 2 mm larger across, the side ring, so it only assembles one way round. A Ø 6 mm hole between two tread lugs lines up with the hub's set screw. Two grooves through the tread lugs take 4 mm cord O-rings if PLA slips on our floors. The grooves are off center, at 18 mm and 27 mm from the outboard face, to stay clear of the access hole.
 
 The file refuses to render unless the profile's `materials.flexible` is `PLA`. A TPU tire needs `key_clearance` and isn't drawn yet.
 
@@ -19,14 +19,14 @@ cd cad/parts/P06_tire/src
 openscad --hardwarnings -o P06_tire_rA_PLA.stl P06_tire.scad
 ```
 
+## Test fit
+
+One tire went onto one P05 hub on 2026-12-11, a tight fit at `latch_clearance` 0.10 mm, which we keep (see the P05 README). PrusaSlicer estimated 5 h 12 min and 47.3 g.
+
 ## Not measured yet
 
-Print one tire with one hub and ring and check the fit before you print four (see the P05 README).
-
-
-- The slot fit is measured: `latch_clearance` is 0.10 mm, from the 2026-12-06 coupon. The tab fit snugly in the `+10` slot, the narrowest on that coupon, so test-fit one tire first.
 - Grip and slip with PLA tires: iteration 1's system identification measures them.
-- Not printed or weighed yet.
+- Not weighed yet.
 
 ## Revisions
 
