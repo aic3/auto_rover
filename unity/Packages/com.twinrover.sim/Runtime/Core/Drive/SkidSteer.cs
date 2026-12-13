@@ -2,9 +2,10 @@
 // A command (linear x, angular z, in base_footprint) becomes a speed for the
 // left and right wheels. The command is first capped at the profile's
 // drive.max_speed and drive.max_yaw_rate, as Nav2's own limits are.
-// The wheels themselves aren't capped, as in diff_drive_controller: at
-// 0.6 m/s and 2.0 rad/s the outer wheel runs at 0.80 m/s. A wheel cap that
-// keeps the turn radius is proposed for iteration 1 (docs/iterations.md).
+// Then, if either wheel would pass drive.max_wheel_speed, both wheels slow by
+// the same factor, so the rover keeps the turn's radius and goes slower. At
+// 0.6 m/s and 2.0 rad/s on the 0.202 m track the outer wheel would need
+// 0.802 m/s. With the 0.65 m/s cap the wheels run at 0.323 and 0.650 m/s.
 using System;
 
 namespace TwinRover.Sim.Core.Drive
@@ -22,14 +23,20 @@ namespace TwinRover.Sim.Core.Drive
         public double WheelRadius { get; }
         public double MaxSpeed { get; }
         public double MaxYawRate { get; }
+        /// <summary>Fastest rim speed for either wheel in m/s, or infinity for no cap.</summary>
+        public double MaxWheelSpeed { get; }
 
-        public SkidSteer(double track, double wheelRadius, double maxSpeed, double maxYawRate)
+        public SkidSteer(double track, double wheelRadius, double maxSpeed, double maxYawRate,
+                         double maxWheelSpeed = double.PositiveInfinity)
         {
             Positive(track, nameof(track));
             Positive(wheelRadius, nameof(wheelRadius));
             Positive(maxSpeed, nameof(maxSpeed));
             Positive(maxYawRate, nameof(maxYawRate));
+            if (!(maxWheelSpeed > 0))
+                throw new ArgumentOutOfRangeException(nameof(maxWheelSpeed), maxWheelSpeed, "must be above 0");
             Track = track; WheelRadius = wheelRadius; MaxSpeed = maxSpeed; MaxYawRate = maxYawRate;
+            MaxWheelSpeed = maxWheelSpeed;
         }
 
         static void Positive(double value, string name)
@@ -46,8 +53,9 @@ namespace TwinRover.Sim.Core.Drive
             Require(profile, "geometry.wheel_radius", profile.Geometry.WheelRadius);
             Require(profile, "drive.max_speed", profile.Drive.MaxSpeed);
             Require(profile, "drive.max_yaw_rate", profile.Drive.MaxYawRate);
+            Require(profile, "drive.max_wheel_speed", profile.Drive.MaxWheelSpeed);
             return new SkidSteer(profile.Geometry.Track, profile.Geometry.WheelRadius,
-                                 profile.Drive.MaxSpeed, profile.Drive.MaxYawRate);
+                                 profile.Drive.MaxSpeed, profile.Drive.MaxYawRate, profile.Drive.MaxWheelSpeed);
         }
 
         static void Require(RobotProfile profile, string key, double value)
@@ -66,7 +74,12 @@ namespace TwinRover.Sim.Core.Drive
                 return new WheelSpeeds(0, 0);
             var v = Clamp(linear, MaxSpeed);
             var w = Clamp(angular, MaxYawRate);
-            return new WheelSpeeds(v - w * Track / 2, v + w * Track / 2);
+            var left = v - w * Track / 2;
+            var right = v + w * Track / 2;
+            var fastest = Math.Max(Math.Abs(left), Math.Abs(right));
+            if (fastest <= MaxWheelSpeed) return new WheelSpeeds(left, right);
+            var scale = MaxWheelSpeed / fastest;
+            return new WheelSpeeds(left * scale, right * scale);
         }
 
         /// <summary>Wheel angular speed in rad/s for a rim speed.</summary>

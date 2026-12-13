@@ -32,7 +32,8 @@
     "motors": 4,
     "encoder_counts_per_wheel_rev": null,
     "max_speed": 0.6,
-    "max_yaw_rate": 2.0
+    "max_yaw_rate": 2.0,
+    "max_wheel_speed": 0.65
   },
   "materials": {
     "rigid": "ASA",

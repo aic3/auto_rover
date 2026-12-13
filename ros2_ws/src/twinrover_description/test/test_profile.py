@@ -31,7 +31,7 @@ def minimal(**overrides):
             "lid_thickness": 0.004, "shell": {"length": 0.2, "width": 0.17, "height": 0.06, "z_bottom": 0.062},
         },
         "mass": {"body": 2.6, "wheel": 0.15},
-        "drive": {"max_speed": 0.6, "max_yaw_rate": 2.0},
+        "drive": {"max_speed": 0.6, "max_yaw_rate": 2.0, "max_wheel_speed": 0.65},
         "sensors": {
             "lidar": {"type": "lidar_2d", "parent": "base_link", "xyz": [0, 0, 0.1], "rpy": [0, 0, 0],
                       "params": {"range_min": 0.02, "range_max": 12.0}},
@@ -150,6 +150,11 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
      r"drive.max_yaw_rate must be a number of radians per second above 0, got '2.0' \(text, not a number\)"),
     (lambda d: d["drive"].update(max_yaw_rate=float("inf")), "drive.max_yaw_rate must be a number of radians per second above 0, got inf"),
     (lambda d: d["drive"].update(max_speed=True), "drive.max_speed must be a number of meters per second above 0, got True"),
+    (lambda d: d["drive"].pop("max_wheel_speed"), "drive missing 'max_wheel_speed'"),
+    (lambda d: d["drive"].update(max_wheel_speed=0), "drive.max_wheel_speed must be a number of meters per second above 0, got 0"),
+    (lambda d: d["drive"].update(max_wheel_speed=float("inf")), "drive.max_wheel_speed must be a number of meters per second above 0, got inf"),
+    (lambda d: d["drive"].update(max_wheel_speed=0.5),
+     r"drive.max_wheel_speed \(0.5 m/s\) must be at least drive.max_speed \(0.6 m/s\)"),
     (lambda d: d["sensors"]["lidar"].pop("params"), "sensor 'lidar' params missing 'range_min'"),
     (lambda d: d["sensors"]["lidar"]["params"].pop("range_max"), "sensor 'lidar' params missing 'range_max'"),
     (lambda d: d["sensors"]["lidar"].update(params=12.0), "sensor 'lidar' params must be a mapping, got 12.0"),
@@ -225,6 +230,12 @@ def test_validation_names_the_problem(tmp_path, change, message):
     change(data)
     with pytest.raises(prof.ProfileError, match=message):
         prof.load_profile(write(tmp_path, "p.yaml", data))
+
+
+def test_the_wheel_cap_may_equal_max_speed(tmp_path):
+    data = minimal()
+    data["drive"]["max_wheel_speed"] = data["drive"]["max_speed"]
+    assert prof.load_profile(write(tmp_path, "p.yaml", data))["drive"]["max_wheel_speed"] == 0.6
 
 
 @pytest.mark.parametrize("counts", [None, 1440, 1440.5])
