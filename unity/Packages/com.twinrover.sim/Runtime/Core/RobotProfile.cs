@@ -138,7 +138,7 @@ namespace TwinRover.Sim.Core
     public sealed class DriveSpec
     {
         public string Type;
-        public double MaxSpeed, MaxYawRate;
+        public double MaxSpeed, MaxYawRate, MaxWheelSpeed;
         /// <summary>Encoder counts per wheel turn, or null until iteration 1 picks the gearmotor.</summary>
         public double? EncoderCountsPerWheelRev;
     }

@@ -82,6 +82,33 @@ public class SkidSteerTests
     }
 
     [Theory]
+    [InlineData(0.6, 2.0)]
+    [InlineData(-0.6, 2.0)]
+    [InlineData(0.6, -2.0)]
+    [InlineData(-0.6, -2.0)]
+    public void TheWheelCapKeepsTheTurnRadius(double linear, double angular)
+    {
+        // The v1 numbers: 0.202 m track, 0.65 m/s cap. Uncapped, the outer wheel needs 0.802 m/s.
+        var capped = new SkidSteer(0.202, 0.05, 0.6, 2.0, maxWheelSpeed: 0.65);
+        var w = capped.ToWheels(linear, angular);
+        Assert.Equal(0.65, Math.Max(Math.Abs(w.Left), Math.Abs(w.Right)), 9);
+        var (v, yaw) = capped.FromWheels(w);
+        Assert.Equal(linear / angular, v / yaw, 9);   // same radius
+        Assert.Equal(0.6 * 0.65 / 0.802, Math.Abs(v), 9);
+    }
+
+    [Fact]
+    public void TheWheelCapLeavesSlowerCommandsAlone()
+    {
+        var capped = new SkidSteer(0.202, 0.05, 0.6, 2.0, maxWheelSpeed: 0.65);
+        var straight = capped.ToWheels(0.6, 0);
+        Assert.Equal((0.6, 0.6), (straight.Left, straight.Right));
+        var w = capped.ToWheels(0.4, 1.0);         // the outer wheel needs 0.501 m/s
+        Assert.Equal(0.299, w.Left, 9);
+        Assert.Equal(0.501, w.Right, 9);
+    }
+
+    [Theory]
     [InlineData(double.NaN, 1.0)]
     [InlineData(0.3, double.NaN)]
     [InlineData(double.PositiveInfinity, 0.0)]
@@ -107,6 +134,7 @@ public class SkidSteerTests
         var d = SkidSteer.FromProfile(RobotProfile.FromJson(json));
         Assert.Equal(0.202, d.Track, 9);
         Assert.Equal(0.6, d.MaxSpeed, 9);
+        Assert.Equal(0.65, d.MaxWheelSpeed, 9);
     }
 
     [Fact]
@@ -115,6 +143,8 @@ public class SkidSteerTests
         var e = Assert.Throws<ArgumentOutOfRangeException>(() => new SkidSteer(0.2, 0.05, double.PositiveInfinity, 2.0));
         Assert.Equal("maxSpeed", e.ParamName);
         Assert.Equal("wheelRadius", Assert.Throws<ArgumentOutOfRangeException>(() => new SkidSteer(0.2, 0, 0.6, 2.0)).ParamName);
+        Assert.Equal("maxWheelSpeed", Assert.Throws<ArgumentOutOfRangeException>(() => new SkidSteer(0.2, 0.05, 0.6, 2.0, 0)).ParamName);
+        Assert.Equal("maxWheelSpeed", Assert.Throws<ArgumentOutOfRangeException>(() => new SkidSteer(0.2, 0.05, 0.6, 2.0, double.NaN)).ParamName);
     }
 
     [Theory]
@@ -122,6 +152,7 @@ public class SkidSteerTests
     [InlineData("geometry", "wheel_radius")]
     [InlineData("drive", "max_speed")]
     [InlineData("drive", "max_yaw_rate")]
+    [InlineData("drive", "max_wheel_speed")]
     public void AMissingDriveKeyNamesTheKey(string block, string key)
     {
         var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Profiles", "twinrover_v1.json"));

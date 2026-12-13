@@ -34,7 +34,8 @@ REQUIRED_KEYS = ("schema_version", "name", "namespace", "environment", "geometry
 REQUIRED_GEOMETRY = ("wheel_radius", "wheel_width", "wheelbase", "track", "ground_clearance", "lid_thickness")
 REQUIRED_GEOMETRY_BOXES = {"tub": ("length", "width", "height"), "shell": ("length", "width", "height", "z_bottom")}
 REQUIRED_SENSOR_KEYS = ("type", "parent", "xyz", "rpy")
-DRIVE_LIMITS = (("max_speed", "meters per second"), ("max_yaw_rate", "radians per second"))
+DRIVE_LIMITS = (("max_speed", "meters per second"), ("max_yaw_rate", "radians per second"),
+                ("max_wheel_speed", "meters per second"))
 # In kilograms. The URDF's inertia macros and Unity's MassSpec read both.
 REQUIRED_MASSES = ("body", "wheel")
 
@@ -136,10 +137,15 @@ def validate(profile, source="profile"):
         elif sensor.get("type") in OPTIONAL_PARAMS:
             _check_optional_params(name, sensor, errors)
     drive = _mapping(profile.get("drive"), "drive", errors)
-    # twinrover_navigation caps Nav2's speeds at these, and Unity's SkidSteer
-    # refuses a value that isn't above 0 and finite.
+    # twinrover_navigation caps Nav2's speeds at max_speed and max_yaw_rate.
+    # Unity's SkidSteer refuses any of the three that isn't above 0 and finite.
     for key, unit in DRIVE_LIMITS:
         _check_positive(drive, key, "drive", unit, errors)
+    # A wheel cap below max_speed would slow every straight run below the
+    # limit Nav2 is given, so the rover could never reach it.
+    speed, wheel = drive.get("max_speed"), drive.get("max_wheel_speed")
+    if _positive_finite(speed) and _positive_finite(wheel) and wheel < speed:
+        errors.append(f"drive.max_wheel_speed ({wheel} m/s) must be at least drive.max_speed ({speed} m/s)")
     # Unity's encoder twin rounds each wheel angle down to whole counts. A gear
     # ratio can make the count fractional, so any finite number above 0 is fine.
     # It's null until iteration 1 picks the gearmotor. EncoderSettings.Problem()

@@ -9,6 +9,7 @@ variant: scout
 
 drive:
   max_speed: 0.9
+  max_wheel_speed: 1.0         # m/s, proposed. Needs faster gearmotors than v1's 130 RPM
 
 voice:
   wake_word: scout

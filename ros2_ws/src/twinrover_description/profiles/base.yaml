@@ -35,6 +35,10 @@ drive:
   encoder_counts_per_wheel_rev: null   # set from the chosen gearmotor in iteration 1
   max_speed: 0.6               # m/s, proposed
   max_yaw_rate: 2.0            # rad/s, proposed
+  # Fastest wheel rim speed, in m/s, proposed. A command that asks one wheel
+  # for more slows both wheels by the same factor, so a turn keeps its radius.
+  # The 130 RPM JGA25-370 on a 50 mm wheel gives about 0.68 m/s at no load.
+  max_wheel_speed: 0.65
 
 materials:
   rigid: PLA                   # PLA for iterations 0-6, ASA for iteration 7
