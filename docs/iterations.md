@@ -77,7 +77,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - [ ] System identification: wheel step response, IMU bias, encoder counts; update profile and twins
 - [ ] Measure the skid-steer's effective track by turning in place, and add it as a proposed `drive.track_multiplier`, like diff_drive_controller's `wheel_separation_multiplier`. We expect odometry from the 0.202 m geometric track to overstate rotation, but haven't measured it.
 - [x] Add a proposed `drive.max_wheel_speed` that scales both wheels by the same factor, so a capped turn keeps its radius
-- [ ] Port the stale-command rule and skid-steer math to the firmware. Check the age on `int64_t` nanoseconds and do the wheel math in `float`. Share one table of boundary cases between the dotnet tests and the firmware's native tests.
+- [ ] Port the stale-command rule, the skid-steer math and the `drive.max_wheel_speed` cap to the firmware. Check the age on `int64_t` nanoseconds and do the wheel math in `float`. Share one table of boundary cases between the dotnet tests and the firmware's native tests, including the capped turn: 0.6 m/s and 2.0 rad/s on the 0.202 m track give 0.323 and 0.650 m/s.
 - [ ] Log motor-pod temperature on a 20-minute run
 
 **Gate:** odometry error under 5% on a 5 m square; e-stop halts the rover in under 0.5 s.
