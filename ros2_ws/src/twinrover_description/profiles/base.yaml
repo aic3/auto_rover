@@ -40,6 +40,19 @@ drive:
   # The 130 RPM JGA25-370 on a 50 mm wheel gives about 0.68 m/s at no load.
   max_wheel_speed: 0.65
 
+power:
+  # The 3S Li-ion pack in docs/bom.md. The ESP32's INA219 measures its voltage
+  # and current, and twinrover_base turns them into the battery topic.
+  battery:
+    cells: 3                   # in series
+    capacity_ah: 5.2           # rated, from the pack's listing; measure it in iteration 1
+    # Charge left against one cell's resting voltage, as [volts, percent] pairs
+    # from empty to full. Proposed from typical 18650 discharge curves until we
+    # measure the pack. A reading between two pairs is interpolated.
+    cell_curve: [[3.00, 0], [3.45, 10], [3.60, 25], [3.70, 45], [3.80, 60], [3.90, 72], [4.00, 84], [4.10, 94], [4.20, 100]]
+    cell_low_v: 3.50           # proposed: warn, time to head home
+    cell_critical_v: 3.30      # proposed: stop driving soon, the BMS cuts off near 2.5-3.0 V
+
 materials:
   rigid: PLA                   # PLA for iterations 0-6, ASA for iteration 7
   flexible: PLA                # PLA for now, TPU95A later (ADR 0009); the parts that flex print in it

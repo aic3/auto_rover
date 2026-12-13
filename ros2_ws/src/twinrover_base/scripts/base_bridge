@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""base_bridge: the Pi's end of the ESP32 link (ADR 0011).
+
+    ros2 run twinrover_base base_bridge --ros-args -r __ns:=/rover_1 -p profile:=/path/to/twinrover_v1.yaml -p transport:=udp
+
+It reads the ESP32's frames over serial or UDP and publishes joint_states
+and battery. It takes cmd_vel, drops stale commands by the ADR 0007 rule,
+turns the rest into left and right wheel speeds with the profile's limits,
+and sends them to the ESP32. The ESP32's own watchdog stops the motors when
+commands stop coming. base.launch.py starts it with the profile and
+config/base.yaml.
+"""
+
+import rclpy
+from geometry_msgs.msg import TwistStamped
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from sensor_msgs.msg import BatteryState, JointState
+
+from twinrover_base import battery, drive, link, protocol
+from twinrover_description.profile import launch_profile
+
+# At most one of each warning per this many seconds.
+THROTTLE_S = 1.0
+
+
+class BaseBridge(Node):
+    def __init__(self):
+        super().__init__("base_bridge")
+        value = lambda name, default: self.declare_parameter(name, default).value  # noqa: E731
+        _, profile, _ = launch_profile(value("profile", ""), "")
+        self.transport = value("transport", "udp")
+        self.max_age_s = float(value("cmd_max_age_s", drive.DEFAULT_MAX_AGE_S))
+        self.link_timeout_s = float(value("link_timeout_s", 1.0))
+        self.steer = drive.SkidSteer.from_profile(profile)
+        self.battery = battery.Battery(battery.BatteryModel.from_profile(profile), float(value("battery_filter_s", 10.0)))
+        self.link = link.open_link(self.transport, value("device", link.DEFAULT_DEVICE),
+                                   int(value("baud", link.DEFAULT_BAUD)), int(value("port", link.DEFAULT_PORT)))
+        self.base = link.Base()
+        self.joints = self.create_publisher(JointState, "joint_states", 10)
+        self.battery_pub = self.create_publisher(BatteryState, "battery", 10)
+        self.create_subscription(TwistStamped, "cmd_vel", self.on_cmd, 10)
+        self.create_timer(1.0 / float(value("poll_hz", 100.0)), self.poll)
+        self.last_frame_s = None
+        self.silent = False
+        self.started_s = self.seconds()
+        self.reported_bad = 0
+        self.get_logger().info(f"talking to the ESP32 over {self.transport}")
+
+    def seconds(self):
+        return self.get_clock().now().nanoseconds / 1e9
+
+    def on_cmd(self, msg):
+        now = self.get_clock().now().nanoseconds
+        stamp = msg.header.stamp.sec * drive.NS + msg.header.stamp.nanosec
+        verdict = drive.check_age(stamp, now, self.max_age_s)
+        log = self.get_logger()
+        if verdict == drive.DROP_TOO_OLD:
+            log.warning(f"dropped a cmd_vel {(now - stamp) / 1e9:.3f} s old (limit {self.max_age_s} s)", throttle_duration_sec=THROTTLE_S)
+            return
+        if verdict == drive.DROP_FROM_FUTURE:
+            log.warning(f"dropped a cmd_vel stamped {(stamp - now) / 1e9:.3f} s in the future: are the clocks synced?",
+                        throttle_duration_sec=THROTTLE_S)
+            return
+        if verdict == drive.USE_ZERO_STAMP:
+            log.warning("cmd_vel has a zero stamp, so we take it as now", throttle_duration_sec=THROTTLE_S)
+        left, right = self.steer.wheel_rates(msg.twist.linear.x, msg.twist.angular.z)
+        if not self.link.write(self.base.wheel_command(left, right)):
+            log.warning("no frame from the ESP32 yet, so there's no address to send cmd_vel to", throttle_duration_sec=THROTTLE_S)
+
+    def poll(self):
+        stamp = self.get_clock().now().to_msg()
+        now_s = self.seconds()
+        for frame, source in self.link.read():
+            event, good = self.base.feed(frame)
+            if not good:
+                continue
+            self.link.answer(source)
+            self.last_frame_s = now_s
+            if event[0] == "wheels":
+                self.publish_wheels(stamp, event[1], event[2])
+            elif event[0] == "battery":
+                self.publish_battery(stamp, event[1], event[2], now_s)
+        self.watch(now_s)
+
+    def publish_wheels(self, stamp, positions, velocities):
+        msg = JointState(name=list(protocol.WHEEL_JOINTS), position=positions, velocity=velocities)
+        msg.header.stamp = stamp
+        self.joints.publish(msg)
+
+    def publish_battery(self, stamp, voltage, current, now_s):
+        fields, level = self.battery.update(voltage, current, now_s)
+        msg = BatteryState(**fields)
+        msg.header.stamp = stamp
+        self.battery_pub.publish(msg)
+        if level == battery.CRITICAL:
+            self.get_logger().error(f"battery critical: {voltage:.2f} V, about {100 * msg.percentage:.0f}%. Stop and charge it")
+        elif level == battery.LOW:
+            self.get_logger().warning(f"battery low: {voltage:.2f} V, about {100 * msg.percentage:.0f}%")
+        elif level == battery.OK:
+            self.get_logger().info(f"battery back above its low level: {voltage:.2f} V")
+
+    def watch(self, now_s):
+        since = now_s - (self.last_frame_s if self.last_frame_s is not None else self.started_s)
+        if since > self.link_timeout_s and not self.silent:
+            self.silent = True
+            self.get_logger().warning(f"no good frame from the ESP32 for {self.link_timeout_s} s")
+        elif since <= self.link_timeout_s and self.silent:
+            self.silent = False
+            self.get_logger().info("frames from the ESP32 again")
+        if self.base.bad > self.reported_bad:
+            self.get_logger().warning(f"{self.base.bad - self.reported_bad} bad frame(s) from the ESP32, last: {self.base.last_error}",
+                                      throttle_duration_sec=THROTTLE_S)
+            self.reported_bad = self.base.bad
+
+    def stop(self):
+        """Tell the ESP32 to stop the wheels, and close the link."""
+        try:
+            self.link.write(self.base.wheel_command(0.0, 0.0))
+        finally:
+            self.link.close()
+
+
+def main():
+    rclpy.init()
+    node = BaseBridge()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        node.stop()
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

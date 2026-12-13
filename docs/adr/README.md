@@ -18,3 +18,4 @@ Short records of decisions that shape the project, so later changes know what th
 | [0008](0008-openscad-for-part-cad.md) | The printed parts are written in OpenSCAD | Accepted |
 | [0009](0009-pla-for-every-part-for-now.md) | Every part prints in PLA on the Prusa i3 MK3S for now, TPU parts included | Accepted |
 | [0010](0010-one-saved-map-for-the-fleet.md) | The rovers of a fleet localize in one saved map | Accepted |
+| [0011](0011-own-protocol-for-the-esp32-link.md) | The ESP32 talks to the Pi with our own serial and UDP protocol, not micro-ROS | Accepted |

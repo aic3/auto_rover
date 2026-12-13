@@ -1,0 +1,12 @@
+# base_bridge, the Pi's end of the ESP32 link (ADR 0011). The transport,
+# device and port can also be set with base.launch.py's arguments.
+/**/base_bridge:
+  ros__parameters:
+    transport: udp             # udp (Wi-Fi) or serial (USB)
+    device: /dev/ttyACM0       # serial: the ESP32-S3's USB port on the Pi
+    baud: 921600               # serial
+    port: 8888                 # udp: the Pi listens here and answers the ESP32's address
+    cmd_max_age_s: 0.3         # proposed in ADR 0007, iteration 1 measures it as drive.cmd_max_age_s
+    link_timeout_s: 1.0        # warn after this long with no good frame
+    battery_filter_s: 10.0     # time constant of the battery voltage smoothing, proposed
+    poll_hz: 100.0             # how often we read the link

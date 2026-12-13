@@ -22,7 +22,7 @@ The rover navigates with a 2D lidar, two 8×8 time-of-flight imagers, an IMU and
 | Drive | 4WD skid-steer, Ø 100 mm TPU lug tires, motor pods nested in dished hubs, 40 mm clearance |
 | Body | Sealed tub, lid doubles as sensor deck, latched printed shell, fenders, light pipe |
 | Sensors | LDROBOT LD19 2D lidar, 2 × ST VL53L5CX 8×8 ToF, 9-axis IMU, wheel encoders, bumper switches. GNSS isn't in v1, but an RTK GNSS add-on can be fitted later for open outdoor areas |
-| Compute | ESP32-S3 (micro-ROS, real-time) + Raspberry Pi 5 (ROS 2 Lyrical, Nav2, voice, policy) |
+| Compute | ESP32-S3 (real-time, linked to the Pi over serial or Wi-Fi, [ADR 0011](docs/adr/0011-own-protocol-for-the-esp32-link.md)) + Raspberry Pi 5 (ROS 2 Lyrical, Nav2, voice, policy) |
 | Materials | Every part in PLA for now, printed on a Prusa i3 MK3S ([ADR 0009](docs/adr/0009-pla-for-every-part-for-now.md)). Later: TPU for tires, bumper and seals, ASA for iteration 7 (outdoor) |
 
 All dimensions are proposals until the CAD is done.

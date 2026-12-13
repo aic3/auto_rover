@@ -1,6 +1,6 @@
 # 0007. Velocity commands are `TwistStamped` (contract 2.0)
 
-- **Status:** Accepted by Claude on 2026-12-05, under the repo owner's request that day to write this ADR and decide it without asking. The owner can reopen it.
+- **Status:** Accepted by Claude on 2026-12-05, under the repo owner's request that day to write this ADR and decide it without asking. The owner can reopen it. [ADR 0011](0011-own-protocol-for-the-esp32-link.md) moves the rule from the ESP32 to `twinrover_base` on the Pi, which checks it on the ROS clock, so the ESP32 needs no clock sync.
 - **Date:** 2026-12-05
 
 ## Context
