@@ -102,8 +102,9 @@ def open_link(transport, device=DEFAULT_DEVICE, baud=DEFAULT_BAUD, port=DEFAULT_
 class Base:
     """The rover side of the link: decodes the ESP32's frames and encodes wheel commands.
 
-    feed() turns frames into ("wheels", positions, velocities) and ("battery",
-    voltage, current) events. Bad frames are counted, never raised, since a
+    feed() turns frames into ("wheels", positions, velocities), ("battery",
+    voltage, current), ("imu", quaternion, angular velocity, specific force)
+    and ("status", bumper, e_stop) events. Bad frames are counted, never raised, since a
     noisy cable shouldn't stop the node.
     """
 
@@ -128,6 +129,11 @@ class Base:
             return ("wheels", list(values[:4]), list(values[4:])), True
         if kind == protocol.BATTERY:
             return ("battery", values[0], values[1]), True
+        if kind == protocol.IMU:
+            return ("imu", values[:4], values[4:7], values[7:]), True
+        if kind == protocol.STATUS:
+            flags = values[0]
+            return ("status", bool(flags & protocol.BUMPERS), bool(flags & protocol.E_STOPS)), True
         # A Pi-to-ESP32 type coming back means a loop or a mixed-up cable.
         self.bad += 1
         self.last_error = f"frame type 0x{kind:02x} only goes to the ESP32"

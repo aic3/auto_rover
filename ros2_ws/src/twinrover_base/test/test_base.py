@@ -10,7 +10,7 @@ import time
 import pytest
 import yaml
 
-from twinrover_base import battery, drive, fake_esp32, link, protocol
+from twinrover_base import battery, drive, fake_esp32, imu, link, odometry, protocol
 
 PACKAGE = pathlib.Path(__file__).resolve().parent.parent
 SRC = PACKAGE.parent
@@ -121,8 +121,10 @@ def test_a_restarted_sender_isnt_counted_as_lost_frames():
 
 def test_the_doc_lists_every_type_with_its_code():
     text = (REPO / "docs" / "base-protocol.md").read_text(encoding="utf-8")
-    rows = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text, flags=re.M))
-    assert rows == {f"0x{getattr(protocol, name):02X}": name for name in ("WHEEL_STATE", "BATTERY", "WHEEL_CMD")}
+    rows = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text.split("## STATUS flags")[0], flags=re.M))
+    assert rows == {f"0x{getattr(protocol, name):02X}": name for name in ("WHEEL_STATE", "BATTERY", "IMU", "STATUS", "WHEEL_CMD")}
+    flags = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text.split("## STATUS flags")[1], flags=re.M))
+    assert flags == {f"0x{getattr(protocol, name):02X}": name for name in ("BUMPER_LEFT", "BUMPER_RIGHT", "E_STOP_BUTTON", "E_STOP_RC")}
     assert f"**Version {protocol.VERSION}.**" in text
     assert f"port {link.DEFAULT_PORT}" in text and f"{link.DEFAULT_BAUD} baud" in text
 
@@ -282,9 +284,20 @@ def test_base_turns_frames_into_events_and_counts_bad_ones():
     event, good = base.feed(protocol.encode(protocol.BATTERY, 3, 12.0, -1.0)[:-1])
     assert good and event == ("battery", 12.0, -1.0)
     assert base.counter.lost == 2
+    event, good = base.feed(protocol.encode(protocol.IMU, 4, 0, 0, 0, 1, 0.1, 0.2, 0.3, 0, 0, 9.81)[:-1])
+    assert good and event == ("imu", (0.0, 0.0, 0.0, 1.0), pytest.approx((0.1, 0.2, 0.3)), pytest.approx((0, 0, 9.81)))
     assert base.feed(b"\x05\x01")[1] is False
     assert base.feed(protocol.encode(protocol.WHEEL_CMD, 4, 1.0, 1.0)[:-1]) == (None, False)
     assert base.bad == 2 and "only goes to the ESP32" in base.last_error
+
+
+@pytest.mark.parametrize("flags, bumper, e_stop", [
+    (0, False, False), (protocol.BUMPER_LEFT, True, False), (protocol.BUMPER_RIGHT, True, False),
+    (protocol.E_STOP_BUTTON, False, True), (protocol.E_STOP_RC, False, True), (0xFF, True, True), (0xF0, False, False),
+])
+def test_status_flags_become_bumper_and_e_stop(flags, bumper, e_stop):
+    event, good = link.Base().feed(protocol.encode(protocol.STATUS, 0, flags)[:-1])
+    assert good and event == ("status", bumper, e_stop)
 
 
 def test_wheel_commands_count_their_seq_and_wrap():
@@ -346,10 +359,12 @@ def test_the_fake_esp32_sends_both_frames_and_reads_commands():
     try:
         fake.step(0.05)
         base = link.Base()
-        frames = read_until(pi, 2)
+        frames = read_until(pi, 4)
         events = [base.feed(f)[0] for f, _ in frames]
         assert events[0] == ("wheels", [pytest.approx(0.05)] * 4, [1.0] * 4)
         assert events[1] == ("battery", pytest.approx(11.4), pytest.approx(-0.8))
+        assert events[2] == ("imu", (0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0), pytest.approx((0.0, 0.0, 9.81)))
+        assert events[3] == ("status", False, False)
         pi.answer(frames[0][1], 0.0)
         pi.write(base.wheel_command(3.0, -3.0))
         end = time.monotonic() + 2.0
@@ -366,6 +381,108 @@ def test_the_fake_esp32_sends_both_frames_and_reads_commands():
 def test_open_link_refuses_an_unknown_transport():
     with pytest.raises(ValueError, match="transport must be one of"):
         link.open_link("can")
+
+
+# --- wheel odometry ------------------------------------------------------------
+
+def v1_odometry():
+    return odometry.WheelOdometry(track=0.202, wheel_radius=0.05)
+
+
+def test_the_first_frame_only_sets_the_baseline():
+    odom = v1_odometry()
+    assert odom.step([5.0] * 4, [0.0] * 4) is None
+    assert odom.step([5.0] * 4, [0.0] * 4) == (0.0, 0.0, 0.0, 0.0, 0.0)
+
+
+def test_driving_straight_moves_along_x():
+    odom = v1_odometry()
+    odom.step([0.0] * 4, [0.0] * 4)
+    x, y, yaw, speed, yaw_rate = odom.step([2.0] * 4, [4.0] * 4)
+    assert (x, y, yaw) == pytest.approx((0.1, 0.0, 0.0))
+    assert (speed, yaw_rate) == pytest.approx((0.2, 0.0))
+
+
+def test_turning_in_place_turns_by_the_track():
+    odom = v1_odometry()
+    odom.step([0.0] * 4, [0.0] * 4)
+    # Left wheels back 0.5 rad, right wheels forward 0.5 rad: each side moves 0.025 m.
+    x, y, yaw, speed, yaw_rate = odom.step([-0.5, 0.5, -0.5, 0.5], [-1.0, 1.0, -1.0, 1.0])
+    assert (x, y) == pytest.approx((0.0, 0.0), abs=1e-12)
+    assert yaw == pytest.approx(0.05 / 0.202)
+    assert yaw_rate == pytest.approx(0.1 / 0.202) and speed == pytest.approx(0.0)
+
+
+def test_an_arc_integrates_at_the_mid_heading():
+    odom = v1_odometry()
+    odom.step([0.0] * 4, [0.0] * 4)
+    x, y, yaw, _, _ = odom.step([1.0, 2.0, 1.0, 2.0], [0.0] * 4)
+    turn = (0.1 - 0.05) / 0.202
+    assert yaw == pytest.approx(turn)
+    assert (x, y) == pytest.approx((0.075 * math.cos(turn / 2), 0.075 * math.sin(turn / 2)))
+
+
+def test_angles_that_wrap_count_the_short_way():
+    odom = v1_odometry()
+    odom.step([math.pi - 0.1] * 4, [0.0] * 4)
+    x, _, _, _, _ = odom.step([-math.pi + 0.1] * 4, [0.0] * 4)
+    assert x == pytest.approx(0.05 * 0.2)
+
+
+def test_a_frame_that_isnt_finite_is_skipped_and_reset_starts_over():
+    odom = v1_odometry()
+    odom.step([0.0] * 4, [0.0] * 4)
+    assert odom.step([math.nan, 0, 0, 0], [0.0] * 4) is None
+    odom.step([1.0] * 4, [0.0] * 4)
+    odom.reset()
+    assert odom.step([100.0] * 4, [0.0] * 4) is None   # a restarted ESP32's angles aren't a jump
+    assert odom.x == pytest.approx(0.05)
+
+
+def test_odometry_covariances_match_the_unity_twin():
+    assert odometry.TWIST_COVARIANCE[0] == pytest.approx(0.03 ** 2)
+    assert odometry.TWIST_COVARIANCE[7] == odometry.UNKNOWN   # vy: the wheels slip sideways
+    assert odometry.TWIST_COVARIANCE[35] == pytest.approx(0.1 ** 2)
+    assert odometry.POSE_COVARIANCE[35] == pytest.approx(0.2 ** 2)
+    cs = (REPO / "unity/Packages/com.twinrover.sim/Runtime/Core/Drive/WheelOdometry.cs").read_text(encoding="utf-8")
+    assert "SpeedStd = 0.03, YawRateStd = 0.1, PositionStd = 0.1, YawStd = 0.2" in cs
+    assert "const double Unknown = 1e3;" in cs
+
+
+def test_odometry_reads_the_profile():
+    odom = odometry.WheelOdometry.from_profile(shipped_profile())
+    assert (odom.track, odom.wheel_radius) == (0.202, 0.05)
+
+
+# --- IMU ---------------------------------------------------------------------------
+
+def test_the_imu_takes_its_frame_and_covariances_from_the_profile():
+    spec = imu.ImuSpec.from_profile(shipped_profile())
+    assert spec.frame_id == "imu_link"
+    assert spec.orientation_covariance == pytest.approx([0.02 ** 2, 0, 0, 0, 0.02 ** 2, 0, 0, 0, 0.02 ** 2])
+    assert spec.angular_velocity_covariance[4] == pytest.approx(0.005 ** 2)
+    assert spec.linear_acceleration_covariance[8] == pytest.approx(0.05 ** 2)
+
+
+def test_the_imu_defaults_match_the_unity_twin():
+    profile = {"name": "p", "sensors": {"imu": {"type": "imu", "params": {}}}}
+    spec = imu.ImuSpec.from_profile(profile)
+    assert spec.orientation_covariance[0] == pytest.approx(0.02 ** 2)
+    cs = (REPO / "unity/Packages/com.twinrover.sim/Runtime/Core/Sensors/ImuModel.cs").read_text(encoding="utf-8")
+    assert "GyroNoiseStd = 0.005, AccelNoiseStd = 0.05, OrientationStd = 0.02" in cs
+
+
+def test_a_profile_with_no_imu_is_refused():
+    with pytest.raises(ValueError, match="no sensor of type imu"):
+        imu.ImuSpec.from_profile({"name": "p", "sensors": {"bumper": {"type": "contact"}}})
+
+
+@pytest.mark.parametrize("q, want", [
+    ((0, 0, 0, 2), (0, 0, 0, 1)), ((0, 0, 0, 0), None), ((math.nan, 0, 0, 1), None), ((1, 1, 1, 1), (0.5, 0.5, 0.5, 0.5)),
+])
+def test_quaternions_are_normalized_or_refused(q, want):
+    got = imu.normalized(q)
+    assert got == (None if want is None else pytest.approx(want))
 
 
 # --- config and launch -------------------------------------------------------------

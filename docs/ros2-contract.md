@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.6.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.7.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -28,12 +28,12 @@
 | --- | --- | --- | --- | --- |
 | `scan` | sensor_msgs/LaserScan | LD19 driver | Unity lidar twin | 1.0 |
 | `tof/left`, `tof/right` | twinrover_interfaces/TofGrid | ESP32 | Unity ToF twin | 1.0, status 255 (no target) defined in 2.2 |
-| `imu/data` | sensor_msgs/Imu | ESP32 | Unity IMU twin | 1.0. From 2.3 the orientation is required, because `tilt_guard` reads roll and pitch from it |
-| `wheel/odom` | nav_msgs/Odometry | ESP32 encoders | Unity wheel joints | 1.0 |
+| `imu/data` | sensor_msgs/Imu | ESP32 (BNO085), published by `twinrover_base` | Unity IMU twin | 1.0. From 2.3 the orientation is required, because `tilt_guard` reads roll and pitch from it. Source named in 2.7 |
+| `wheel/odom` | nav_msgs/Odometry | ESP32 encoders, integrated by `twinrover_base` | Unity wheel joints | 1.0, source named in 2.7 |
 | `joint_states` | sensor_msgs/JointState | ESP32, published by `twinrover_base` ([ADR 0011](adr/0011-own-protocol-for-the-esp32-link.md)) | Unity | 1.0, source named in 2.6 |
-| `bumper` | std_msgs/Bool | ESP32 | Unity colliders | 1.0 |
+| `bumper` | std_msgs/Bool | ESP32, published by `twinrover_base` | Unity colliders | 1.0, source named in 2.7 |
 | `battery` | sensor_msgs/BatteryState | ESP32 (INA219), published by `twinrover_base`, which adds the charge from the profile's `power.battery` | Unity battery model | 1.0, source named in 2.6 |
-| `e_stop` | std_msgs/Bool | ESP32 (hardware + RC) | Unity console | 1.0 |
+| `e_stop` | std_msgs/Bool | ESP32 (hardware + RC), published by `twinrover_base` | Unity console | 1.0, source named in 2.7 |
 | `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/TwistStamped | Command sources | Same | 2.0 |
 | `cmd_vel_mux` | geometry_msgs/TwistStamped | twist_mux output | Same | 2.0 |
 | `tilt_lock` | std_msgs/Bool | `tilt_guard` from `imu/data`: true while the rover leans past its limit or the IMU is silent. twist_mux's tilt lock then blocks voice, Nav2 and the policy, not teleop | Same | 2.3 |
