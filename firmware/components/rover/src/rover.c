@@ -71,6 +71,7 @@ void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
     }
 
     out->reason = safety_check(&rover->safety, now, in->e_stop_button, in->rc_stop);
+    out->stalled = 0;
     for (int i = 0; i < ROVER_WHEELS; i++) {
         if (out->reason != SAFETY_DRIVE) {
             wheel_pid_reset(&rover->pid[i]);
@@ -81,6 +82,9 @@ void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
         float command = rover->command[i % 2];   // FL and RL take the left speed, FR and RR the right
         out->duty[i] = wheel_pid_step(&rover->pid[i], &c->pid, command, wheel_speed_rate(&rover->wheels[i]),
                                       in->battery_voltage, dt, &out->brake[i]);
+        if (wheel_pid_faulted(&rover->pid[i])) {
+            out->stalled |= (uint8_t)(1 << i);
+        }
     }
 
     uint8_t flags = 0;

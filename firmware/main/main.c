@@ -3,8 +3,8 @@
 //
 // - control, 100 Hz on core 1: encoders, e-stop, bumpers and RC in, the
 //   control tick in rover.c, motor duties out, and WHEEL_STATE, STATUS and
-//   FIRMWARE frames to the Pi. The task watchdog resets the chip if it stops
-//   for 200 ms, and the reset drops the drivers' STBY line.
+//   FIRMWARE frames to the Pi. If it stops for 200 ms, the task watchdog
+//   drops the drivers' STBY line and resets the chip.
 // - sensors: the BNO085 at 100 Hz and the INA219 at 2 Hz on I2C, as IMU and
 //   BATTERY frames.
 //
@@ -14,6 +14,7 @@
 #include "bno085.h"
 #include "bumper.h"
 #include "driver/i2c_master.h"
+#include "esp_attr.h"
 #include "e_stop.h"
 #include "encoder.h"
 #include "esp_log.h"
@@ -22,6 +23,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "hal/gpio_ll.h"
 #include "ina219.h"
 #include "pi_link.h"
 #include "protocol.h"
@@ -44,6 +46,14 @@ static rover_t rover;
 static SemaphoreHandle_t rover_lock;
 // Written by the sensor task, read by the control task. A 32-bit store is atomic here.
 static volatile float battery_voltage = NAN;
+
+// The task watchdog calls this from its interrupt before the panic handler
+// prints and resets, which takes long enough to matter. Dropping STBY turns
+// every motor off at once.
+void IRAM_ATTR esp_task_wdt_isr_user_handler(void)
+{
+    gpio_ll_set_level(&GPIO, BOARD_STBY_PIN, 0);
+}
 
 static void send_frame(uint8_t type, const uint8_t *body, size_t len, void *context)
 {
@@ -74,6 +84,7 @@ static void control_task(void *arg)
     ESP_ERROR_CHECK(esp_task_wdt_add(NULL));
     TickType_t wake = xTaskGetTickCount();
     int last_reason = -1;
+    uint8_t last_stalled = 0;
     int64_t next_log_us = 0;
     for (;;) {
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(CONTROL_PERIOD_US / 1000));
@@ -97,6 +108,12 @@ static void control_task(void *arg)
         if ((int)out.reason != last_reason) {
             ESP_LOGI(TAG, "wheels: %s", safety_reason_name(out.reason));
             last_reason = out.reason;
+        }
+        if (out.stalled != last_stalled) {
+            if (out.stalled) {
+                ESP_LOGW(TAG, "wheels 0x%x stalled at full duty: check the encoder wiring and BOARD_ENCODER_INVERT", out.stalled);
+            }
+            last_stalled = out.stalled;
         }
 #if CONFIG_TWINROVER_LOG_WHEELS
         if (in.now_us >= next_log_us) {

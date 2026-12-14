@@ -133,15 +133,15 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install tools
-        run: pip install pytest
+        run: pip install pytest pyyaml
       - name: Build and run the host tests
         run: |
           cmake -S firmware/test -B /tmp/firmware-host
           cmake --build /tmp/firmware-host
           ctest --test-dir /tmp/firmware-host --output-on-failure
-      - name: Check the firmware's frames and control tick against twinrover_base
+      - name: Check the firmware's frames, control tick and board numbers against twinrover_base and the profiles
         env:
-          PYTHONPATH: ros2_ws/src/twinrover_base
+          PYTHONPATH: ros2_ws/src/twinrover_base:ros2_ws/src/twinrover_description
           FIRMWARE_HOST_BUILD: /tmp/firmware-host
         run: pytest -q firmware/test
       - name: Install ESP-IDF for the ESP32-S3

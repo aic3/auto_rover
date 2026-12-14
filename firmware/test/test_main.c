@@ -271,6 +271,7 @@ static void test_the_feedforward_follows_the_battery(void)
 static void test_the_integral_doesnt_wind_up_in_saturation(void)
 {
     wheel_pid_config_t c = pid_config();
+    c.stall_s = 100.0f;   // this test is about the integral, not the stall guard
     wheel_pid_t pid = {.setpoint = c.max_speed};
     bool brake;
     for (int i = 0; i < 500; i++) {
@@ -278,6 +279,50 @@ static void test_the_integral_doesnt_wind_up_in_saturation(void)
     }
     // Saturated with the error pushing further, so the integral stopped growing early.
     CHECK(pid.integral < 2.0f);
+}
+
+static void test_a_wheel_that_doesnt_follow_full_duty_is_braked_then_tried_again(void)
+{
+    wheel_pid_config_t c = pid_config();
+    wheel_pid_t pid;
+    wheel_pid_reset(&pid);
+    pid.faults = 0;
+    pid.fault_s = 0.0f;
+    bool brake = false;
+    int ticks = 0;
+    // A dead encoder: the wheel reads 0 however hard we drive it.
+    while (!wheel_pid_faulted(&pid) && ticks < 1000) {
+        wheel_pid_step(&pid, &c, 10.0f, 0.0f, 11.1f, 0.01f, &brake);
+        ticks++;
+    }
+    CHECK(wheel_pid_faulted(&pid) && brake && pid.faults == 1);
+    // About 0.1 s to saturate, then stall_s.
+    CHECK(ticks * 0.01f >= c.stall_s && ticks * 0.01f < c.stall_s + 0.3f);
+    for (int i = 0; i < (int)(c.fault_hold_s / 0.01f) - 1; i++) {
+        CHECK(wheel_pid_step(&pid, &c, 10.0f, 0.0f, 11.1f, 0.01f, &brake) == 0.0f && brake);
+    }
+    wheel_pid_step(&pid, &c, 10.0f, 0.0f, 11.1f, 0.01f, &brake);
+    wheel_pid_step(&pid, &c, 10.0f, 0.0f, 11.1f, 0.01f, &brake);
+    CHECK(!wheel_pid_faulted(&pid) && !brake);
+    // A reversed encoder reads the wheel going backward: the same fault.
+    wheel_pid_t reversed;
+    wheel_pid_reset(&reversed);
+    reversed.faults = 0;
+    reversed.fault_s = 0.0f;
+    for (int i = 0; i < 200; i++) {
+        float duty = wheel_pid_step(&reversed, &c, 10.0f, -10.0f * fminf(1.0f, i / 50.0f), 11.1f, 0.01f, &brake);
+        (void)duty;
+    }
+    CHECK(reversed.faults == 1);
+    // A wheel that follows doesn't fault, even saturated.
+    wheel_pid_t good;
+    wheel_pid_reset(&good);
+    good.faults = 0;
+    good.fault_s = 0.0f;
+    for (int i = 0; i < 500; i++) {
+        wheel_pid_step(&good, &c, c.max_speed, 0.9f * good.setpoint, 8.0f, 0.01f, &brake);
+    }
+    CHECK(good.faults == 0);
 }
 
 // --- encoders ---------------------------------------------------------------
@@ -594,6 +639,32 @@ static void test_the_e_stop_button_brakes_within_a_tick(void)
     CHECK(out.reason == SAFETY_DRIVE);
 }
 
+static void test_a_dead_encoder_shows_as_a_stalled_wheel(void)
+{
+    rover_config_t config = test_config();
+    sent_t sent = {0};
+    rover_t rover;
+    rover_init(&rover, &config, record, &sent);
+    plant_t plant;
+    plant_init(&plant, 11.4f);
+    rover_inputs_t in = {.battery_voltage = 11.4f};
+    rover_outputs_t out;
+    int64_t now = 0;
+    for (int i = 0; i < 20; i++) {
+        rover_command(&rover, 8.0f, 8.0f, now);
+        for (int t = 0; t < 5; t++) {
+            in.now_us = now;
+            plant_counts(&plant, in.counts);
+            in.counts[2] = 0;   // the rear left encoder is unplugged
+            rover_tick(&rover, &in, &out);
+            plant_step(&plant, &out, CONTROL_PERIOD_US * 1e-6f);
+            now += CONTROL_PERIOD_US;
+        }
+    }
+    CHECK(out.stalled == (1 << 2) && out.brake[2] && out.reason == SAFETY_DRIVE);
+    NEAR(plant.speed[0], 8.0, 0.4);
+}
+
 static void test_a_command_that_isnt_finite_is_ignored(void)
 {
     rover_config_t config = test_config();
@@ -622,6 +693,7 @@ int main(void)
     test_the_pid_cuts_commands_to_the_limit_and_refuses_nan();
     test_the_feedforward_follows_the_battery();
     test_the_integral_doesnt_wind_up_in_saturation();
+    test_a_wheel_that_doesnt_follow_full_duty_is_braked_then_tried_again();
     test_angle_wraps_and_speed_comes_from_counts();
     test_angle_keeps_its_precision_far_from_the_start();
     test_set_feature_has_the_sh2_layout();
@@ -633,6 +705,7 @@ int main(void)
     test_the_tick_sends_each_frame_at_its_rate();
     test_the_wheels_follow_the_command_then_stop_when_commands_stop();
     test_the_e_stop_button_brakes_within_a_tick();
+    test_a_dead_encoder_shows_as_a_stalled_wheel();
     test_a_command_that_isnt_finite_is_ignored();
     printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

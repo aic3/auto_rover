@@ -294,7 +294,10 @@ if [ "$base" = true ]; then
   imu_frame="$(timeout -k 2 20 ros2 topic echo --once --qos-reliability best_effort "/$namespace/imu/data" --field header.frame_id 2>/dev/null || true)"
   e_stop="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/e_stop" --field data 2>/dev/null || true)"
   # Latched, so a late subscriber still gets the version the fake sent first.
-  firmware="$(timeout -k 2 20 ros2 topic echo --once --qos-durability transient_local "/$namespace/firmware" --field data 2>/dev/null || true)"
+  # Any QoS flag makes echo start from the sensor-data profile, which is best
+  # effort, so ask for reliable too or the latched sample never comes.
+  firmware="$(timeout -k 2 20 ros2 topic echo --once --qos-durability transient_local --qos-reliability reliable \
+    "/$namespace/firmware" --field data 2>/dev/null || true)"
   near() { python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - float(sys.argv[2])) < 0.01 else 1)" "$(head -1 <<<"$1")" "$2" 2>/dev/null; }
   if ! near "$percentage" 0.6 || ! grep -q "front_left_wheel_joint" <<<"$joints" || ! near "$speed" 0.05 ||
      ! grep -qx "imu_link" <<<"$(head -1 <<<"$imu_frame")" || ! grep -qix "false" <<<"$(head -1 <<<"$e_stop")" ||

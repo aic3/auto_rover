@@ -152,6 +152,12 @@ static esp_err_t start_udp(void)
     // Any local port: the Pi answers whichever address sent it a good frame.
     struct sockaddr_in local = {.sin_family = AF_INET, .sin_port = 0, .sin_addr.s_addr = htonl(INADDR_ANY)};
     bind(sock, (struct sockaddr *)&local, sizeof local);
+    // Connected, so lwIP drops datagrams from anyone but the Pi: no other host
+    // on the network can send wheel commands.
+    if (connect(sock, (struct sockaddr *)&pi_addr, sizeof pi_addr) != 0) {
+        ESP_LOGE(TAG, "can't connect the UDP socket to the Pi's address");
+        return ESP_FAIL;
+    }
     struct timeval timeout = {.tv_sec = 0, .tv_usec = 100000};
     setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
     return xTaskCreate(udp_task, "pi_link_rx", 4096, NULL, 9, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
@@ -177,7 +183,7 @@ void pi_link_send(uint8_t type, const uint8_t *body, size_t len)
         if (config.transport == PI_LINK_SERIAL) {
             sent = usb_serial_jtag_write_bytes(wire, n, 0) == (int)n;
         } else if (sock >= 0) {
-            sent = sendto(sock, wire, n, 0, (struct sockaddr *)&pi_addr, sizeof pi_addr) == (int)n;
+            sent = send(sock, wire, n, 0) == (int)n;
         }
         seq++;   // a dropped frame still takes its number, so the Pi counts it as lost
     }

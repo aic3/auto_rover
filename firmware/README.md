@@ -44,7 +44,8 @@ The wheels brake (both motor inputs high, a short brake) and each PID starts ove
 - **The e-stop button is pressed.** It acts on the next tick, within 10 ms, and a release must hold 50 ms. The button also cuts the drivers' STBY line in hardware, see the wiring below.
 - **The RC e-stop is on:** the e-stop channel, channel 5 by default, is at or below 1700 us, or the receiver has sent no channels for 250 ms. ExpressLRS stops sending channels when it loses the transmitter, so a lost link stops the rover.
 - **An e-stop has just cleared.** The wheels wait for a `WHEEL_CMD` that arrives after the release, so they never pick up a command from before the stop.
-- **The control loop stops.** The task watchdog resets the chip after 200 ms without a tick. During the reset the STBY pin floats, the pull-down drops STBY, and the drivers turn the motors off.
+- **The control loop stops.** After 200 ms without a tick, the task watchdog's interrupt drops STBY, which turns every motor off, and then the chip resets. During the reset the STBY pin floats and the pull-down keeps STBY low.
+- **A wheel doesn't follow.** If a wheel's duty stays at 0.9 or more for 0.5 s while it turns at under a quarter of its setpoint, or backward, that wheel brakes for 2 s and then tries again, and the console logs which. That catches an unplugged or reversed encoder, which would otherwise run the wheel at full duty, and a blocked wheel. Both times are proposed.
 
 The bumpers don't stop the wheels here. They're reported in `STATUS`, and the Pi's twist_mux locks out every command source but teleop, so you can still back away.
 
@@ -61,7 +62,7 @@ idf.py build
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 
-The DevKitC-1 has two USB connectors. **USB** is the ESP32-S3's own port, which carries frames to the Pi as `/dev/ttyACM0`. **UART** goes through the board's USB-UART bridge and carries the log console, so flash and watch logs on that one. The ROM prints its boot text on the USB port too, and the firmware sends a lone 0x00 after it, so the Pi's reader drops the text.
+The DevKitC-1 has two USB connectors. **USB** is the ESP32-S3's own port, which carries frames to the Pi as `/dev/ttyACM0`. **UART** goes through the board's USB-UART bridge and carries the log console, so flash and watch logs on that one. Over Wi-Fi, the firmware takes frames only from the Pi's address and port. The ROM prints its boot text on the USB port too, and the firmware sends a lone 0x00 after it, so the Pi's reader drops the text.
 
 `idf.py menuconfig` saves your settings, the Wi-Fi password included, to `firmware/sdkconfig`, which git ignores. Start the Pi's end with the same transport: `ros2 launch twinrover_base base.launch.py transport:=serial` or `transport:=udp`.
 
@@ -93,10 +94,10 @@ Do these with the rover on a stand, wheels off the ground, before it drives.
 ```bash
 cmake -S firmware/test -B /tmp/firmware-host && cmake --build /tmp/firmware-host
 ctest --test-dir /tmp/firmware-host --output-on-failure
-FIRMWARE_HOST_BUILD=/tmp/firmware-host PYTHONPATH=ros2_ws/src/twinrover_base pytest -q firmware/test
+FIRMWARE_HOST_BUILD=/tmp/firmware-host PYTHONPATH=ros2_ws/src/twinrover_base:ros2_ws/src/twinrover_description pytest -q firmware/test
 ```
 
-`test_main.c` unit-tests the pure C files. `test_frames.py` checks that the C and `twinrover_base/protocol.py` write the same bytes, read each other's frames and refuse the same broken ones. `test_rover_sim.py` runs the control tick against a simulated drivetrain (`plant.h`), with wheel commands from `link.Base` and its frames read back by `link.Base` and `WheelOdometry`, as `base_bridge` does. CI's `firmware` job runs all three, then builds the firmware twice with ESP-IDF: as it ships, and with the Wi-Fi link and no RC e-stop.
+`test_main.c` unit-tests the pure C files. `test_board.py` checks the board header's rates, wheel speed cap and encoder counts against the profiles and the protocol doc, since the firmware can't read a profile. `test_frames.py` checks that the C and `twinrover_base/protocol.py` write the same bytes, read each other's frames and refuse the same broken ones. `test_rover_sim.py` runs the control tick against a simulated drivetrain (`plant.h`), with wheel commands from `link.Base` and its frames read back by `link.Base` and `WheelOdometry`, as `base_bridge` does. CI's `firmware` job runs all three, then builds the firmware twice with ESP-IDF: as it ships, and with the Wi-Fi link and no RC e-stop.
 
 ## Rules
 

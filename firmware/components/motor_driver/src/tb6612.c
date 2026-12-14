@@ -5,7 +5,7 @@
 #include "driver/ledc.h"
 #include "esp_check.h"
 
-#define RESOLUTION LEDC_TIMER_11_BIT   // 2048 steps; 80 MHz / 20 kHz leaves room for 12 bits
+#define RESOLUTION LEDC_TIMER_11_BIT   // 2048 steps. 80 MHz / 20 kHz is 4000 clocks a period, too few for 12 bits
 #define FULL ((1 << 11) - 1)
 
 static tb6612_config_t config;

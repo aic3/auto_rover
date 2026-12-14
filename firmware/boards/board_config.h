@@ -20,6 +20,8 @@
 #define BATTERY_PERIOD_US 500000            // 2 Hz
 #define IMU_REPORT_PERIOD_US 10000          // 100 Hz, the IMU's rate_hz
 #define RC_TIMEOUT_US 250000                // no channels this long means the RC link is lost
+#define WHEEL_STALL_S 0.5f                  // near full duty this long without the wheel following is a stall, proposed
+#define WHEEL_FAULT_HOLD_S 2.0f             // a stalled wheel stays braked this long, then tries again, proposed
 
 static inline rover_config_t board_rover_config(const char *commit, const unsigned char version[3])
 {
@@ -36,6 +38,8 @@ static inline rover_config_t board_rover_config(const char *commit, const unsign
             .accel = BOARD_WHEEL_ACCEL,
             .nominal_voltage = BOARD_PACK_NOMINAL_V,
             .min_voltage = BOARD_PACK_MIN_V,
+            .stall_s = WHEEL_STALL_S,
+            .fault_hold_s = WHEEL_FAULT_HOLD_S,
         },
         .bumper_hold_us = BUMPER_HOLD_US,
         .wheel_state_period_us = WHEEL_STATE_PERIOD_US,
