@@ -14,7 +14,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 
 | ID | Part | Material | Qty | Joints | Rev | Since | Print note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| P01 | Electronics tub, 190 × 160 × 50 mm | ASA | 1 | A B C H | rA | It 1 | Open side up; gland bosses, P12 pockets, pod slots |
+| P01 | Electronics tub, 190 × 160 × 50 mm | ASA | 1 | A B C H | rA | It 1 | Open side up; no supports. rA has the pod slots and the lid and floor inserts. Gland bosses, P12 pockets and bumper slots come with those parts |
 | P02 | Lid deck with M3 grid | ASA | 1 | A E F J | rA | It 1 | Gasket groove down; latch bosses and mast socket up |
 | P03 | Lid gasket | TPU 95A | 1 | A | rA | It 7 | Flat, 100% infill |
 | P04 | Motor pod, nests in hub | ASA | 4 | C K | rA | It 1 | Flange down, nose up; no supports. Fender slot not drawn yet |
@@ -31,8 +31,8 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P15 | Mic pod | ASA + TPU | 1 + 4 | J | rA | It 4 | Under top mic holes; TPU isolators. In PLA: foam pads in place of the isolators |
 | P16 | GNSS antenna mount | ASA | 1 | J | rA | Add-on | Optional: print it only with the GNSS add-on. The antenna sees the sky through the 2 mm shell |
 | P17 | E-stop body + collar | ASA, red cap | 1 | J | rA | It 1 | Collar seals at the shell |
-| P18 | Battery tray | PETG | 1 | tub floor | rA | It 1 | Sized to the 3S pack |
-| P19 | Electronics plate | PETG | 1 | tub floor | rA | It 1 | Pi 5, ESP32, drivers, RC receiver; space for the GNSS add-on |
+| P18 | Battery tray | PETG | 1 | tub floor | rA | It 1 | Sized to the 3S pack. Screws to the floor's insert grid, `cad/joints/tub_floor.scad` |
+| P19 | Electronics plate | PETG | 1 | tub floor | rA | It 1 | Pi 5, ESP32, drivers, RC receiver; space for the GNSS add-on. Screws to the floor's insert grid |
 | P20 | Vent cover | ASA | 1 | tub rear | rA | It 7 | Shields the membrane vent |
 | P21 | Shell latch, quarter-turn | ASA | 4 | E | rA | It 4 | Print upright |
 | P22 | Shell edge seal | TPU 95A | 1 | E | rA | It 7 | Flat strip pressed into the shell rim |
@@ -44,7 +44,7 @@ Screws only clamp: ribs, keys and slots carry the load, so plastic threads never
 
 | Joint | Between | How | Hardware |
 | --- | --- | --- | --- |
-| A | P02 lid ↔ P01 tub | TPU gasket in a groove inside the screw line | 10 × M3 × 12, heat-set inserts |
+| A | P02 lid ↔ P01 tub | Screws through the lid into inserts in ten bosses inside the tub wall. The TPU gasket, in a groove in the lid, sits on the wall's 3 mm top, outside the screw line. Drawn in `cad/joints/joint_A.scad` | 10 × M3 × 12, heat-set inserts |
 | B | P13 gland ↔ P01 tub | Printed coarse thread into a boss; cap squeezes TPU ring on the cable | none |
 | C | P04 pod ↔ P01 tub | The pod's neck fills a U-slot in the tub wall, open at the bottom, and the slot carries the load. A flange inside the tub takes countersunk screws from outside. The pod goes in from below, through a notch in the tub floor. The pod nests inside the dished hub. Drawn in `cad/joints/joint_C.scad` | 16 × M3 × 8 countersunk, 16 inserts. Plus 8 × M3 × 6 countersunk into the gearbox faces |
 | D | P05 hub ↔ shaft, P06 tire ↔ hub | D-bore + set screw, reached through a hole in the tire; six hub lugs engage keys in the tire, one wider; a screwed side ring, 2 mm larger across than the flange so a flipped tire won't take it, retains it. A PLA tire slides on with `latch_clearance`. Drawn in `cad/joints/joint_D.scad` | 4 × M3 × 8 set screws, 12 × M3 × 8 button head, 16 inserts |

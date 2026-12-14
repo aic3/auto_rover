@@ -1,5 +1,5 @@
 // Joint C: P04 motor pod <-> P01 tub (docs/parts.md). P04 includes this file
-// now, and P01 will include it too, so the two sides of the joint can't drift.
+// and P01 both include it, so the two sides of the joint can't drift.
 //
 // The pod is a sleeve around the gearmotor's gearbox. Its nose nests inside the
 // P05 hub, and its neck passes through a U-shaped slot in the tub's side wall,
@@ -21,9 +21,9 @@
 // The tub's side wall. Its outer face sits wheel_width/2 + 3 mm in from the
 // wheel's center plane, so the tire clears it by 3 mm.
 WALL_OUT_Z = track / 2 + wheel_width / 2 - tub[1] / 2;   // 39 for twinrover_v1
-TUB_WALL = 3;                                            // PROPOSED, P01 isn't drawn yet
+TUB_WALL = 3;                                            // P01's walls
 TUB_BOTTOM_V = ground_clearance - wheel_radius;          // the tub's underside, -10
-TUB_FLOOR = 3;                                           // PROPOSED
+TUB_FLOOR = 3;                                           // P01's floor
 TUB_TOP_V = TUB_BOTTOM_V + tub[2];                       // 40
 
 // The pod's cross-section: a U with a round top and a flat bottom. The tub's
