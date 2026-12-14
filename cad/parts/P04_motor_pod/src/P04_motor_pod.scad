@@ -1,0 +1,81 @@
+// P04 motor pod, rA. Joint C (docs/parts.md, cad/joints/joint_C.scad).
+//
+//   openscad --hardwarnings -o P04_motor_pod_rA_PLA.stl P04_motor_pod.scad
+//
+// A sleeve that holds one JGA25-370 gearmotor on the wheel's axle. Its nose
+// nests inside the P05 hub, and two countersunk M3 x 6 screws through its front
+// plate go into the gearbox face. The neck passes through the tub's side wall,
+// and the flange inside the tub takes four heat-set inserts for joint C. The
+// motor can and encoder stick out of the flange into the tub. Four per rover,
+// all the same.
+//
+// Drawn as printed: the flange's inner face on the bed and the nose up. No
+// supports. The front plate bridges the 25 mm bore.
+
+include <../../../params/twinrover_v1.scad>
+include <../../../lib/fits.scad>
+include <../../../lib/jga25.scad>
+include <../../../joints/joint_D.scad>
+include <../../../joints/joint_C.scad>
+
+$fn = 96;
+
+// Along the axle, in joint C's z, from the hub's outboard face.
+HUB_GAP = 1;                                        // between the pod's front and the hub's shaft boss
+FRONT_Z = SIDE_DEPTH + SHAFT_ENGAGE + HUB_GAP;      // 16
+PLATE = LOCATOR_H;                                  // the locating boss fills the plate's center hole
+GEARBOX_FACE_Z = FRONT_Z + PLATE;                   // 18.5
+END_Z = WALL_OUT_Z + TUB_WALL + FLANGE_T;           // 50
+SHAFT_TIP_Z = GEARBOX_FACE_Z - SHAFT_PROJ;          // 6.4
+BORE_D = GEARBOX_D + hole_offset + latch_clearance;
+
+// The shaft has to reach past the set screw, which bears on its flat.
+assert(SHAFT_TIP_Z < SET_SCREW_Z - (M3_CLEAR + hole_offset) / 2 - 0.5,
+       "the shaft is too short to reach the hub's set screw");
+// The pod has to clear what turns inside the hub: the side ring's bore and the
+// bosses for its screws.
+assert(norm([POD_R, POD_BOTTOM_V]) < RING_IN_R - 2 && norm([POD_R, POD_BOTTOM_V]) < RING_SCREW_R - RING_BOSS_D / 2 - 2,
+       "the pod rubs on the hub");
+// The side ring's screw heads turn in the gap between the tire and the tub wall.
+assert(TIRE_W + RING_SCREW_HEAD + 1 <= WALL_OUT_Z, "the side ring's screw heads rub the tub wall");
+// At least 2 mm of wall around the gearbox, below and at the sides.
+MIN_WALL = 2;
+assert(-POD_BOTTOM_V - BORE_D / 2 >= MIN_WALL && POD_R - BORE_D / 2 >= MIN_WALL, "the pod's wall around the gearbox is too thin");
+// The motor and its encoder hang through the tub's floor notch.
+assert(GEARBOX_FACE_Z + GEARBOX_L + MOTOR_L + ENCODER_L + 1 <= FLOOR_NOTCH_END_Z, "the motor is longer than the floor notch");
+assert(MOTOR_D + 1 <= FLANGE_W, "the motor can is wider than the floor notch");
+
+// The front plate's screws go at most FACE_SCREW_DEPTH into the gearbox.
+FACE_SCREW_L = 6;
+assert(FACE_SCREW_L - PLATE <= FACE_SCREW_DEPTH, "the face screws bottom out in the gearbox");
+
+module countersunk_m3(depth) {
+    // A 90 degree M3 countersink, 6 mm across, on the face at z = 0, pointing up.
+    d = M3_CLEAR + hole_offset;
+    translate([0, 0, -0.01]) cylinder(d1 = 6 + hole_offset, d2 = 0, h = 3 + hole_offset / 2);
+    translate([0, 0, -1]) cylinder(d = d, h = depth + 2);
+}
+
+module pod() {
+    difference() {
+        union() {
+            // Nose and neck, from the front plate to the flange.
+            translate([0, 0, FRONT_Z]) linear_extrude(WALL_OUT_Z + TUB_WALL - FRONT_Z) pod_profile();
+            // Flange, against the wall's inner face.
+            translate([0, 0, WALL_OUT_Z + TUB_WALL]) linear_extrude(FLANGE_T) flange_profile();
+        }
+        // Gearbox bore, open at the inboard end for the motor can.
+        translate([0, 0, GEARBOX_FACE_Z]) cylinder(d = BORE_D, h = END_Z - GEARBOX_FACE_Z + 1);
+        // Hole for the gearbox's locating boss, and the shaft through it.
+        translate([0, 0, FRONT_Z - 1]) cylinder(d = LOCATOR_D + 1, h = PLATE + 2);
+        // Countersunk screws into the gearbox face, heads on the hub's side.
+        for (sx = [-1, 1]) translate([sx * FACE_SCREW_SPACING / 2, 0, FRONT_Z]) countersunk_m3(PLATE);
+        // Heat-set inserts in the flange, from its outboard face.
+        for (s = FLANGE_SCREWS)
+            translate([s[0], s[1], WALL_OUT_Z + TUB_WALL - 0.01]) cylinder(d = insert_bore, h = INSERT_DEPTH);
+    }
+}
+
+if (fits_are_placeholders) echo("P04: fits are placeholders until the coupon is measured");
+// Turn it over, so the flange's inner face sits on the bed at z = 0.
+translate([0, 0, END_Z]) mirror([0, 0, 1]) pod();
