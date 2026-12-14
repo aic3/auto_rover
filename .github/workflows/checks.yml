@@ -171,7 +171,8 @@ jobs:
           export TWINROVER_EKF_PREFIX="gdb -q -batch -iex 'set debuginfod enabled off' -iex 'set confirm off' -ex 'set disable-randomization off' -ex 'handle SIGINT SIGTERM SIGPIPE nostop noprint pass' -ex 'echo gdb is running ekf_node\\n' -ex run -ex bt -ex 'thread apply all bt' --args"
           share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/profiles"
           # twinrover_v1 also starts Nav2 on the wall clock, and scout starts
-          # Nav2 on a stand-in sim clock. Their checks include the plain ones.
+          # Nav2 on a stand-in sim clock. chassis, the iteration 1 profile,
+          # starts base_bridge with a fake ESP32. Their checks include the plain ones.
           # Each profile gets its own ROS domain, so nothing a launch leaves
           # behind can reach the next one (issue 116). Fast DDS numbers its
           # ports, shared memory ones included, from the domain ID. Each
@@ -184,6 +185,7 @@ jobs:
             case "$profile" in
               twinrover_v1.yaml) scripts/smoke_bringup.sh "$profile" --navigation ;;
               variants/scout.yaml) scripts/smoke_bringup.sh "$profile" --navigation --sim-time ;;
+              variants/chassis.yaml) scripts/smoke_bringup.sh "$profile" --base ;;
               *) scripts/smoke_bringup.sh "$profile" ;;
             esac
           done

@@ -17,7 +17,7 @@ COBS( version u8 | type u8 | seq u16 | body | crc16 u16 ) 0x00
 - **crc16:** CRC-16/CCITT-FALSE (polynomial 0x1021, initial value 0xFFFF, no reflection, no final XOR) over version, type, seq and body. The check value for the ASCII bytes `123456789` is 0x29B1.
 - **COBS** (consistent overhead byte stuffing) removes every zero byte from the frame, so one 0x00 ends it. A reader that starts in the middle of a stream drops bytes up to the next 0x00 and is then in step. Before COBS, a frame is at most 256 bytes.
 - **Serial:** 921600 baud, 8N1, on the ESP32-S3's USB port, `/dev/ttyACM0` on the Pi.
-- **UDP:** the Pi listens on port 8888. The ESP32 sends its frames there, one or more whole frames per datagram, and the Pi answers to the address of the last good frame. So only the ESP32 needs to know the other's address.
+- **UDP:** the Pi listens on port 8888. The ESP32 sends its frames there, one or more whole frames per datagram. The Pi talks to the first address that sends it a good frame, and keeps it until that address has been silent for 1 s (`link_timeout_s`), so a second sender can't take over a live link and an ESP32 that restarts on a new port is found again. So only the ESP32 needs to know the other's address.
 
 ## Types
 

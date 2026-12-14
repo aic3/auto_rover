@@ -34,8 +34,8 @@ class BaseBridge(Node):
         self.link_timeout_s = float(value("link_timeout_s", 1.0))
         self.steer = drive.SkidSteer.from_profile(profile)
         self.battery = battery.Battery(battery.BatteryModel.from_profile(profile), float(value("battery_filter_s", 10.0)))
-        self.link = link.open_link(self.transport, value("device", link.DEFAULT_DEVICE),
-                                   int(value("baud", link.DEFAULT_BAUD)), int(value("port", link.DEFAULT_PORT)))
+        self.link = link.open_link(self.transport, value("device", link.DEFAULT_DEVICE), int(value("baud", link.DEFAULT_BAUD)),
+                                   int(value("port", link.DEFAULT_PORT)), hold_s=self.link_timeout_s)
         self.base = link.Base()
         self.joints = self.create_publisher(JointState, "joint_states", 10)
         self.battery_pub = self.create_publisher(BatteryState, "battery", 10)
@@ -45,6 +45,9 @@ class BaseBridge(Node):
         self.silent = False
         self.started_s = self.seconds()
         self.reported_bad = 0
+        self.reported_lost = 0
+        self.ignored = 0
+        self.reported_ignored = 0
         self.get_logger().info(f"talking to the ESP32 over {self.transport}")
 
     def seconds(self):
@@ -72,10 +75,16 @@ class BaseBridge(Node):
         stamp = self.get_clock().now().to_msg()
         now_s = self.seconds()
         for frame, source in self.link.read():
+            if not self.link.accepts(source, now_s):
+                self.ignored += 1
+                continue
             event, good = self.base.feed(frame)
             if not good:
                 continue
-            self.link.answer(source)
+            if self.link.answer(source, now_s):
+                self.get_logger().info(f"the ESP32 is at {source[0]}:{source[1]}")
+                self.base.counter = protocol.SeqCounter()   # its seq starts over
+                self.reported_lost = 0
             self.last_frame_s = now_s
             if event[0] == "wheels":
                 self.publish_wheels(stamp, event[1], event[2])
@@ -112,6 +121,15 @@ class BaseBridge(Node):
             self.get_logger().warning(f"{self.base.bad - self.reported_bad} bad frame(s) from the ESP32, last: {self.base.last_error}",
                                       throttle_duration_sec=THROTTLE_S)
             self.reported_bad = self.base.bad
+        lost = self.base.counter.lost
+        if lost > self.reported_lost:
+            self.get_logger().warning(f"{lost - self.reported_lost} frame(s) from the ESP32 lost, {lost} in all",
+                                      throttle_duration_sec=THROTTLE_S)
+            self.reported_lost = lost
+        if self.ignored > self.reported_ignored:
+            self.get_logger().warning(f"ignored {self.ignored - self.reported_ignored} frame(s) from another sender "
+                                      f"while the ESP32 at {self.link.peer} is live", throttle_duration_sec=THROTTLE_S)
+            self.reported_ignored = self.ignored
 
     def stop(self):
         """Tell the ESP32 to stop the wheels, and close the link."""

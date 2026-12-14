@@ -3,8 +3,11 @@
     link = open_link("udp", port=8888)       # the ESP32 sends to the Pi's port 8888
     link = open_link("serial", device="/dev/ttyACM0", baud=921600)
 
-UDP binds the port and answers whichever address sent the last good frame,
-so the ESP32's address needn't be configured. Serial needs pyserial, which we
+UDP binds the port and talks to the first address that sends it a good
+frame, so the ESP32's address needn't be configured. It keeps that address
+until it has been silent for hold_s, then takes the next one, so an ESP32
+that restarts on a new port is found again and a second sender can't take
+over a live link. Serial needs pyserial, which we
 import only when you ask for serial.
 """
 
@@ -19,11 +22,13 @@ DEFAULT_PORT = 8888
 
 
 class UdpLink:
-    def __init__(self, port=DEFAULT_PORT, host="0.0.0.0"):
+    def __init__(self, port=DEFAULT_PORT, host="0.0.0.0", hold_s=1.0):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setblocking(False)
         self.sock.bind((host, port))
+        self.hold_s = hold_s
         self.peer = None
+        self.peer_heard_s = None
 
     @property
     def address(self):
@@ -40,9 +45,15 @@ class UdpLink:
             # A datagram holds whole frames, so no frame carries over to the next one.
             out += [(frame, source) for frame in protocol.Splitter().feed(data + b"\x00")]
 
-    def answer(self, source):
-        """Send to source from now on. Called after a frame from it decodes."""
-        self.peer = source
+    def accepts(self, source, now_s):
+        """True if a frame from source should be read: it's the peer, or there's none, or the peer went quiet."""
+        return self.peer is None or source == self.peer or now_s - self.peer_heard_s > self.hold_s
+
+    def answer(self, source, now_s):
+        """Call after a good frame from source. True if source is a new peer."""
+        new = source != self.peer
+        self.peer, self.peer_heard_s = source, now_s
+        return new
 
     def write(self, data):
         """False if no ESP32 has sent a good frame yet, so there's nowhere to send."""
@@ -66,8 +77,11 @@ class SerialLink:
         waiting = self.port.in_waiting
         return [(frame, None) for frame in self.splitter.feed(self.port.read(waiting) if waiting else b"")]
 
-    def answer(self, source):
-        pass
+    def accepts(self, source, now_s):
+        return True
+
+    def answer(self, source, now_s):
+        return False
 
     def write(self, data):
         self.port.write(data)
@@ -77,9 +91,9 @@ class SerialLink:
         self.port.close()
 
 
-def open_link(transport, device=DEFAULT_DEVICE, baud=DEFAULT_BAUD, port=DEFAULT_PORT):
+def open_link(transport, device=DEFAULT_DEVICE, baud=DEFAULT_BAUD, port=DEFAULT_PORT, hold_s=1.0):
     if transport == "udp":
-        return UdpLink(port)
+        return UdpLink(port, hold_s=hold_s)
     if transport == "serial":
         return SerialLink(device, baud)
     raise ValueError(f"transport must be one of {TRANSPORTS}, got {transport!r}")

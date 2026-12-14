@@ -10,7 +10,7 @@ import time
 import pytest
 import yaml
 
-from twinrover_base import battery, drive, link, protocol
+from twinrover_base import battery, drive, fake_esp32, link, protocol
 
 PACKAGE = pathlib.Path(__file__).resolve().parent.parent
 SRC = PACKAGE.parent
@@ -315,12 +315,51 @@ def test_udp_answers_the_esp32_that_sent_the_last_good_frame():
         esp32.sendto(protocol.encode(protocol.BATTERY, 2, 12.0, -0.4)[:-1], pi.address)   # the 0x00 is optional at a datagram's end
         frames = read_until(pi, 3)
         assert [base.feed(f)[0][0] for f, _ in frames] == ["battery", "wheels", "battery"]
-        pi.answer(frames[-1][1])
+        assert pi.answer(frames[-1][1], 0.0) is True
+        assert pi.answer(frames[-1][1], 0.1) is False
         assert pi.write(base.wheel_command(2.0, -2.0)) is True
         data, _ = esp32.recvfrom(64)
         assert protocol.decode(data[:-1]) == (protocol.WHEEL_CMD, 1, (2.0, -2.0))
     finally:
         esp32.close()
+        pi.close()
+
+
+def test_udp_keeps_its_esp32_until_it_goes_quiet():
+    pi = link.UdpLink(port=0, host="127.0.0.1", hold_s=1.0)
+    try:
+        esp32, other = ("127.0.0.1", 5001), ("127.0.0.1", 5002)
+        assert pi.accepts(esp32, 0.0)
+        pi.answer(esp32, 0.0)
+        assert pi.accepts(esp32, 0.5) and not pi.accepts(other, 0.5)
+        pi.answer(esp32, 0.9)
+        assert not pi.accepts(other, 1.9)   # 1.0 s after the last frame, not yet quiet
+        assert pi.accepts(other, 1.91)
+        assert pi.answer(other, 1.91) is True and pi.peer == other
+    finally:
+        pi.close()
+
+
+def test_the_fake_esp32_sends_both_frames_and_reads_commands():
+    pi = link.UdpLink(port=0, host="127.0.0.1")
+    fake = fake_esp32.FakeEsp32(port=pi.address[1])
+    try:
+        fake.step(0.05)
+        base = link.Base()
+        frames = read_until(pi, 2)
+        events = [base.feed(f)[0] for f, _ in frames]
+        assert events[0] == ("wheels", [pytest.approx(0.05)] * 4, [1.0] * 4)
+        assert events[1] == ("battery", pytest.approx(11.4), pytest.approx(-0.8))
+        pi.answer(frames[0][1], 0.0)
+        pi.write(base.wheel_command(3.0, -3.0))
+        end = time.monotonic() + 2.0
+        commands = []
+        while not commands and time.monotonic() < end:
+            commands = fake.commands()
+            time.sleep(0.005)
+        assert commands == [(0, 3.0, -3.0)]
+    finally:
+        fake.close()
         pi.close()
 
 

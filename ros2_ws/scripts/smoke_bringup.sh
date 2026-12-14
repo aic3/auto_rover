@@ -16,10 +16,17 @@
 # /clock the way the sim would. It checks that /clock has a publisher and a
 # subscriber, and that a node from each launch file has use_sim_time set.
 #
+# --base launches with base:=udp instead of joint_state_publisher, with a
+# fake ESP32 (twinrover_base.fake_esp32) sending frames to UDP port 8888. It
+# checks that base_bridge publishes joint_states and battery from them, that
+# commands reach the fake ESP32 as WHEEL_CMD frames, and that bringup refuses
+# base:=udp with joint_state_publisher:=true.
+#
 # The namespace comes from the profile. CI runs this against every buildable
-# profile, with --navigation for twinrover_v1 and --navigation --sim-time for
-# variants/scout.yaml. It needs no sim or hardware: joint_state_publisher
-# stands in for the wheel joints.
+# profile, with --navigation for twinrover_v1, --navigation --sim-time for
+# variants/scout.yaml, and --base for variants/chassis.yaml. It needs no sim
+# or hardware: joint_state_publisher or the fake ESP32 stands in for the
+# wheel joints.
 set -euo pipefail
 # check_ok, wait_for and report live in smoke_lib.sh, so tools/test_smoke_lib.py
 # can test them against a fake ros2.
@@ -32,10 +39,12 @@ case "$profile" in
 esac
 navigation=false
 sim_time=false
+base=false
 for option in "${@:2}"; do
   case "$option" in
     --navigation) navigation=true ;;
     --sim-time) sim_time=true ;;
+    --base) base=true ;;
     *) echo "unknown option: $option" >&2; exit 2 ;;
   esac
 done
@@ -43,6 +52,18 @@ share="$(ros2 pkg prefix twinrover_description)/share/twinrover_description/prof
 namespace="$(python3 -m twinrover_description.profile "$share/$profile" --get namespace)"
 log="$(mktemp)"
 clock_log="$(mktemp)"
+
+fake_pid=""
+fake_log="$(mktemp)"
+if [ "$base" = true ]; then
+  # Stand in for the ESP32 on UDP port 8888, in its own session like the clock.
+  ( trap - INT
+    exec setsid python3 -m twinrover_base.fake_esp32 --port 8888 --seconds 900 >"$fake_log" 2>&1 ) &
+  fake_pid=$!
+  base_args=(base:=udp joint_state_publisher:=false)
+else
+  base_args=(joint_state_publisher:=true)
+fi
 
 clock_pid=""
 if [ "$sim_time" = true ]; then
@@ -73,7 +94,7 @@ fi
 launch_env=()
 [ -z "${TWINROVER_LAUNCH_ZENOH_CONFIG_OVERRIDE:-}" ] || launch_env=(env "ZENOH_CONFIG_OVERRIDE=$TWINROVER_LAUNCH_ZENOH_CONFIG_OVERRIDE")
 ( trap - INT
-  exec setsid "${launch_env[@]}" ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" joint_state_publisher:=true \
+  exec setsid "${launch_env[@]}" ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" "${base_args[@]}" \
     navigation:="$navigation" use_sim_time:="$sim_time" >"$log" 2>&1 ) &
 launch_pid=$!
 
@@ -85,6 +106,10 @@ stop_launch() {
   if [ -n "$clock_pid" ]; then
     stop_session "$clock_pid" || echo "::warning::$profile: the stand-in clock outlived a KILL"
     wait "$clock_pid" 2>/dev/null || true
+  fi
+  if [ -n "$fake_pid" ]; then
+    stop_session "$fake_pid" || echo "::warning::$profile: the fake ESP32 outlived a KILL"
+    wait "$fake_pid" 2>/dev/null || true
   fi
   echo "stopped launch for $profile"
   crash_report
@@ -145,6 +170,14 @@ if [ "$navigation" = true ]; then
     "/fleet/poses|publisher"
     "/fleet/poses|subscriber"
     "/$namespace/fleet/peers|publisher"
+  )
+fi
+if [ "$base" = true ]; then
+  # base_bridge publishes the wheels and the battery from the fake ESP32's
+  # frames, and reads cmd_vel from the collision monitor.
+  checks+=(
+    "/$namespace/battery|publisher"
+    "/$namespace/cmd_vel|subscriber"
   )
 fi
 if [ "$sim_time" = true ]; then
@@ -234,6 +267,38 @@ if ! grep -Eq '^[[:space:]]*sec: 4242$' "$echo_log" || ! grep -Eq '^frame_id: ba
   exit 1
 fi
 echo "ok  $profile: a command's header reaches cmd_vel unchanged"
+
+if [ "$base" = true ]; then
+  # The fake ESP32 sends 11.4 V, which is 60 % on the proposed curve, and
+  # names no joints, so both values show base_bridge filled them in.
+  percentage="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/battery" --field percentage 2>/dev/null || true)"
+  joints="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/joint_states" --field name 2>/dev/null || true)"
+  if ! python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - 0.6) < 0.01 else 1)" "$(head -1 <<<"$percentage")" 2>/dev/null ||
+     ! grep -q "front_left_wheel_joint" <<<"$joints"; then
+    echo "FAIL  $profile: base_bridge should publish battery at 0.6 and the wheel joints, got '${percentage}' and '${joints}'" >&2
+    echo "--- fake ESP32 ---" >&2; cat "$fake_log" >&2
+    echo "--- launch log ---" >&2; cat "$log" >&2
+    exit 1
+  fi
+  # The teleop commands above went through the collision monitor to base_bridge.
+  if ! grep -q "^WHEEL_CMD " "$fake_log"; then
+    echo "FAIL  $profile: no WHEEL_CMD reached the fake ESP32" >&2
+    echo "--- fake ESP32 ---" >&2; cat "$fake_log" >&2
+    echo "--- launch log ---" >&2; cat "$log" >&2
+    exit 1
+  fi
+  echo "ok  $profile: base_bridge publishes the fake ESP32's battery and wheels, and sends it $(grep -c '^WHEEL_CMD ' "$fake_log") wheel commands"
+  # Both would publish joint_states, so bringup must refuse the pair before
+  # it starts anything.
+  refused="$(timeout -k 2 60 ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" base:=udp \
+    joint_state_publisher:=true 2>&1 || true)"
+  if ! grep -q "leave joint_state_publisher:=false" <<<"$refused"; then
+    echo "FAIL  $profile: bringup should refuse base:=udp with joint_state_publisher:=true" >&2
+    echo "$refused" >&2
+    exit 1
+  fi
+  echo "ok  $profile: bringup refuses base:=udp with joint_state_publisher:=true"
+fi
 
 # lifecycle_up.sh brings the EKF and the collision monitor back after a
 # crash. Kill both at once and check that both are active again. Each pattern
