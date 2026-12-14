@@ -23,14 +23,14 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | 0 Sim first | Tolerance coupons | Nothing; PC with Unity and ROS 2 | World, URDF, sensor twins, CI | about $30 filament |
 | 1 Rolling chassis | P01, P02, P04, P05, P18, P19; P06 tires | ESP32-S3, 4 gearmotors + encoders, 2 drivers, IMU, 3S pack + charger, power board, RC receiver, e-stop | System ID; load into twins | about $300 |
-| 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $315, most of it the Pi 5 |
+| 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $325, most of it the Pi 5 |
 | 3 Near-field safety | P12 bezels; P11 bumper | 2 × VL53L5CX, 2 microswitches | ToF twin tuned; Hybrid mode | about $50 |
 | 4 Voice, remote, shell | P07, P08, P14–P17, P21, P23 | Mic array, I2S amp + speaker, LED strip | Text-injected voice, spatial audio | about $55 |
 | 5 Learned policy | None | None | Domain randomization, training, held-out worlds | $0 |
-| 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $715 per rover, less the spares from packs |
+| 6 Second rover | A full rover from a variant profile | Repeat of iterations 1–4 hardware | N rovers from profiles; Zenoh in sim | about $725 per rover, less the spares from packs |
 | 7 Outdoor | ASA reprints; P03, P13, P22 seals; P10 hood | Membrane vent, ToF cover windows, sealed connectors, TPU 95A filament | Terrain worlds, sun-degraded ToF | about $75 with the TPU, plus an enclosure for the MK3S for ASA |
 
-A complete v1 rover costs about $816 across iterations 0–4 and 7. The figures above are rounded up, so they add to about $825. The GNSS add-on (about $300 with its antenna, described at the end of this page) brings that to about $1,116. The [BOM](bom.md) links a listing for every item and says which prices we checked, so check current listings before you buy.
+A complete v1 rover costs about $827 across iterations 0–4 and 7. The figures above are rounded up, so they add to about $835. The GNSS add-on (about $300 with its antenna, described at the end of this page) brings that to about $1,127. The [BOM](bom.md) links a listing for every item and says which prices we checked, so check current listings before you buy.
 
 ## Printing in PLA first
 
