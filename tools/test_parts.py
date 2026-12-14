@@ -22,6 +22,7 @@ MAX_HEIGHT = 210.0
 # Each part's source and the pieces it draws (its `piece` values). A part with
 # one piece has None. Add a new part here: a test fails until you do.
 PIECES = {
+    "P01_tub/src/P01_tub.scad": [None],
     "P04_motor_pod/src/P04_motor_pod.scad": [None],
     "P05_hub/src/P05_hub.scad": ["hub", "ring"],
     "P06_tire/src/P06_tire.scad": [None],
@@ -130,3 +131,31 @@ def test_joint_d(name, tmp_path):
     out = tmp_path / "probe.stl"
     is_empty = "Current top level object is empty" in result.stderr or volume(out) < 1.0
     assert is_empty == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
+
+
+def clash(tmp_path, pod_shift=0):
+    """Render cad/assemblies/clash_check.scad and return the volume it leaves, in mm^3."""
+    out = tmp_path / "clash.stl"
+    result = subprocess.run(["openscad", "-D", "$fn=32", "-D", f"pod_shift={pod_shift}", "-o", str(out),
+                             str(ROOT / "cad" / "assemblies" / "clash_check.scad")],
+                            capture_output=True, text=True, timeout=900)
+    assert result.returncode == 0, result.stderr
+    assert "ERROR" not in result.stderr and "Assertion" not in result.stderr, result.stderr
+    # An empty render may write no file at all, or one with no triangles,
+    # depending on the OpenSCAD version and how many top-level objects it has.
+    if "Current top level object is empty" in result.stderr or not out.exists():
+        return 0.0
+    return volume(out) if "vertex" in out.read_text(errors="replace") else 0.0
+
+
+@needs_openscad
+def test_the_parts_dont_clash(tmp_path):
+    # Faces that only touch, such as a pod's flange on the tub wall, can leave
+    # a sliver, so allow 1 mm^3.
+    assert clash(tmp_path) < 1.0
+
+
+@needs_openscad
+def test_the_clash_check_can_fail(tmp_path):
+    # Pods moved 0.5 mm outboard push their flanges into the tub's walls.
+    assert clash(tmp_path, pod_shift=0.5) > 100.0

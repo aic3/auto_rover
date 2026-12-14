@@ -17,7 +17,7 @@ Along the axle, from the hub's outboard face: the hub's shaft boss ends at 15 mm
 
 The axle is only 10 mm above the tub's underside, and the gearmotor is 25 mm across. So the pod's bottom is 15 mm below the axle, 5 mm below the tub and 35 mm above the ground. That's only at the four pods, beside the wheels. The body keeps its 40 mm `ground_clearance`, as the owner chose on 2026-12-14.
 
-What P01 needs, all in `joint_C.scad`:
+What P01 cuts for the pods, all from `joint_C.scad`, as drawn in P01 rA:
 
 - A U-slot in each side wall for the neck, `tub_slot_profile()`, open at the bottom.
 - A notch in the floor under each pod, `floor_notch_profile()`, 41.9 mm wide and out to 82 mm from the hub's face. The pod goes in through it from below, and the motor can hangs through it, 2.2 mm below the tub.
@@ -45,7 +45,6 @@ openscad --hardwarnings -o P04_motor_pod_rA_PLA.stl P04_motor_pod.scad
 - With that drawing's 12.1 mm shaft, about 8.6 mm of the shaft goes into the hub's boss, not the 12 mm that `SHAFT_ENGAGE` in `joint_D.scad` assumes. The shaft's tip still reaches 1.1 mm past the hub's set screw, and the file checks that. If our shafts are shorter, the next hub revision needs a shallower boss.
 - The bore is the gearbox's 25 mm plus `hole_offset` and `latch_clearance`, 0.10 mm in all for PLA. We expect a snug fit, but nobody has tried one.
 - `insert_bore` is still a placeholder, 4.10 mm, until the coupon's bores are measured ([issue 7](https://github.com/aic3/auto_rover/issues/7)).
-- The tub's wall and floor are 3 mm in `joint_C.scad`. That's proposed until P01 is drawn.
 - The floor notches leave the tub open below the pods. That's fine indoors, but iteration 7's sealing needs a cover or a gasket there.
 - The pod is 34 mm wide and 15 mm below the axle, fixed numbers. The file checks that at least 2 mm of wall stays around the gearbox, so a larger measured gearbox fails the render rather than thinning the wall.
 - Joint K, the fender's snap slot, isn't drawn yet. The P08 fender comes in iteration 4.
