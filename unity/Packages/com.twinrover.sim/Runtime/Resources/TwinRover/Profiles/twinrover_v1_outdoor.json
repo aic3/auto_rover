@@ -86,7 +86,7 @@
     "flexible": "TPU95A",
     "tolerances": {
       "PLA": {
-        "hole_offset": null,
+        "hole_offset": 0.0,
         "insert_bore": null,
         "latch_clearance": 0.1
       },
