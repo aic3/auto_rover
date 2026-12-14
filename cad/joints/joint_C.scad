@@ -49,7 +49,7 @@ module tub_slot_profile() {
 
 // The flange, against the wall's inner face. It stays above the tub's floor,
 // except where the neck passes through it.
-FLANGE_W = 42;               // along x, centered on the axle
+FLANGE_W = 41.8;             // along x, centered on the axle
 FLANGE_T = 8;
 FLANGE_BOTTOM_V = TUB_BOTTOM_V + TUB_FLOOR;              // -7
 FLANGE_TOP_V = 36;
@@ -70,9 +70,10 @@ module flange_profile() {
     pod_profile();
 }
 
-// The front pods' flanges, wheelbase / 2 ahead of center, stay 1 mm clear of
-// the tub's front wall inside. The rear ones match.
-assert(wheelbase / 2 + FLANGE_W / 2 <= tub[0] / 2 - TUB_WALL - 1, "the flange hits the tub's end wall");
+// The front pods' floor notches, wheelbase / 2 ahead of center, end at least
+// 1 mm short of the tub's front wall inside, so P01 keeps a floor edge there.
+// The rear ones match.
+assert(wheelbase / 2 + (FLANGE_W + latch_clearance) / 2 <= tub[0] / 2 - TUB_WALL - 1, "the floor notch reaches the tub's end wall");
 assert(FLANGE_TOP_V < TUB_TOP_V - 2, "the flange is taller than the tub");
 for (s = FLANGE_SCREWS)
     assert(abs(s[0]) + insert_bore / 2 + 1.5 <= FLANGE_W / 2 && s[1] + insert_bore / 2 + 1.5 <= FLANGE_TOP_V

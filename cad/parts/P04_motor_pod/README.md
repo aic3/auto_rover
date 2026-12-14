@@ -2,11 +2,11 @@
 
 Revision **rA**, in PLA ([ADR 0009](../../../docs/adr/0009-pla-for-every-part-for-now.md)). Four per rover, all the same. Joint C ([docs/parts.md](../../../docs/parts.md)), drawn in [cad/joints/joint_C.scad](../../joints/joint_C.scad). It also sits against joint D's hub, from [cad/joints/joint_D.scad](../../joints/joint_D.scad).
 
-The pod holds one JGA25-370 gearmotor on the wheel's axle. It's a sleeve around the 25 mm gearbox, with a U-shaped cross-section, 34 mm wide, round on top and flat on the bottom. Its nose nests inside the P05 hub, 1 mm short of the hub's shaft boss. Two countersunk M3 × 6 screws go through the 2.5 mm front plate into the gearbox face, and the gearbox's locating boss fills the plate's center hole. The neck passes through a slot in the tub's side wall that is open at the bottom, and the slot's sides carry the wheel load and the motor's torque. Inside the tub, a 42 × 43 × 8 mm flange covers the slot. Four countersunk M3 × 8 screws go through the wall from outside into heat-set inserts in the flange. The ground pushes the wheel up, so the neck bears on the slot's round top, and the screws only clamp. The motor can and encoder stick out of the flange into the tub, about 30 mm.
+The pod holds one JGA25-370 gearmotor on the wheel's axle. It's a sleeve around the 25 mm gearbox, with a U-shaped cross-section, 34 mm wide, round on top and flat on the bottom. Its nose nests inside the P05 hub, 1 mm short of the hub's shaft boss. Two countersunk M3 × 6 screws go through the 2.5 mm front plate into the gearbox face, and the gearbox's locating boss fills the plate's center hole. The neck passes through a slot in the tub's side wall that is open at the bottom, and the slot's sides carry the motor's torque. Inside the tub, a 41.8 × 43 × 8 mm flange covers the slot. Four countersunk M3 × 8 screws go through the wall from outside into heat-set inserts in the flange. The ground pushes the wheel up, so the neck bears on the slot's round top, and the screws only clamp. The motor can and encoder stick out of the flange into the tub, about 30 mm.
 
 | | |
 | --- | --- |
-| Size | 42 × 51 × 34 mm as printed |
+| Size | 41.8 × 51 × 34 mm as printed |
 | Print | Flange down, nose up. No supports. The front plate bridges the 25 mm bore. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
 | Slicer estimate | 2 h 1 min and 20.6 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer |
 | Hardware per pod | 2 × M3 × 6 countersunk into the gearbox, 4 × M3 × 8 countersunk for joint C, 4 heat-set inserts |
@@ -20,8 +20,8 @@ The axle is only 10 mm above the tub's underside, and the gearmotor is 25 mm acr
 What P01 needs, all in `joint_C.scad`:
 
 - A U-slot in each side wall for the neck, `tub_slot_profile()`, open at the bottom.
-- A notch in the floor under each pod, `floor_notch_profile()`, 42 mm wide and out to 82 mm from the hub's face. The pod goes in through it from below, and the motor can hangs through it, 2.2 mm below the tub.
-- Room for the flange: the front flanges come within 1 mm of the tub's front wall inside, and the file checks that.
+- A notch in the floor under each pod, `floor_notch_profile()`, 41.9 mm wide and out to 82 mm from the hub's face. The pod goes in through it from below, and the motor can hangs through it, 2.2 mm below the tub.
+- Room for the flange: the floor notches under the front pods end 1 mm from the tub's front wall inside, and the file checks that.
 - The side ring's screw heads turn in the 3 mm gap between the tire and the tub wall, so they're M3 button heads, 1.65 mm tall. The pod's file checks that they clear the wall by 1 mm.
 
 ## Export
