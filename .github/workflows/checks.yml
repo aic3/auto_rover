@@ -118,6 +118,49 @@ jobs:
       - name: Drive the sim demo through every iteration-0 course
         run: dotnet run --project tools/sim_demo -c Release -- check
 
+  firmware:
+    # The ESP32-S3 firmware. Its pure C code (the protocol, safety, wheel PID,
+    # encoders, BNO085 and CRSF parsing, and the control tick) is built with
+    # gcc and unit-tested, then checked against twinrover_base's Python end
+    # of the link. Then the whole firmware is built with ESP-IDF v6.1.1,
+    # once as it ships and once with the Wi-Fi link and the RC e-stop off, so
+    # every branch of main.c compiles. No hardware.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: pip install pytest
+      - name: Build and run the host tests
+        run: |
+          cmake -S firmware/test -B /tmp/firmware-host
+          cmake --build /tmp/firmware-host
+          ctest --test-dir /tmp/firmware-host --output-on-failure
+      - name: Check the firmware's frames and control tick against twinrover_base
+        env:
+          PYTHONPATH: ros2_ws/src/twinrover_base
+          FIRMWARE_HOST_BUILD: /tmp/firmware-host
+        run: pytest -q firmware/test
+      - name: Install ESP-IDF for the ESP32-S3
+        # Espressif's Docker image holds every chip's tools: a 4 GB download
+        # and 13 GB unpacked, close to all of a runner's free disk. The
+        # install script fetches only the ESP32-S3's, about 5 GB.
+        run: |
+          git clone --quiet --depth 1 --branch v6.1.1 --recurse-submodules --shallow-submodules \
+            https://github.com/espressif/esp-idf "$HOME/esp-idf"
+          "$HOME/esp-idf/install.sh" esp32s3
+          rm -rf "$HOME/.espressif/dist"
+      - name: Build the firmware
+        working-directory: firmware
+        run: |
+          . "$HOME/esp-idf/export.sh"
+          idf.py -B /tmp/build -D SDKCONFIG=/tmp/build/sdkconfig build
+          idf.py -B /tmp/build-udp -D SDKCONFIG=/tmp/build-udp/sdkconfig \
+            -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;test/sdkconfig.ci_udp" build
+
   ros2-build:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest

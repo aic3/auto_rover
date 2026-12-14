@@ -1,0 +1,49 @@
+// The control tick's settings, from the board header and the protocol doc.
+// main.c and the host tests both build their rover_config_t here, so the
+// tests run the numbers the rover runs.
+#pragma once
+
+#include "rover.h"
+
+#ifndef BOARD_HEADER
+#define BOARD_HEADER "twinrover_v1_rA.h"
+#endif
+#include BOARD_HEADER
+
+#define CONTROL_PERIOD_US 10000             // 100 Hz, docs/design.md asks for 100 Hz or more
+#define CMD_TIMEOUT_US 500000               // drive.cmd_timeout_s, proposed 0.5 s
+#define E_STOP_RELEASE_HOLD_US 50000
+#define BUMPER_HOLD_US 20000
+#define WHEEL_STATE_PERIOD_US 20000         // 50 Hz
+#define STATUS_PERIOD_US 50000              // 20 Hz, the bumper's rate_hz
+#define FIRMWARE_PERIOD_US 5000000          // the version again every 5 s, for a Pi or recording that starts late
+#define BATTERY_PERIOD_US 500000            // 2 Hz
+#define IMU_REPORT_PERIOD_US 10000          // 100 Hz, the IMU's rate_hz
+#define RC_TIMEOUT_US 250000                // no channels this long means the RC link is lost
+
+static inline rover_config_t board_rover_config(const char *commit, const unsigned char version[3])
+{
+    rover_config_t config = {
+        .counts_per_rev = BOARD_ENCODER_COUNTS_PER_REV,
+        .encoder_invert = BOARD_ENCODER_INVERT,
+        .safety = {.cmd_timeout_us = CMD_TIMEOUT_US, .release_hold_us = E_STOP_RELEASE_HOLD_US},
+        .pid = {
+            .kp = BOARD_PID_KP,
+            .ki = BOARD_PID_KI,
+            .kv = BOARD_WHEEL_KV,
+            .static_duty = BOARD_PID_STATIC_DUTY,
+            .max_speed = BOARD_WHEEL_MAX_SPEED,
+            .accel = BOARD_WHEEL_ACCEL,
+            .nominal_voltage = BOARD_PACK_NOMINAL_V,
+            .min_voltage = BOARD_PACK_MIN_V,
+        },
+        .bumper_hold_us = BUMPER_HOLD_US,
+        .wheel_state_period_us = WHEEL_STATE_PERIOD_US,
+        .status_period_us = STATUS_PERIOD_US,
+        .firmware_period_us = FIRMWARE_PERIOD_US,
+        .version = {version[0], version[1], version[2]},
+        .commit = commit,
+        .board = BOARD_NAME,
+    };
+    return config;
+}

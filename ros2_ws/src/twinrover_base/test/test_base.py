@@ -122,7 +122,7 @@ def test_a_restarted_sender_isnt_counted_as_lost_frames():
 def test_the_doc_lists_every_type_with_its_code():
     text = (REPO / "docs" / "base-protocol.md").read_text(encoding="utf-8")
     rows = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text.split("## STATUS flags")[0], flags=re.M))
-    assert rows == {f"0x{getattr(protocol, name):02X}": name for name in ("WHEEL_STATE", "BATTERY", "IMU", "STATUS", "WHEEL_CMD")}
+    assert rows == {f"0x{getattr(protocol, name):02X}": name for name in ("WHEEL_STATE", "BATTERY", "IMU", "STATUS", "FIRMWARE", "WHEEL_CMD")}
     flags = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text.split("## STATUS flags")[1], flags=re.M))
     assert flags == {f"0x{getattr(protocol, name):02X}": name for name in ("BUMPER_LEFT", "BUMPER_RIGHT", "E_STOP_BUTTON", "E_STOP_RC")}
     assert f"**Version {protocol.VERSION}.**" in text
@@ -286,9 +286,21 @@ def test_base_turns_frames_into_events_and_counts_bad_ones():
     assert base.counter.lost == 2
     event, good = base.feed(protocol.encode(protocol.IMU, 4, 0, 0, 0, 1, 0.1, 0.2, 0.3, 0, 0, 9.81)[:-1])
     assert good and event == ("imu", (0.0, 0.0, 0.0, 1.0), pytest.approx((0.1, 0.2, 0.3)), pytest.approx((0, 0, 9.81)))
+    event, good = base.feed(protocol.encode(protocol.FIRMWARE, 5, 0, 1, 2, b"1a2b3c4d+", b"twinrover_v1_rA")[:-1])
+    assert good and event == ("firmware", "0.1.2 (1a2b3c4d+) on twinrover_v1_rA")
     assert base.feed(b"\x05\x01")[1] is False
     assert base.feed(protocol.encode(protocol.WHEEL_CMD, 4, 1.0, 1.0)[:-1]) == (None, False)
     assert base.bad == 2 and "only goes to the ESP32" in base.last_error
+
+
+@pytest.mark.parametrize("commit, board, text", [
+    (b"1a2b3c4d", b"twinrover_v1_rA", "0.1.0 (1a2b3c4d) on twinrover_v1_rA"),
+    (b"", b"", "0.1.0 (unknown commit) on unknown board"),
+    (b"\xff\xfe", b"board\0junk", "0.1.0 (\ufffd\ufffd) on board"),
+])
+def test_the_firmware_frame_becomes_one_line(commit, board, text):
+    _, _, values = protocol.decode(protocol.encode(protocol.FIRMWARE, 0, 0, 1, 0, commit, board)[:-1])
+    assert protocol.firmware_text(values) == text
 
 
 @pytest.mark.parametrize("flags, bumper, e_stop", [
@@ -359,12 +371,15 @@ def test_the_fake_esp32_sends_both_frames_and_reads_commands():
     try:
         fake.step(0.05)
         base = link.Base()
-        frames = read_until(pi, 4)
+        frames = read_until(pi, 5)
         events = [base.feed(f)[0] for f, _ in frames]
-        assert events[0] == ("wheels", [pytest.approx(0.05)] * 4, [1.0] * 4, 0)
-        assert events[1] == ("battery", pytest.approx(11.4), pytest.approx(-0.8))
-        assert events[2] == ("imu", (0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0), pytest.approx((0.0, 0.0, 9.81)))
-        assert events[3] == ("status", False, False)
+        assert events[0] == ("firmware", "0.0.0 (fake) on fake_esp32")
+        assert events[1] == ("wheels", [pytest.approx(0.05)] * 4, [1.0] * 4, 0)
+        assert events[2] == ("battery", pytest.approx(11.4), pytest.approx(-0.8))
+        assert events[3] == ("imu", (0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0), pytest.approx((0.0, 0.0, 9.81)))
+        assert events[4] == ("status", False, False)
+        fake.step(0.05)
+        assert [base.feed(f)[0][0] for f, _ in read_until(pi, 4)] == ["wheels", "battery", "imu", "status"]
         pi.answer(frames[0][1], 0.0)
         pi.write(base.wheel_command(3.0, -3.0))
         end = time.monotonic() + 2.0
