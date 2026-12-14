@@ -8,6 +8,14 @@
 // Coordinates: x forward and y left, from the tub's center. Include the
 // profile's params, cad/lib/fits.scad and cad/joints/joint_C.scad first.
 
+// The tub's outline, which the lid matches: tub[0] x tub[1] with
+// TUB_CORNER_R outer corners, inset by `inset` on every side.
+TUB_CORNER_R = 4;
+module tub_footprint(inset = 0) {
+    r = max(TUB_CORNER_R - inset, 0.5);
+    offset(r = r) offset(delta = -r) square([tub[0] - 2 * inset, tub[1] - 2 * inset], center = true);
+}
+
 LID_BOSS_D = 9;
 // Boss centers sit against the wall's inner face.
 _LID_BOSS_IN = TUB_WALL + LID_BOSS_D / 2 - 0.5;

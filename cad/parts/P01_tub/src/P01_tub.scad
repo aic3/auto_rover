@@ -24,7 +24,6 @@ include <../../../joints/tub_floor.scad>
 
 $fn = 64;
 
-CORNER_R = 4;                // outer vertical corners
 POD_X = [-wheelbase / 2, wheelbase / 2];
 SIDE_Y = tub[1] / 2;         // the side walls' outer faces are at +-SIDE_Y
 WALL_OUT_TO_HUB = WALL_OUT_Z + SIDE_Y;   // from a hub's outboard face to the tub's center line, 119
@@ -35,15 +34,10 @@ assert(tub[2] <= 210 && max(tub[0], tub[1]) <= 250 && min(tub[0], tub[1]) <= 210
 // tub's underside at z = 0.
 function tub_z(v) = v - TUB_BOTTOM_V;
 
-module footprint(inset = 0) {
-    r = max(CORNER_R - inset, 0.5);
-    offset(r = r) offset(delta = -r) square([tub[0] - 2 * inset, tub[1] - 2 * inset], center = true);
-}
-
 module shell() {
     difference() {
-        linear_extrude(tub[2]) footprint();
-        translate([0, 0, TUB_FLOOR]) linear_extrude(tub[2]) footprint(TUB_WALL);
+        linear_extrude(tub[2]) tub_footprint();
+        translate([0, 0, TUB_FLOOR]) linear_extrude(tub[2]) tub_footprint(TUB_WALL);
     }
 }
 
@@ -73,7 +67,7 @@ module tub_body() {
             shell();
             intersection() {
                 // Bosses stay inside the outer wall.
-                linear_extrude(tub[2]) footprint();
+                linear_extrude(tub[2]) tub_footprint();
                 union() { lid_bosses(); floor_bosses(); }
             }
         }
