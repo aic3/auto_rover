@@ -44,7 +44,7 @@ typedef struct {
     bool brake[ROVER_WHEELS];
     safety_reason_t reason;
     uint8_t flags;                      // STATUS flags
-    uint8_t stalled;                    // bit i set while wheel i is braked after a stall (wheel_pid.h)
+    uint8_t stalled;                    // bit i set while wheel i is held after a stall (wheel_pid.h). All four brake then
 } rover_outputs_t;
 
 // Sends one frame body of the given type. main.c's sends it on the link.

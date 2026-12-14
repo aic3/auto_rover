@@ -86,6 +86,17 @@ void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
             out->stalled |= (uint8_t)(1 << i);
         }
     }
+    // One stalled wheel brakes all four. Driving on three would drag it and
+    // pull the rover to one side. The others start over with the stalled one.
+    if (out->stalled) {
+        for (int i = 0; i < ROVER_WHEELS; i++) {
+            if (!wheel_pid_faulted(&rover->pid[i])) {
+                wheel_pid_reset(&rover->pid[i]);
+            }
+            out->duty[i] = 0.0f;
+            out->brake[i] = true;
+        }
+    }
 
     uint8_t flags = 0;
     if (debounce_update(&rover->bumper[0], in->bumper[0], now)) {

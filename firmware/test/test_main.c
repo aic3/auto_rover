@@ -661,8 +661,12 @@ static void test_a_dead_encoder_shows_as_a_stalled_wheel(void)
             now += CONTROL_PERIOD_US;
         }
     }
-    CHECK(out.stalled == (1 << 2) && out.brake[2] && out.reason == SAFETY_DRIVE);
-    NEAR(plant.speed[0], 8.0, 0.4);
+    CHECK(out.stalled == (1 << 2) && out.reason == SAFETY_DRIVE);
+    // All four brake, so the rover doesn't drag the stalled wheel.
+    for (int i = 0; i < ROVER_WHEELS; i++) {
+        CHECK(out.brake[i] && out.duty[i] == 0.0f);
+        NEAR(plant.speed[i], 0.0, 0.05);
+    }
 }
 
 static void test_a_command_that_isnt_finite_is_ignored(void)

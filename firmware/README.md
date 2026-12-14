@@ -45,7 +45,7 @@ The wheels brake (both motor inputs high, a short brake) and each PID starts ove
 - **The RC e-stop is on:** the e-stop channel, channel 5 by default, is at or below 1700 us, or the receiver has sent no channels for 250 ms. ExpressLRS stops sending channels when it loses the transmitter, so a lost link stops the rover.
 - **An e-stop has just cleared.** The wheels wait for a `WHEEL_CMD` that arrives after the release, so they never pick up a command from before the stop.
 - **The control loop stops.** After 200 ms without a tick, the task watchdog's interrupt drops STBY, which turns every motor off, and then the chip resets. During the reset the STBY pin floats and the pull-down keeps STBY low.
-- **A wheel doesn't follow.** If a wheel's duty stays at 0.9 or more for 0.5 s while it turns at under a quarter of its setpoint, or backward, that wheel brakes for 2 s and then tries again, and the console logs which. That catches an unplugged or reversed encoder, which would otherwise run the wheel at full duty, and a blocked wheel. Both times are proposed.
+- **A wheel doesn't follow.** If a wheel's duty stays at 0.9 or more for 0.5 s while it turns at under a quarter of its setpoint, or backward, all four wheels brake for 2 s and then try again, and the console logs which wheel stalled. Braking only that one would drag it and pull the rover to one side. That catches an unplugged or reversed encoder, which would otherwise run the wheel at full duty, and a blocked wheel. Both times are proposed.
 
 The bumpers don't stop the wheels here. They're reported in `STATUS`, and the Pi's twist_mux locks out every command source but teleop, so you can still back away.
 
@@ -97,7 +97,7 @@ ctest --test-dir /tmp/firmware-host --output-on-failure
 FIRMWARE_HOST_BUILD=/tmp/firmware-host PYTHONPATH=ros2_ws/src/twinrover_base:ros2_ws/src/twinrover_description pytest -q firmware/test
 ```
 
-`test_main.c` unit-tests the pure C files. `test_board.py` checks the board header's rates, wheel speed cap and encoder counts against the profiles and the protocol doc, since the firmware can't read a profile. `test_frames.py` checks that the C and `twinrover_base/protocol.py` write the same bytes, read each other's frames and refuse the same broken ones. `test_rover_sim.py` runs the control tick against a simulated drivetrain (`plant.h`), with wheel commands from `link.Base` and its frames read back by `link.Base` and `WheelOdometry`, as `base_bridge` does. CI's `firmware` job runs all three, then builds the firmware twice with ESP-IDF: as it ships, and with the Wi-Fi link and no RC e-stop.
+`test_main.c` unit-tests the pure C files. `test_board.py` checks the board header's rates, wheel speed cap and encoder counts against the profiles and the protocol doc, since the firmware can't read a profile. `test_frames.py` checks that the C and `twinrover_base/protocol.py` write the same bytes, read each other's frames and refuse the same broken ones. `test_rover_sim.py` runs the control tick against a simulated drivetrain (`plant.h`), with wheel commands from `link.Base` and its frames read back by `link.Base` and `WheelOdometry`, as `base_bridge` does. CI's `firmware` job runs all four, then builds the firmware twice with ESP-IDF: as it ships, and with the Wi-Fi link and no RC e-stop.
 
 ## Rules
 
