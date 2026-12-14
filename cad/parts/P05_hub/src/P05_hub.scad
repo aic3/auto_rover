@@ -1,7 +1,7 @@
 // P05 dished wheel hub, rB. Joint D (docs/parts.md, cad/joints/joint_D.scad).
 //
-//   openscad --hardwarnings -o P05_hub_rA_PLA.stl P05_hub.scad
-//   openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rA_PLA.stl P05_hub.scad
+//   openscad --hardwarnings -o P05_hub_rB_PLA.stl P05_hub.scad
+//   openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rB_PLA.stl P05_hub.scad
 //
 // The hub is a cup: the face flange on the outboard side, with the D-bore boss
 // in its center, and a rim the tire slides onto. The motor pod (P04) nests
