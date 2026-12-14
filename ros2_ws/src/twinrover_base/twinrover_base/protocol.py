@@ -20,6 +20,7 @@ WHEEL_STATE = 0x01   # 4 x f32 position (rad), 4 x f32 velocity (rad/s), in WHEE
 BATTERY = 0x02       # f32 voltage (V), f32 current (A, negative while discharging)
 IMU = 0x03           # f32 quaternion x, y, z, w, then 3 x f32 angular velocity (rad/s), 3 x f32 specific force (m/s^2)
 STATUS = 0x04        # u8 flags, STATUS_* below
+FIRMWARE = 0x05      # u8 major, minor, patch, then 12 bytes commit and 16 bytes board, ASCII padded with zeros
 # Pi to ESP32.
 WHEEL_CMD = 0x81     # f32 left, f32 right wheel speed (rad/s, forward positive)
 
@@ -38,6 +39,7 @@ BODIES = {
     BATTERY: struct.Struct("<2f"),
     IMU: struct.Struct("<10f"),
     STATUS: struct.Struct("<B"),
+    FIRMWARE: struct.Struct("<3B12s16s"),
     WHEEL_CMD: struct.Struct("<2f"),
 }
 HEADER = struct.Struct("<BBH")
@@ -48,6 +50,13 @@ MAX_FRAME = 256
 
 class FrameError(ValueError):
     pass
+
+
+def firmware_text(values):
+    """The FIRMWARE frame's values as one line, like "0.1.0 (1a2b3c4d) on twinrover_v1_rA"."""
+    major, minor, patch, commit, board = values
+    text = lambda raw: raw.split(b"\0", 1)[0].decode("ascii", "replace")  # noqa: E731
+    return f"{major}.{minor}.{patch} ({text(commit) or 'unknown commit'}) on {text(board) or 'unknown board'}"
 
 
 def crc16(data):

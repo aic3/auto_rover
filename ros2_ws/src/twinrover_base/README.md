@@ -4,7 +4,7 @@ The Pi's end of the link to the ESP32 for iteration 1 ([ADR 0011](../../../docs/
 
 | Node | Reads | Publishes | Sends to the ESP32 |
 | --- | --- | --- | --- |
-| `base_bridge` | `cmd_vel`, and the ESP32's `WHEEL_STATE`, `BATTERY`, `IMU` and `STATUS` frames | `joint_states` with the URDF's four wheel joints, `wheel/odom`, `battery`, `imu/data`, `bumper` and `e_stop` | `WHEEL_CMD`, the left and right wheel speeds in rad/s |
+| `base_bridge` | `cmd_vel`, and the ESP32's `WHEEL_STATE`, `BATTERY`, `IMU`, `STATUS` and `FIRMWARE` frames | `joint_states` with the URDF's four wheel joints, `wheel/odom`, `battery`, `imu/data`, `bumper`, `e_stop` and `firmware` | `WHEEL_CMD`, the left and right wheel speeds in rad/s |
 
 ## Running it
 
@@ -27,6 +27,7 @@ The settings are in `config/base.yaml`: the transport, device, baud rate and por
 - **IMU.** `IMU` becomes `imu/data` in the profile's `imu_link`, with the covariances from the IMU's `*_std` params, on sensor-data QoS as in the sim. tilt_guard and the EKF read it. A frame with no usable orientation is dropped with a warning.
 - **Bumper and e-stop.** `STATUS` becomes `bumper` and `e_stop`. twist_mux's e-stop lock blocks every command while `e_stop` is true. The ESP32 stops the motors on its own when the e-stop trips, and this only reports it.
 - **Battery.** `BATTERY` carries the INA219's pack voltage and current. We smooth the voltage over 10 s, divide it by `power.battery.cells`, and look up the charge on `power.battery.cell_curve`. `battery` then has the voltage, the current, the charge as `percentage` (0 to 1), charging or discharging from the sign of the current, and the health: overvoltage above the curve's top plus 0.05 V, dead below its bottom. The node logs a warning when a cell drops below `cell_low_v` (3.50 V) and an error below `cell_critical_v` (3.30 V). Coming back up takes 0.05 V more, so it doesn't flap. The voltage sags while the motors pull current, so the charge reads low on a drive. The curve and both levels are proposed until iteration 1 measures the pack.
+- **Firmware.** `FIRMWARE` becomes one line on `firmware`, such as `0.1.0 (1a2b3c4d) on twinrover_v1_rA`, latched so a recording that starts later still gets it. The ESP32 sends it every 5 s, and we publish and log it only when it changes. The firmware itself is in [firmware/](../../../firmware/README.md).
 - **Bad frames.** A frame with a bad CRC, a wrong length, an unknown type or another protocol version is counted and logged at most once a second, and the node keeps going. Gaps in the sequence numbers count as lost frames, and the node logs how many it lost, at most once a second.
 
 ## Tests

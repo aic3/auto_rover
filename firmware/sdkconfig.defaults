@@ -1,0 +1,20 @@
+# Settings every TwinRover build starts from. `idf.py menuconfig` writes your
+# own, such as the Wi-Fi network, to sdkconfig, which git ignores.
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# 1 ms ticks, so the 100 Hz control loop lands on its period.
+CONFIG_FREERTOS_HZ=1000
+
+# The USB port carries frames to the Pi, so logs go only to the UART port
+# (the board's other USB connector, through its USB-UART bridge).
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# The task watchdog resets the chip if the control loop stops. main.c cuts
+# its timeout to 200 ms. A reset lets STBY fall, which stops the motors.
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y

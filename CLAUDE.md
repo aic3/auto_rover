@@ -24,7 +24,9 @@ Every PR we open goes through the same loop, decided by the repo owner on 2026-1
 python3 tools/check_prose.py
 (cd ros2_ws && PYTHONPATH=src/twinrover_description:src/twinrover_eval:src/twinrover_navigation:src/twinrover_fleet:src/twinrover_base pytest -q src/twinrover_description/test src/twinrover_eval/test src/twinrover_navigation/test src/twinrover_fleet/test src/twinrover_base/test)
 PYTHONPATH=tools pytest -q tools
+cmake -S firmware/test -B /tmp/firmware-host && cmake --build /tmp/firmware-host && /tmp/firmware-host/firmware_tests
+FIRMWARE_HOST_BUILD=/tmp/firmware-host PYTHONPATH=ros2_ws/src/twinrover_base:ros2_ws/src/twinrover_description pytest -q firmware/test
 cd ros2_ws/src/twinrover_description && PYTHONPATH=. python3 -m twinrover_description.profile --check profiles
 ```
 
-CI also renders the URDF for every profile.
+CI also renders the URDF for every profile and builds the firmware with ESP-IDF.

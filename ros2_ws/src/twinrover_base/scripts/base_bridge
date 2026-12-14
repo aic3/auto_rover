@@ -4,7 +4,8 @@
     ros2 run twinrover_base base_bridge --ros-args -r __ns:=/rover_1 -p profile:=/path/to/twinrover_v1.yaml -p transport:=udp
 
 It reads the ESP32's frames over serial or UDP and publishes joint_states
-and wheel/odom from the wheels, battery, imu/data, bumper and e_stop. It takes cmd_vel, drops stale commands by the ADR 0007 rule,
+and wheel/odom from the wheels, battery, imu/data, bumper, e_stop and the
+firmware's version on firmware. It takes cmd_vel, drops stale commands by the ADR 0007 rule,
 turns the rest into left and right wheel speeds with the profile's limits,
 and sends them to the ESP32. The ESP32's own watchdog stops the motors when
 commands stop coming. base.launch.py starts it with the profile and
@@ -18,9 +19,9 @@ from geometry_msgs.msg import Quaternion, TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import BatteryState, Imu, JointState
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, String
 
 from twinrover_base import battery, drive, imu, link, odometry, protocol
 from twinrover_description.profile import launch_profile
@@ -51,6 +52,9 @@ class BaseBridge(Node):
         self.imu_pub = self.create_publisher(Imu, "imu/data", qos_profile_sensor_data)
         self.bumper = self.create_publisher(Bool, "bumper", 10)
         self.e_stop = self.create_publisher(Bool, "e_stop", 10)
+        # Latched, so a recording or a node that starts later still gets the version.
+        self.firmware = self.create_publisher(String, "firmware", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.firmware_text = None
         self.create_subscription(TwistStamped, "cmd_vel", self.on_cmd, 10)
         self.create_timer(1.0 / float(value("poll_hz", 100.0)), self.poll)
         self.last_frame_s = None
@@ -111,7 +115,16 @@ class BaseBridge(Node):
             elif event[0] == "status":
                 self.bumper.publish(Bool(data=event[1]))
                 self.e_stop.publish(Bool(data=event[2]))
+            elif event[0] == "firmware":
+                self.publish_firmware(event[1])
         self.watch(now_s)
+
+    def publish_firmware(self, text):
+        # The ESP32 sends its version every 5 s. Publish it only when it changes.
+        if text != self.firmware_text:
+            self.firmware_text = text
+            self.get_logger().info(f"ESP32 firmware {text}")
+            self.firmware.publish(String(data=text))
 
     def publish_wheels(self, stamp, positions, velocities, now_s, lost):
         msg = JointState(name=list(protocol.WHEEL_JOINTS), position=positions, velocity=velocities)
