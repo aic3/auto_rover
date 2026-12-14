@@ -315,7 +315,7 @@ if [ "$base" = true ]; then
     exit 1
   fi
   # The header check's 30 commands, stamped sec: 4242, must have been dropped (PR 150 review, F5).
-  if ! grep -q "base_bridge.*dropped a cmd_vel" "$log"; then
+  if ! grep -Eq "base_bridge.*dropped a cmd_vel [0-9.]+ s old" "$log"; then
     echo "FAIL  $profile: base_bridge should drop the commands stamped 4242 as too old" >&2
     echo "--- launch log ---" >&2; cat "$log" >&2
     exit 1

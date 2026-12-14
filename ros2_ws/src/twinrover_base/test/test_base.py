@@ -429,6 +429,34 @@ def test_angles_that_wrap_count_the_short_way():
     assert x == pytest.approx(0.05 * 0.2)
 
 
+def test_lost_frames_unwrap_around_the_measured_wheel_speed():
+    # 0.30 s between frames at 13 rad/s (0.65 m/s) turns each wheel 3.9 rad, more than half a turn.
+    turn = 3.9
+    angles = [turn] * 4
+    blind = v1_odometry()
+    blind.step([0.0] * 4, [13.0] * 4)
+    assert blind.step(angles, [13.0] * 4)[0] < 0   # nearest 0, the change aliases backward
+    odom = v1_odometry()
+    odom.step([0.0] * 4, [13.0] * 4)
+    x, _, _, speed, _ = odom.step(angles, [13.0] * 4, dt=0.30)
+    assert x == pytest.approx(0.05 * turn) and speed == pytest.approx(0.65)
+
+
+def test_the_predicted_change_only_picks_the_turn_count():
+    # Speeds that predict 0.5 rad still give the measured 0.6 rad change.
+    odom = v1_odometry()
+    odom.step([0.0] * 4, [5.0] * 4)
+    x, _, _, _, _ = odom.step([0.6] * 4, [5.0] * 4, dt=0.1)
+    assert x == pytest.approx(0.03)
+
+
+@pytest.mark.parametrize("new_peer, last, now, want", [
+    (True, 1.0, 1.01, True), (False, None, 5.0, False), (False, 1.0, 1.5, False), (False, 1.0, 2.01, True),
+])
+def test_counts_start_over_for_a_new_peer_or_after_silence(new_peer, last, now, want):
+    assert link.restarted(new_peer, last, now, timeout_s=1.0) is want
+
+
 def test_a_frame_that_isnt_finite_is_skipped_and_reset_starts_over():
     odom = v1_odometry()
     odom.step([0.0] * 4, [0.0] * 4)

@@ -99,6 +99,15 @@ def open_link(transport, device=DEFAULT_DEVICE, baud=DEFAULT_BAUD, port=DEFAULT_
     raise ValueError(f"transport must be one of {TRANSPORTS}, got {transport!r}")
 
 
+def restarted(new_peer, last_frame_s, now_s, timeout_s):
+    """True if a good frame at now_s should start the ESP32's counts over.
+
+    That's a new UDP address, or a frame after timeout_s of silence: an ESP32
+    that restarts on the same port, or on serial, comes back after a gap.
+    """
+    return new_peer or (last_frame_s is not None and now_s - last_frame_s > timeout_s)
+
+
 class Base:
     """The rover side of the link: decodes the ESP32's frames and encodes wheel commands.
 

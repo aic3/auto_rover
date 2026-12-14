@@ -47,7 +47,7 @@ The Pi stamps each message when its frame arrives.
 | Frame | Topic | How |
 | --- | --- | --- |
 | `WHEEL_STATE` | `joint_states` | The URDF's joint names (`front_left_wheel_joint` and so on), with the angles and speeds as sent |
-| `WHEEL_STATE` | `wheel/odom` | Each side moves the mean of its two wheels, as in the Unity encoder twin. The pose integrates the angle changes, so it needs no time step, and the twist comes from the wheel speeds. Frame `odom`, child `base_footprint`, with the Unity twin's proposed covariances |
+| `WHEEL_STATE` | `wheel/odom` | Each side moves the mean of its two wheels, as in the Unity encoder twin. The pose integrates the angle changes, each taken nearest what the wheel speeds predict, so lost frames don't alias it. The twist comes from the wheel speeds. Frame `odom`, child `base_footprint`, with the Unity twin's proposed covariances |
 | `BATTERY` | `battery` | The charge from the profile's `power.battery` |
 | `IMU` | `imu/data` | Frame `<name>_link` of the profile's IMU sensor, covariances from its `*_std` params, sensor-data QoS. A frame with a zero or non-finite quaternion is dropped, since contract 2.3 requires the orientation |
 | `STATUS` | `bumper`, `e_stop` | `bumper` is true while either bumper bit is set, and `e_stop` while either e-stop bit is |

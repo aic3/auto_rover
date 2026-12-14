@@ -54,6 +54,8 @@ class BaseBridge(Node):
         self.create_subscription(TwistStamped, "cmd_vel", self.on_cmd, 10)
         self.create_timer(1.0 / float(value("poll_hz", 100.0)), self.poll)
         self.last_frame_s = None
+        self.last_wheels_s = None
+        self.wheel_gap_s = None
         self.silent = False
         self.started_s = self.seconds()
         self.reported_bad = 0
@@ -93,14 +95,19 @@ class BaseBridge(Node):
             event, good = self.base.feed(frame)
             if not good:
                 continue
-            if self.link.answer(source, now_s):
+            new_peer = self.link.answer(source, now_s)
+            if new_peer:
                 self.get_logger().info(f"the ESP32 is at {source[0]}:{source[1]}")
-                self.base.counter = protocol.SeqCounter()   # its seq starts over
-                self.odometry.reset()                       # and its wheel angles
+            if link.restarted(new_peer, self.last_frame_s, now_s, self.link_timeout_s):
+                # A new or restarted ESP32 counts its seq and wheel angles from 0 again.
+                self.base.counter = protocol.SeqCounter()
+                self.odometry.reset()
                 self.reported_lost = 0
+            self.wheel_gap_s = now_s - self.last_wheels_s if self.last_wheels_s is not None else None
             self.last_frame_s = now_s
             if event[0] == "wheels":
-                self.publish_wheels(stamp, event[1], event[2])
+                self.publish_wheels(stamp, event[1], event[2], self.wheel_gap_s)
+                self.last_wheels_s = now_s
             elif event[0] == "battery":
                 self.publish_battery(stamp, event[1], event[2], now_s)
             elif event[0] == "imu":
@@ -110,11 +117,11 @@ class BaseBridge(Node):
                 self.e_stop.publish(Bool(data=event[2]))
         self.watch(now_s)
 
-    def publish_wheels(self, stamp, positions, velocities):
+    def publish_wheels(self, stamp, positions, velocities, dt):
         msg = JointState(name=list(protocol.WHEEL_JOINTS), position=positions, velocity=velocities)
         msg.header.stamp = stamp
         self.joints.publish(msg)
-        pose = self.odometry.step(positions, velocities)
+        pose = self.odometry.step(positions, velocities, dt)
         if pose is None:
             return
         x, y, yaw, speed, yaw_rate = pose
