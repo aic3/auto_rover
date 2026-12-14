@@ -1,6 +1,6 @@
 # P05 dished wheel hub
 
-Revision **rA**. Four per rover, plus four side rings. Joint D ([docs/parts.md](../../../docs/parts.md)), drawn in [cad/joints/joint_D.scad](../../joints/joint_D.scad).
+Revision **rB**. Four per rover, plus four side rings. Joint D ([docs/parts.md](../../../docs/parts.md)), drawn in [cad/joints/joint_D.scad](../../joints/joint_D.scad).
 
 The hub is a cup. Its face flange sits in the tire's outboard counterbore, its rim carries the tire, and the motor pod (P04) nests inside the rim. Six lugs on the rim drive the tire. The lug at 0° is 6 mm wide and the others 4 mm, which fixes the tire's rotation. The side ring is 2 mm larger across than the flange and screws onto the rim's open end. A tire put on flipped won't take it, so the tire's access hole always lines up with the set screw. The gearmotor's D-shaft goes into the center boss, and an M3 set screw in a radial insert bears on the flat. You reach it with a hex key through the hole in the tire and the rim.
 
@@ -14,8 +14,8 @@ The hub is a cup. Its face flange sits in the tire's outboard counterbore, its r
 
 ```bash
 cd cad/parts/P05_hub/src
-openscad --hardwarnings -o P05_hub_rA_PLA.stl P05_hub.scad
-openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rA_PLA.stl P05_hub.scad
+openscad --hardwarnings -o P05_hub_rB_PLA.stl P05_hub.scad
+openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rB_PLA.stl P05_hub.scad
 ```
 
 ## Test fit
@@ -29,9 +29,10 @@ That print used PrusaSlicer's Generic PLA temperatures, 215 °C for the first la
 ## Not measured yet
 
 - The shaft is a placeholder: a 4 mm D-shaft, 3.5 mm across the flat, 12 mm into the boss (`SHAFT_*` in `joint_D.scad`). It's common on JGA25-370 gearmotors. Measure ours before you fit the motors.
-- The hole and insert fits are placeholders until the PLA coupon's holes and bores are measured: 0.20 mm on holes and a 4.10 mm insert bore (`cad/lib/fits.scad`). The render says so. The slot fit, `latch_clearance`, is measured: 0.10 mm, from the snug fit in the `+10` slot of the 2026-12-06 coupon.
+- The insert fit is a placeholder until the PLA coupon's bores are measured: a 4.10 mm insert bore (`cad/lib/fits.scad`). The render says so. The slot fit, `latch_clearance`, is measured: 0.10 mm, from the snug fit in the `+10` slot of the 2026-12-06 coupon. The hole fit, `hole_offset`, is measured too: 0.00 mm, since an M3 screw fit the `0` hole of the same coupon.
 - Not weighed yet.
 
 ## Revisions
 
+- **rB** (2026-12-14): `hole_offset` is measured at 0.00 mm, down from the 0.20 mm placeholder. The D-shaft bore is 4.0 mm, not 4.2 mm, and the set-screw and side-ring screw holes are 3.0 mm, not 3.2 mm. The rA hub and side ring printed on 2026-12-11 still fit the tire. Their screw holes are just 0.2 mm looser than we'd draw them now.
 - **rA** (2026-12-06): first version.

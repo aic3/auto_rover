@@ -1,4 +1,4 @@
-// P05 dished wheel hub, rA. Joint D (docs/parts.md, cad/joints/joint_D.scad).
+// P05 dished wheel hub, rB. Joint D (docs/parts.md, cad/joints/joint_D.scad).
 //
 //   openscad --hardwarnings -o P05_hub_rA_PLA.stl P05_hub.scad
 //   openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rA_PLA.stl P05_hub.scad

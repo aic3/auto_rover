@@ -18,7 +18,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P02 | Lid deck with M3 grid | ASA | 1 | A E F J | rA | It 1 | Gasket groove down; latch bosses and mast socket up |
 | P03 | Lid gasket | TPU 95A | 1 | A | rA | It 7 | Flat, 100% infill |
 | P04 | Motor pod, nests in hub | ASA | 4 | C K | rA | It 1 | Ribs along layers; fender slot on top |
-| P05 | Dished wheel hub + side ring | ASA | 4 | D | rA | It 1 | Dish up; ream D-bore; set-screw insert |
+| P05 | Dished wheel hub + side ring | ASA | 4 | D | rB | It 1 | Dish up; ream D-bore; set-screw insert |
 | P06 | Tire, Ø 100 × 36 lug tread | TPU 95A | 4 | D | rA | It 1 | No supports; drive keys inside. In PLA: a rigid ring, keys at `latch_clearance`, two grooves for O-rings if it slips |
 | P07 | Shell, 205 × 176 × 32 mm | ASA | 1 | E F | rA | It 4 | Top face on a textured plate |
 | P08 | Fender | ASA, charcoal | 4 | K | rA | It 4 | Arc flat; snap arm in plane |
