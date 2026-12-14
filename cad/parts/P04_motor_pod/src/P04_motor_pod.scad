@@ -49,13 +49,6 @@ assert(MOTOR_D + 1 <= FLANGE_W, "the motor can is wider than the floor notch");
 FACE_SCREW_L = 6;
 assert(FACE_SCREW_L - PLATE <= FACE_SCREW_DEPTH, "the face screws bottom out in the gearbox");
 
-module countersunk_m3(depth) {
-    // A 90 degree M3 countersink, 6 mm across, on the face at z = 0, pointing up.
-    d = M3_CLEAR + hole_offset;
-    translate([0, 0, -0.01]) cylinder(d1 = 6 + hole_offset, d2 = 0, h = 3 + hole_offset / 2);
-    translate([0, 0, -1]) cylinder(d = d, h = depth + 2);
-}
-
 module pod() {
     difference() {
         union() {

@@ -131,3 +131,28 @@ def test_joint_d(name, tmp_path):
     out = tmp_path / "probe.stl"
     is_empty = "Current top level object is empty" in result.stderr or volume(out) < 1.0
     assert is_empty == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
+
+
+def clash(tmp_path, pod_shift=0):
+    """Render cad/assemblies/clash_check.scad and return the volume it leaves, in mm^3."""
+    out = tmp_path / "clash.stl"
+    result = subprocess.run(["openscad", "-D", "$fn=32", "-D", f"pod_shift={pod_shift}", "-o", str(out),
+                             str(ROOT / "cad" / "assemblies" / "clash_check.scad")],
+                            capture_output=True, text=True, timeout=900)
+    assert result.returncode == 0, result.stderr
+    assert "ERROR" not in result.stderr and "Assertion" not in result.stderr, result.stderr
+    text = out.read_text(errors="replace")
+    return volume(out) if "vertex" in text else 0.0
+
+
+@needs_openscad
+def test_the_parts_dont_clash(tmp_path):
+    # Faces that only touch, such as a pod's flange on the tub wall, can leave
+    # a sliver, so allow 1 mm^3.
+    assert clash(tmp_path) < 1.0
+
+
+@needs_openscad
+def test_the_clash_check_can_fail(tmp_path):
+    # Pods moved 0.5 mm outboard push their flanges into the tub's walls.
+    assert clash(tmp_path, pod_shift=0.5) > 100.0

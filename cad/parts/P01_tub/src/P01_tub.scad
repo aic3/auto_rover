@@ -25,7 +25,6 @@ include <../../../joints/tub_floor.scad>
 $fn = 64;
 
 CORNER_R = 4;                // outer vertical corners
-LID_SCREW_DEPTH = 10;        // below the tub's top: a 6 mm insert, then room for the M3 x 12's tip
 POD_X = [-wheelbase / 2, wheelbase / 2];
 SIDE_Y = tub[1] / 2;         // the side walls' outer faces are at +-SIDE_Y
 WALL_OUT_TO_HUB = WALL_OUT_Z + SIDE_Y;   // from a hub's outboard face to the tub's center line, 119
@@ -64,10 +63,7 @@ module joint_c_cuts_left() {
         // The floor notch, from the wall's inner face toward the center.
         translate([px, WALL_OUT_TO_HUB, -1]) mirror([0, 1, 0]) linear_extrude(TUB_FLOOR + 2) floor_notch_profile();
         // Countersunk holes for the flange's screws, heads flush with the outer face.
-        for (s = FLANGE_SCREWS) translate([px + s[0], SIDE_Y, tub_z(s[1])]) rotate([90, 0, 0]) {
-            translate([0, 0, -0.01]) cylinder(d1 = 6 + hole_offset, d2 = 0, h = 3 + hole_offset / 2);
-            translate([0, 0, -1]) cylinder(d = M3_CLEAR + hole_offset, h = TUB_WALL + 2);
-        }
+        for (s = FLANGE_SCREWS) translate([px + s[0], SIDE_Y, tub_z(s[1])]) rotate([90, 0, 0]) countersunk_m3(TUB_WALL);
     }
 }
 

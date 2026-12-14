@@ -14,10 +14,11 @@ _LID_BOSS_IN = TUB_WALL + LID_BOSS_D / 2 - 0.5;
 _LID_X_END = tub[0] / 2 - _LID_BOSS_IN;   // 88 for twinrover_v1
 _LID_Y_SIDE = tub[1] / 2 - _LID_BOSS_IN;  // 73
 LID_SCREWS = [
-    // Four on each end wall's corners and one in its middle. They stay off the
-    // side walls, where the pods' flanges are.
-    [_LID_X_END, 60], [_LID_X_END, 0], [_LID_X_END, -60],
-    [-_LID_X_END, 60], [-_LID_X_END, 0], [-_LID_X_END, -60],
+    // Three on each end wall. They stay off the side walls, where the pods'
+    // flanges are, and inside the floor notches' reach, so each boss stands
+    // on the floor.
+    [_LID_X_END, 30], [_LID_X_END, 0], [_LID_X_END, -30],
+    [-_LID_X_END, 30], [-_LID_X_END, 0], [-_LID_X_END, -30],
     // Two on each side wall, between the front and rear pods.
     [30, _LID_Y_SIDE], [-30, _LID_Y_SIDE], [30, -_LID_Y_SIDE], [-30, -_LID_Y_SIDE],
 ];
@@ -27,7 +28,17 @@ LID_SCREWS = [
 for (s = LID_SCREWS) if (abs(s[1]) > tub[1] / 2 - LID_BOSS_D - TUB_WALL - FLANGE_T)
     assert(abs(s[0]) + LID_BOSS_D / 2 + 1 <= wheelbase / 2 - FLANGE_W / 2,
            str("lid boss ", s, " hits a pod's flange"));
-// The end-wall bosses must stay clear of the floor notches and flanges too.
-for (s = LID_SCREWS) if (abs(s[0]) > tub[0] / 2 - LID_BOSS_D - TUB_WALL)
-    assert(abs(s[1]) + LID_BOSS_D / 2 + 1 <= tub[1] / 2 - TUB_WALL - FLANGE_T,
-           str("lid boss ", s, " hits a pod's flange"));
+// The end-wall bosses run down to the floor, so they must stay off the floor
+// notches, which reach from the side walls to |y| = WALL_OUT_Z + tub[1] / 2 -
+// FLOOR_NOTCH_END_Z (37 mm). Otherwise a boss hangs in the air and needs supports.
+for (s = LID_SCREWS) if (abs(s[0]) + LID_BOSS_D / 2 + 1 > wheelbase / 2 - (FLANGE_W + latch_clearance) / 2)
+    assert(abs(s[1]) + LID_BOSS_D / 2 + 1 <= WALL_OUT_Z + tub[1] / 2 - FLOOR_NOTCH_END_Z,
+           str("lid boss ", s, " stands over a floor notch"));
+
+// The screws: M3 x 12 through the lid, the profile's lid_thickness, into an
+// insert at the top of each boss. The hole goes deeper than the screw's tip.
+LID_SCREW_L = 12;
+LID_SCREW_DEPTH = 10;        // the hole's depth below the tub's top
+assert(INSERT_DEPTH <= LID_SCREW_DEPTH, "the lid's insert doesn't fit its boss's hole");
+assert(LID_SCREW_L - lid_thickness + 1 <= LID_SCREW_DEPTH, "the lid's screws bottom out in their holes");
+assert(LID_SCREW_L - lid_thickness >= INSERT_DEPTH - 1, "the lid's screws don't reach through their inserts");
