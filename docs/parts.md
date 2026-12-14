@@ -17,7 +17,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P01 | Electronics tub, 190 × 160 × 50 mm | ASA | 1 | A B C H | rA | It 1 | Open side up; gland bosses, P12 pockets, pod slots |
 | P02 | Lid deck with M3 grid | ASA | 1 | A E F J | rA | It 1 | Gasket groove down; latch bosses and mast socket up |
 | P03 | Lid gasket | TPU 95A | 1 | A | rA | It 7 | Flat, 100% infill |
-| P04 | Motor pod, nests in hub | ASA | 4 | C K | rA | It 1 | Ribs along layers; fender slot on top |
+| P04 | Motor pod, nests in hub | ASA | 4 | C K | rA | It 1 | Flange down, nose up; no supports. Fender slot not drawn yet |
 | P05 | Dished wheel hub + side ring | ASA | 4 | D | rB | It 1 | Dish up; ream D-bore; set-screw insert |
 | P06 | Tire, Ø 100 × 36 lug tread | TPU 95A | 4 | D | rA | It 1 | No supports; drive keys inside. In PLA: a rigid ring, keys at `latch_clearance`, two grooves for O-rings if it slips |
 | P07 | Shell, 205 × 176 × 32 mm | ASA | 1 | E F | rA | It 4 | Top face on a textured plate |
@@ -46,7 +46,7 @@ Screws only clamp: ribs, keys and slots carry the load, so plastic threads never
 | --- | --- | --- | --- |
 | A | P02 lid ↔ P01 tub | TPU gasket in a groove inside the screw line | 10 × M3 × 12, heat-set inserts |
 | B | P13 gland ↔ P01 tub | Printed coarse thread into a boss; cap squeezes TPU ring on the cable | none |
-| C | P04 pod ↔ P01 tub | Ribs into tub slots carry load; pod nests inside the dished hub | 16 × M3 × 16, inserts |
+| C | P04 pod ↔ P01 tub | The pod's neck fills a U-slot in the tub wall, open at the bottom, and the slot carries the load. A flange inside the tub takes countersunk screws from outside. The pod nests inside the dished hub. Drawn in `cad/joints/joint_C.scad` | 16 × M3 × 8 countersunk, 16 inserts. Plus 8 × M3 × 6 countersunk into the gearbox faces |
 | D | P05 hub ↔ shaft, P06 tire ↔ hub | D-bore + set screw, reached through a hole in the tire; six hub lugs engage keys in the tire, one wider; a screwed side ring, 2 mm larger across than the flange so a flipped tire won't take it, retains it. A PLA tire slides on with `latch_clearance`. Drawn in `cad/joints/joint_D.scad` | 4 × M3 × 8 set screws, 12 × M3 × 8, 16 inserts |
 | E | P07 shell ↔ P02 lid | Quarter-turn latches, two locating pins, TPU edge seal on the tub wall below the lid seam | none |
 | F | P09 mast ↔ P02 lid, through P07 collar | Key tab fixes lidar zero to the URDF; collar never touches the mast | 3 × M3 × 12; 4 × M2.5 for the lidar |
