@@ -13,7 +13,7 @@ Scope note on "printable": motors, bearings, batteries, PCBs, wiring and fastene
 | Project | What it is | What we borrow |
 | --- | --- | --- |
 | [Donkey Car](https://docs.donkeycar.com/guide/deep_learning/simulator/) + [sdsandbox](https://github.com/armando-fandango/sdsandbox) | RC-car autopilot with a Unity simulator and a Gym wrapper | Train in Unity first, then port to the car; Gym-style env API |
-| [linorobot2 hardware (ESP32)](https://github.com/hippo5329/linorobot2_hardware/wiki) | micro-ROS firmware for ESP32 mobile robots, LD19 examples | Firmware layout, micro-ROS over UDP, EKF config |
+| [linorobot2 hardware (ESP32)](https://github.com/hippo5329/linorobot2_hardware/wiki) | micro-ROS firmware for ESP32 mobile robots, LD19 examples | Firmware layout and EKF config. We use our own link instead of micro-ROS (ADR 0011) |
 | [ExoMy (ESA)](https://discourse.ros.org/t/introducing-an-open-source-3d-printed-rover-powered-by-ros/16713) | Fully 3D-printed ROS rover | Print-everything approach, parts sized to a common bed |
 | [3D Printed ROS 2 SLAM Robot](https://github.com/pliam1105/3D-Printed-ROS-SLAM-Robot) | Printed chassis, lidar SLAM + Nav2 | Printed chassis with lidar on top |
 | [Robotont 3](https://frontiersin.org/journals/robotics-and-ai/articles/10.3389/frobt.2024.1406645/pdf) | FDM-printed ROS research robot | FDM is viable for research robots |
@@ -81,7 +81,7 @@ Each sensor has a published spec we copy into its Unity twin.
 
 ### Electronics
 
-- **Real-time tier, ESP32-S3** running micro-ROS: motor PWM and PID, encoders, IMU, ToF, bumpers, RC receiver and a hardware e-stop. Talks to ROS 2 through a micro-ROS agent over serial or Wi-Fi UDP.
+- **Real-time tier, ESP32-S3**: motor PWM and PID, encoders, IMU, ToF, bumpers, RC receiver and a hardware e-stop. It talks to `twinrover_base` on the Pi with our own framed protocol over serial or Wi-Fi UDP ([ADR 0011](adr/0011-own-protocol-for-the-esp32-link.md), [docs/base-protocol.md](base-protocol.md)), because the micro-ROS agent only speaks Fast DDS and the fleet runs on `rmw_zenoh`.
 - **Autonomy tier, Raspberry Pi 5 (8 GB)** running ROS 2 [Lyrical Luth](https://discourse.openrobotics.org/t/ros-2-lyrical-luth-released/55021), the LTS release supported to May 2031: lidar driver, EKF, SLAM, Nav2, voice, policy inference and the bridges to Unity and Foxglove.
 - **Power:** 3S Li-ion pack with BMS, 5 V buck for Pi, lidar and logic, inline fuse, physical kill switch.
 - **Motors:** four 12 V gearmotors with Hall encoders (JGA25-370 class) through two dual H-bridges.
@@ -109,7 +109,7 @@ The profile sets the environment, you can override it by hand, and the rover ann
 
 **Rule:** sim and rover publish the same topics, frames and units. The full list is [ros2-contract.md](ros2-contract.md).
 
-1. **Firmware** (ESP-IDF + micro-ROS): PID at 100 Hz or more, sensor publishing, watchdog that stops the motors when `cmd_vel` goes stale.
+1. **Firmware** (ESP-IDF): PID at 100 Hz or more, sensor frames to the Pi, and a watchdog that stops the motors when wheel commands stop coming.
 2. **Robot description:** profiles drive the URDF, CAD parameters and Unity twins; one source of truth.
 3. **Localization and navigation:** `robot_localization` EKF (wheel odometry + IMU), `slam_toolbox` async, Nav2, following [Nav2's guide](https://docs.nav2.org/setup_guides/odom/setup_robot_localization.html).
 4. **Unity simulator** (Unity 6 LTS): URDF import, ArticulationBody wheels, sensor twins, seeded world generator, ROS-TCP-Connector behind an interface.

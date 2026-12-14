@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.5.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.6.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -10,7 +10,7 @@
 - **TF is per rover** ([ADR 0006](adr/0006-per-rover-tf-topics.md)). Each rover publishes and reads TF on `/<namespace>/tf` and `/<namespace>/tf_static`, never on the global `/tf` or `/tf_static`, and every rover uses the same frame names. A rover never looks up another rover's frames. Fleet poses go on `/fleet/poses`.
 - **Prefer standard messages.** Add a custom message to `twinrover_interfaces` only when nothing standard fits.
 - **Sensor topics and frames come from the profile:** a sensor's `topic` and `<name>_link` frame are defined there.
-- **Velocity commands are `TwistStamped`** ([ADR 0007](adr/0007-stamped-velocity-commands.md)). `header.frame_id` is `base_footprint`, and `header.stamp` is when the source made the command, on the ROS clock. twist_mux and the collision monitor pass the header through. The base and the Unity drive drop a command more than a limit old (proposed 0.3 s, set in iteration 1) or more than 0.1 s in the future, and treat a zero stamp as now. Every command source in the sim runs on sim time, and every machine that commands a real rover keeps its clock synced with the Pi.
+- **Velocity commands are `TwistStamped`** ([ADR 0007](adr/0007-stamped-velocity-commands.md)). `header.frame_id` is `base_footprint`, and `header.stamp` is when the source made the command, on the ROS clock. twist_mux and the collision monitor pass the header through. The base (`twinrover_base` on the Pi, ADR 0011) and the Unity drive drop a command more than a limit old (proposed 0.3 s, set in iteration 1) or more than 0.1 s in the future, and treat a zero stamp as now. Every command source in the sim runs on sim time, and every machine that commands a real rover keeps its clock synced with the Pi.
 - **Clock:** the sim, and a replay, publish `/clock`, and every node then runs with `use_sim_time:=true`. On the rover there's no `/clock`, and nodes use the wall clock.
 - **Ground truth:** `ground_truth/pose` is where `base_footprint` really is, in frame `world`. In the sim, `world` is the course frame, with x and y as in the course file and z up. In a lab, it's the frame the mocap or AprilTag layout defines. It uses sensor-data QoS (best effort), as the gate runner reads it. Nothing on the rover reads it, and Nav2 never sees it.
 - **Nav2 and slam_toolbox internals aren't part of the contract.** Their costmaps, plans and lifecycle services can change with a Nav2 release. Depend on `map`, `navigate_to_pose` and `cmd_vel/nav` only.
@@ -30,14 +30,14 @@
 | `tof/left`, `tof/right` | twinrover_interfaces/TofGrid | ESP32 | Unity ToF twin | 1.0, status 255 (no target) defined in 2.2 |
 | `imu/data` | sensor_msgs/Imu | ESP32 | Unity IMU twin | 1.0. From 2.3 the orientation is required, because `tilt_guard` reads roll and pitch from it |
 | `wheel/odom` | nav_msgs/Odometry | ESP32 encoders | Unity wheel joints | 1.0 |
-| `joint_states` | sensor_msgs/JointState | ESP32 | Unity | 1.0 |
+| `joint_states` | sensor_msgs/JointState | ESP32, published by `twinrover_base` ([ADR 0011](adr/0011-own-protocol-for-the-esp32-link.md)) | Unity | 1.0, source named in 2.6 |
 | `bumper` | std_msgs/Bool | ESP32 | Unity colliders | 1.0 |
-| `battery` | sensor_msgs/BatteryState | ESP32 (INA219) | Unity battery model | 1.0 |
+| `battery` | sensor_msgs/BatteryState | ESP32 (INA219), published by `twinrover_base`, which adds the charge from the profile's `power.battery` | Unity battery model | 1.0, source named in 2.6 |
 | `e_stop` | std_msgs/Bool | ESP32 (hardware + RC) | Unity console | 1.0 |
 | `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/TwistStamped | Command sources | Same | 2.0 |
 | `cmd_vel_mux` | geometry_msgs/TwistStamped | twist_mux output | Same | 2.0 |
 | `tilt_lock` | std_msgs/Bool | `tilt_guard` from `imu/data`: true while the rover leans past its limit or the IMU is silent. twist_mux's tilt lock then blocks voice, Nav2 and the policy, not teleop | Same | 2.3 |
-| `cmd_vel` | geometry_msgs/TwistStamped | Collision monitor → ESP32 | Collision monitor → Unity drive | 2.0 |
+| `cmd_vel` | geometry_msgs/TwistStamped | Collision monitor → `twinrover_base` → ESP32 | Collision monitor → Unity drive | 2.0, `twinrover_base` named in 2.6 |
 | `odometry/filtered` | nav_msgs/Odometry | robot_localization | Same | 1.0 |
 | `map` | nav_msgs/OccupancyGrid | slam_toolbox | Same | 1.1 |
 | `initialpose` | geometry_msgs/PoseWithCovarianceStamped | An operator's pose estimate, read by slam_toolbox when the rover localizes in a saved map ([ADR 0010](adr/0010-one-saved-map-for-the-fleet.md)) | Same, or the drive scripts | 2.5 |

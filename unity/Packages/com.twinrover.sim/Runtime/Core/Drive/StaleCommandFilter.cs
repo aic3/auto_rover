@@ -1,5 +1,5 @@
-// The stale-command rule from ADR 0007, shared by the Unity drive twin (and a
-// model for the ESP32 firmware). A command is used only if its age, the
+// The stale-command rule from ADR 0007, shared by the Unity drive twin and
+// twinrover_base/drive.py on the rover (ADR 0011). A command is used only if its age, the
 // receiver's clock minus header.stamp, is between -FutureTolerance and MaxAge.
 // A zero stamp means "now", because hand tools such as `ros2 topic pub` leave
 // it at zero.

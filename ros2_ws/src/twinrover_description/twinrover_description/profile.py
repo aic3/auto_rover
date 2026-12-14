@@ -154,6 +154,7 @@ def validate(profile, source="profile"):
     if counts is not None and not _positive_finite(counts):
         errors.append(f"drive.encoder_counts_per_wheel_rev must be a number above 0 or null, got {counts!r}{_text_hint(counts)}")
     _check_tolerances(profile, errors)
+    _check_battery(profile, errors)
     if errors:
         raise ProfileError(f"{source}:\n  - " + "\n  - ".join(errors))
 
@@ -174,6 +175,42 @@ def _check_tolerances(profile, errors):
             if value is not None and not _finite(value):
                 errors.append(f"materials.tolerances.{material}.{key} must be a finite number of mm or null, "
                               f"got {value!r}{_text_hint(value)}")
+
+
+def _check_battery(profile, errors):
+    """power.battery: what twinrover_base needs to turn the INA219's readings into the battery topic."""
+    power = _mapping(profile.get("power"), "power", errors)
+    if "battery" not in power:
+        errors.append("power missing 'battery'")
+        return
+    before = len(errors)
+    battery = _mapping(power["battery"], "power.battery", errors)
+    if len(errors) > before:
+        return
+    cells = battery.get("cells")
+    if "cells" not in battery:
+        errors.append("power.battery missing 'cells'")
+    elif not isinstance(cells, int) or isinstance(cells, bool) or cells < 1:
+        errors.append(f"power.battery.cells must be a whole number of cells in series, 1 or more, got {cells!r}{_text_hint(cells)}")
+    _check_positive(battery, "capacity_ah", "power.battery", "amp hours", errors)
+    curve = battery.get("cell_curve")
+    good_curve = (isinstance(curve, list) and len(curve) >= 2
+                  and all(isinstance(p, list) and len(p) == 2 and all(map(_finite, p)) for p in curve))
+    if "cell_curve" not in battery:
+        errors.append("power.battery missing 'cell_curve'")
+    elif not good_curve:
+        errors.append(f"power.battery.cell_curve must be a list of 2 or more [volts, percent] pairs, got {curve!r}")
+    else:
+        volts, percents = [p[0] for p in curve], [p[1] for p in curve]
+        if volts[0] <= 0 or any(b <= a for a, b in zip(volts, volts[1:])):
+            errors.append(f"power.battery.cell_curve volts must be above 0 and rise with each pair, got {volts}")
+        if percents[0] != 0 or percents[-1] != 100 or any(b < a for a, b in zip(percents, percents[1:])):
+            errors.append(f"power.battery.cell_curve percents must run from 0 to 100 and never fall, got {percents}")
+    for key in ("cell_low_v", "cell_critical_v"):
+        _check_positive(battery, key, "power.battery", "volts", errors)
+    low, critical = battery.get("cell_low_v"), battery.get("cell_critical_v")
+    if _positive_finite(low) and _positive_finite(critical) and critical >= low:
+        errors.append(f"power.battery.cell_critical_v ({critical} V) must be below cell_low_v ({low} V)")
 
 
 def _check_positive(section, key, where, unit, errors):

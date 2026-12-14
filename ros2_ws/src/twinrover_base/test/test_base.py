@@ -1,0 +1,385 @@
+"""Tests for twinrover_base: the ESP32 protocol, the drive rules, the battery and the link. They run without ROS."""
+
+import math
+import pathlib
+import re
+import socket
+import struct
+import time
+
+import pytest
+import yaml
+
+from twinrover_base import battery, drive, fake_esp32, link, protocol
+
+PACKAGE = pathlib.Path(__file__).resolve().parent.parent
+SRC = PACKAGE.parent
+REPO = SRC.parent.parent
+PROFILES = SRC / "twinrover_description" / "profiles"
+
+
+def shipped_profile():
+    from twinrover_description.profile import load_profile
+    return load_profile(PROFILES / "twinrover_v1.yaml")
+
+
+# --- protocol ------------------------------------------------------------------
+
+def test_the_crc_matches_the_ccitt_false_check_value():
+    assert protocol.crc16(b"123456789") == 0x29B1
+
+
+@pytest.mark.parametrize("data", [b"", b"\x00", b"\x00\x00", b"\x11\x22\x00\x33", bytes(range(1, 255)),
+                                  bytes(range(256)) * 2, b"\x01" * 253, b"\x01" * 254, b"\x01" * 255])
+def test_cobs_round_trips_and_leaves_no_zero(data):
+    encoded = protocol.cobs_encode(data)
+    assert 0 not in encoded
+    assert protocol.cobs_decode(encoded) == data
+
+
+def test_a_frame_round_trips_and_ends_in_one_zero():
+    frame = protocol.encode(protocol.WHEEL_STATE, 65535, 0.0, 1.0, -2.0, 3.5, 0.25, 0.0, -0.5, 1e-3)
+    assert frame.endswith(b"\x00") and frame.count(0) == 1
+    kind, seq, values = protocol.decode(frame[:-1])
+    assert (kind, seq) == (protocol.WHEEL_STATE, 65535)
+    assert values == pytest.approx((0.0, 1.0, -2.0, 3.5, 0.25, 0.0, -0.5, 1e-3))
+
+
+def test_a_known_frame_has_the_documented_bytes():
+    # BATTERY, seq 7, 11.5 V and -1.25 A, written out by hand from docs/base-protocol.md.
+    payload = bytes([1, 0x02, 7, 0]) + struct.pack("<2f", 11.5, -1.25)
+    crc = struct.pack("<H", protocol.crc16(payload))
+    assert protocol.encode(protocol.BATTERY, 7, 11.5, -1.25) == protocol.cobs_encode(payload + crc) + b"\x00"
+    assert protocol.encode(protocol.BATTERY, 7, 11.5, -1.25).hex() == "0401020701010338410105a0bf78e900"
+
+
+def corrupt(frame, index):
+    data = bytearray(protocol.cobs_decode(frame[:-1]))
+    data[index] ^= 0x01
+    return protocol.cobs_encode(bytes(data))
+
+
+@pytest.mark.parametrize("make, message", [
+    (lambda: corrupt(protocol.encode(protocol.BATTERY, 1, 12.0, 0.0), 5), "bad CRC"),
+    (lambda: b"\x01\x01", "too short"),
+    (lambda: protocol.cobs_encode(b"\x01\x02"), "too short"),
+    (lambda: b"\x05\x01\x02", "runs past the end"),
+])
+def test_a_broken_frame_is_refused(make, message):
+    with pytest.raises(protocol.FrameError, match=message):
+        protocol.decode(make())
+
+
+def frame_with(version=protocol.VERSION, kind=protocol.BATTERY, body=struct.pack("<2f", 12.0, 0.0)):
+    payload = struct.pack("<BBH", version, kind, 0) + body
+    return protocol.cobs_encode(payload + struct.pack("<H", protocol.crc16(payload)))
+
+
+@pytest.mark.parametrize("frame, message", [
+    (frame_with(version=2), "protocol version 2, we speak 1"),
+    (frame_with(kind=0x7F), "unknown frame type 0x7f"),
+    (frame_with(body=b"\x01\x02\x03"), "body is 3 bytes, expected 8"),
+])
+def test_a_frame_we_cant_read_is_refused(frame, message):
+    with pytest.raises(protocol.FrameError, match=message):
+        protocol.decode(frame)
+
+
+def test_the_splitter_finds_frames_split_and_joined_across_reads():
+    a = protocol.encode(protocol.BATTERY, 1, 12.0, -0.5)
+    b = protocol.encode(protocol.BATTERY, 2, 11.9, -0.6)
+    stream = b"\x07\x07garbage\x00" + a + b
+    splitter = protocol.Splitter()
+    frames = []
+    for i in range(0, len(stream), 3):
+        frames += splitter.feed(stream[i:i + 3])
+    assert [protocol.decode(f)[1] for f in frames[1:]] == [1, 2]
+    assert len(frames) == 3   # the garbage comes out as one frame, which decode() refuses
+
+
+def test_the_splitter_drops_a_run_with_no_zero_and_recovers():
+    splitter = protocol.Splitter()
+    assert splitter.feed(b"\x05" * 1000) == []
+    assert splitter.overflows >= 1
+    frame = protocol.encode(protocol.BATTERY, 3, 12.0, 0.0)
+    assert [protocol.decode(f)[1] for f in splitter.feed(b"\x00" + frame)] == [3]
+
+
+def test_lost_frames_are_counted_across_the_wrap():
+    counter = protocol.SeqCounter()
+    for seq in (65534, 65535, 1, 2, 5):
+        counter.see(seq)
+    assert counter.lost == 1 + 2
+
+
+def test_a_restarted_sender_isnt_counted_as_lost_frames():
+    counter = protocol.SeqCounter()
+    counter.see(40000)
+    counter.see(0)
+    assert counter.lost == 0
+
+
+def test_the_doc_lists_every_type_with_its_code():
+    text = (REPO / "docs" / "base-protocol.md").read_text(encoding="utf-8")
+    rows = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text, flags=re.M))
+    assert rows == {f"0x{getattr(protocol, name):02X}": name for name in ("WHEEL_STATE", "BATTERY", "WHEEL_CMD")}
+    assert f"**Version {protocol.VERSION}.**" in text
+    assert f"port {link.DEFAULT_PORT}" in text and f"{link.DEFAULT_BAUD} baud" in text
+
+
+def test_the_wheel_joints_match_the_urdf_and_the_unity_twin():
+    xacro = (SRC / "twinrover_description" / "urdf" / "twinrover.urdf.xacro").read_text(encoding="utf-8")
+    prefixes = re.findall(r'<xacro:wheel prefix="(\w+)"', xacro)
+    assert tuple(f"{p}_wheel_joint" for p in prefixes) == protocol.WHEEL_JOINTS
+    cs = (REPO / "unity/Packages/com.twinrover.sim/Runtime/Core/Drive/WheelOdometry.cs").read_text(encoding="utf-8")
+    assert tuple(re.search(r"JointNames =\s*\{([^}]*)\}", cs).group(1).replace('"', "").replace(" ", "").split(",")) == protocol.WHEEL_JOINTS
+
+
+# --- drive -----------------------------------------------------------------------
+
+NOW = 1_800_000_000 * drive.NS
+
+
+@pytest.mark.parametrize("age_s, verdict", [
+    (0.0, drive.USE), (0.3, drive.USE), (0.300000001, drive.DROP_TOO_OLD),
+    (-0.1, drive.USE), (-0.100000001, drive.DROP_FROM_FUTURE), (5.0, drive.DROP_TOO_OLD),
+])
+def test_the_stale_rule_matches_adr_0007(age_s, verdict):
+    assert drive.check_age(NOW - round(age_s * drive.NS), NOW) == verdict
+
+
+def test_a_zero_stamp_means_now():
+    assert drive.check_age(0, NOW) == drive.USE_ZERO_STAMP
+    assert drive.usable(drive.USE_ZERO_STAMP) and not drive.usable(drive.DROP_TOO_OLD)
+
+
+@pytest.mark.parametrize("max_age", [0, -1, 3601, math.nan])
+def test_a_bad_age_limit_is_refused(max_age):
+    with pytest.raises(ValueError):
+        drive.check_age(NOW, NOW, max_age)
+
+
+def v1():
+    return drive.SkidSteer(track=0.202, wheel_radius=0.05, max_speed=0.6, max_yaw_rate=2.0, max_wheel_speed=0.65)
+
+
+@pytest.mark.parametrize("linear, angular, left, right", [
+    # The capped turn from review 0088, the same numbers as Unity's DriveTests.
+    (0.6, 2.0, 0.323, 0.650), (0.6, -2.0, 0.650, 0.323), (-0.6, 2.0, -0.650, -0.323), (-0.6, -2.0, -0.323, -0.650),
+    (0.3, 0.0, 0.3, 0.3), (0.0, 1.0, -0.101, 0.101),
+    (2.0, 0.0, 0.6, 0.6),        # clamped to max_speed
+    (0.0, 10.0, -0.202, 0.202),  # clamped to max_yaw_rate
+])
+def test_skid_steer_matches_the_unity_twin(linear, angular, left, right):
+    assert v1().to_wheels(linear, angular) == pytest.approx((left, right), abs=5e-4)
+
+
+def test_a_capped_turn_keeps_its_radius():
+    left, right = v1().to_wheels(0.6, 2.0)
+    radius = 0.202 / 2 * (right + left) / (right - left)
+    assert radius == pytest.approx(0.3)
+
+
+@pytest.mark.parametrize("linear, angular", [(math.nan, 0.0), (0.0, math.inf), (-math.inf, 1.0)])
+def test_a_command_that_isnt_finite_stops_the_rover(linear, angular):
+    assert v1().to_wheels(linear, angular) == (0.0, 0.0)
+
+
+def test_wheel_rates_are_rim_speed_over_radius():
+    assert v1().wheel_rates(0.3, 0.0) == pytest.approx((6.0, 6.0))
+
+
+def test_skid_steer_reads_the_profile():
+    steer = drive.SkidSteer.from_profile(shipped_profile())
+    assert (steer.track, steer.wheel_radius, steer.max_wheel_speed) == (0.202, 0.05, 0.65)
+
+
+def test_skid_steer_refuses_a_bad_limit():
+    with pytest.raises(ValueError, match="max_wheel_speed"):
+        drive.SkidSteer(0.202, 0.05, 0.6, 2.0, 0.0)
+
+
+# --- battery ---------------------------------------------------------------------
+
+def model():
+    return battery.BatteryModel.from_profile(shipped_profile())
+
+
+@pytest.mark.parametrize("cell_v, percent", [(2.5, 0.0), (3.0, 0.0), (3.65, 35.0), (3.70, 45.0), (4.2, 100.0), (4.4, 100.0)])
+def test_charge_is_interpolated_on_the_curve(cell_v, percent):
+    assert model().percent(cell_v) == pytest.approx(percent)
+
+
+def test_charge_of_nan_is_nan():
+    assert math.isnan(model().percent(math.nan))
+
+
+@pytest.mark.parametrize("current, status", [
+    (math.nan, battery.STATUS_UNKNOWN), (-1.2, battery.STATUS_DISCHARGING),
+    (0.01, battery.STATUS_NOT_CHARGING), (-0.05, battery.STATUS_NOT_CHARGING), (0.8, battery.STATUS_CHARGING),
+])
+def test_status_follows_the_current_sign(current, status):
+    assert model().status(current) == status
+
+
+def test_health_flags_overvoltage_and_a_dead_pack():
+    m = model()
+    assert m.health(4.3, 4.2) == battery.HEALTH_OVERVOLTAGE
+    assert m.health(2.9, 2.95) == battery.HEALTH_DEAD
+    assert m.health(2.9, 3.4) == battery.HEALTH_GOOD   # a sag the smoothing hides isn't a dead pack
+
+
+def test_the_smoother_follows_a_step_with_its_time_constant():
+    s = battery.Smoother(10.0)
+    assert s.update(4.0, 0.0) == 4.0
+    assert s.update(3.0, 10.0) == pytest.approx(4.0 - (1 - math.exp(-1)))
+    assert s.update(math.nan, 11.0) == pytest.approx(4.0 - (1 - math.exp(-1)))
+    before = s.value
+    assert s.update(0.0, 5.0) == before   # older than the last reading
+
+
+def test_a_zero_time_constant_doesnt_smooth():
+    s = battery.Smoother(0.0)
+    s.update(4.0, 0.0)
+    assert s.update(3.0, 0.1) == 3.0
+
+
+def test_levels_go_down_at_once_and_come_back_with_hysteresis():
+    levels = battery.Levels(low_v=3.5, critical_v=3.3)
+    steps = [(3.6, None), (3.49, battery.LOW), (3.52, None), (3.29, battery.CRITICAL), (3.33, None),
+             (3.36, battery.LOW), (3.56, battery.OK), (3.2, battery.CRITICAL), (3.6, battery.OK), (math.nan, None)]
+    assert [levels.update(v) for v, _ in steps] == [want for _, want in steps]
+
+
+def test_a_reading_becomes_battery_state_fields():
+    pack = battery.Battery(model(), tau_s=0.0)
+    fields, level = pack.update(11.1, -1.5, 0.0)
+    assert fields["percentage"] == pytest.approx(0.45)
+    assert fields["power_supply_status"] == battery.STATUS_DISCHARGING
+    assert fields["design_capacity"] == 5.2
+    assert len(fields["cell_voltage"]) == 3 and all(math.isnan(v) for v in fields["cell_voltage"])
+    assert level is None
+    _, level = pack.update(10.2, -1.5, 1.0)
+    assert level == battery.LOW
+
+
+def test_the_fields_fill_a_battery_state():
+    msgs = pytest.importorskip("sensor_msgs.msg")
+    fields, _ = battery.Battery(model()).update(11.4, -2.0, 0.0)
+    msg = msgs.BatteryState(**fields)
+    assert msg.power_supply_technology == msgs.BatteryState.POWER_SUPPLY_TECHNOLOGY_LION
+    assert msgs.BatteryState.POWER_SUPPLY_STATUS_DISCHARGING == battery.STATUS_DISCHARGING
+    assert msgs.BatteryState.POWER_SUPPLY_HEALTH_OVERVOLTAGE == battery.HEALTH_OVERVOLTAGE
+    assert msgs.BatteryState.POWER_SUPPLY_HEALTH_DEAD == battery.HEALTH_DEAD
+
+
+# --- the link, with a fake ESP32 over UDP on localhost --------------------------
+
+def test_base_turns_frames_into_events_and_counts_bad_ones():
+    base = link.Base()
+    event, good = base.feed(protocol.encode(protocol.WHEEL_STATE, 0, *range(8))[:-1])
+    assert good and event == ("wheels", [0.0, 1.0, 2.0, 3.0], [4.0, 5.0, 6.0, 7.0])
+    event, good = base.feed(protocol.encode(protocol.BATTERY, 3, 12.0, -1.0)[:-1])
+    assert good and event == ("battery", 12.0, -1.0)
+    assert base.counter.lost == 2
+    assert base.feed(b"\x05\x01")[1] is False
+    assert base.feed(protocol.encode(protocol.WHEEL_CMD, 4, 1.0, 1.0)[:-1]) == (None, False)
+    assert base.bad == 2 and "only goes to the ESP32" in base.last_error
+
+
+def test_wheel_commands_count_their_seq_and_wrap():
+    base = link.Base()
+    base.seq = 65535
+    assert protocol.decode(base.wheel_command(1.0, 2.0)[:-1]) == (protocol.WHEEL_CMD, 65535, (1.0, 2.0))
+    assert protocol.decode(base.wheel_command(0.0, 0.0)[:-1])[1] == 0
+
+
+def read_until(udp, count, timeout_s=2.0):
+    frames, end = [], time.monotonic() + timeout_s
+    while len(frames) < count and time.monotonic() < end:
+        frames += udp.read()
+        time.sleep(0.005)
+    return frames
+
+
+def test_udp_answers_the_esp32_that_sent_the_last_good_frame():
+    pi = link.UdpLink(port=0, host="127.0.0.1")
+    esp32 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    esp32.bind(("127.0.0.1", 0))
+    esp32.settimeout(2.0)
+    try:
+        base = link.Base()
+        assert pi.write(base.wheel_command(1.0, 1.0)) is False   # nobody to send to yet
+        # Two frames in one datagram, then one more.
+        esp32.sendto(protocol.encode(protocol.BATTERY, 0, 12.1, -0.4) + protocol.encode(protocol.WHEEL_STATE, 1, *[0.0] * 8), pi.address)
+        esp32.sendto(protocol.encode(protocol.BATTERY, 2, 12.0, -0.4)[:-1], pi.address)   # the 0x00 is optional at a datagram's end
+        frames = read_until(pi, 3)
+        assert [base.feed(f)[0][0] for f, _ in frames] == ["battery", "wheels", "battery"]
+        assert pi.answer(frames[-1][1], 0.0) is True
+        assert pi.answer(frames[-1][1], 0.1) is False
+        assert pi.write(base.wheel_command(2.0, -2.0)) is True
+        data, _ = esp32.recvfrom(64)
+        assert protocol.decode(data[:-1]) == (protocol.WHEEL_CMD, 1, (2.0, -2.0))
+    finally:
+        esp32.close()
+        pi.close()
+
+
+def test_udp_keeps_its_esp32_until_it_goes_quiet():
+    pi = link.UdpLink(port=0, host="127.0.0.1", hold_s=1.0)
+    try:
+        esp32, other = ("127.0.0.1", 5001), ("127.0.0.1", 5002)
+        assert pi.accepts(esp32, 0.0)
+        pi.answer(esp32, 0.0)
+        assert pi.accepts(esp32, 0.5) and not pi.accepts(other, 0.5)
+        pi.answer(esp32, 0.9)
+        assert not pi.accepts(other, 1.9)   # 1.0 s after the last frame, not yet quiet
+        assert pi.accepts(other, 1.91)
+        assert pi.answer(other, 1.91) is True and pi.peer == other
+    finally:
+        pi.close()
+
+
+def test_the_fake_esp32_sends_both_frames_and_reads_commands():
+    pi = link.UdpLink(port=0, host="127.0.0.1")
+    fake = fake_esp32.FakeEsp32(port=pi.address[1])
+    try:
+        fake.step(0.05)
+        base = link.Base()
+        frames = read_until(pi, 2)
+        events = [base.feed(f)[0] for f, _ in frames]
+        assert events[0] == ("wheels", [pytest.approx(0.05)] * 4, [1.0] * 4)
+        assert events[1] == ("battery", pytest.approx(11.4), pytest.approx(-0.8))
+        pi.answer(frames[0][1], 0.0)
+        pi.write(base.wheel_command(3.0, -3.0))
+        end = time.monotonic() + 2.0
+        commands = []
+        while not commands and time.monotonic() < end:
+            commands = fake.commands()
+            time.sleep(0.005)
+        assert commands == [(0, 3.0, -3.0)]
+    finally:
+        fake.close()
+        pi.close()
+
+
+def test_open_link_refuses_an_unknown_transport():
+    with pytest.raises(ValueError, match="transport must be one of"):
+        link.open_link("can")
+
+
+# --- config and launch -------------------------------------------------------------
+
+def test_the_config_names_the_node_for_any_namespace_and_a_known_transport():
+    config = yaml.safe_load((PACKAGE / "config" / "base.yaml").read_text(encoding="utf-8"))
+    params = config["/**/base_bridge"]["ros__parameters"]
+    assert params["transport"] in link.TRANSPORTS
+    assert (params["device"], params["baud"], params["port"]) == (link.DEFAULT_DEVICE, link.DEFAULT_BAUD, link.DEFAULT_PORT)
+    assert params["cmd_max_age_s"] == drive.DEFAULT_MAX_AGE_S
+
+
+def test_the_bridge_reads_every_parameter_in_the_config():
+    config = yaml.safe_load((PACKAGE / "config" / "base.yaml").read_text(encoding="utf-8"))
+    script = (PACKAGE / "scripts" / "base_bridge").read_text(encoding="utf-8")
+    declared = set(re.findall(r'value\("(\w+)"', script))
+    assert set(config["/**/base_bridge"]["ros__parameters"]) <= declared

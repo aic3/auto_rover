@@ -10,7 +10,8 @@ map:= and map_pose:= to localize in a saved map instead of building one
 (navigation.launch.py, ADR 0010).
 record:=true records the run to MCAP (record.launch.py), and foxglove:=true
 starts foxglove_bridge on port 8765 for Foxglove's live view
-(foxglove/README.md). Drivers and voice are added
+(foxglove/README.md). base:=udp or base:=serial starts base_bridge, the
+link to the ESP32 (twinrover_base, ADR 0011). Drivers and voice are added
 per iteration (see docs/iterations.md).
 """
 
@@ -18,7 +19,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -39,6 +40,10 @@ def _launch(context):
     profile_path, profile, namespace = launch_args.profile(context)
     environment = profile["environment"]
     forward = launch_args.forward(context, profile_path, namespace)
+    base = LaunchConfiguration("base").perform(context)
+    if base != "none" and launch_args.flag(context, "joint_state_publisher"):
+        # Both would publish joint_states, and robot_state_publisher would jump between them.
+        raise ValueError(f"base:={base} publishes joint_states from the ESP32, so leave joint_state_publisher:=false")
 
     description = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
@@ -110,6 +115,11 @@ def _launch(context):
                 get_package_share_directory("twinrover_fleet"), "launch", "member.launch.py")),
             launch_arguments=forward.items(),
         ))
+    if base != "none":
+        actions.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(get_package_share_directory("twinrover_base"), "launch", "base.launch.py")),
+            launch_arguments={**forward, "transport": base}.items(),
+        ))
     if launch_args.flag(context, "record"):
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(get_package_share_directory(PACKAGE), "launch", "record.launch.py")),
@@ -132,6 +142,8 @@ def generate_launch_description():
         *launch_args.declare(),
         launch_args.declare_flag("joint_state_publisher", "false",
                                  "true only when no firmware or sim publishes joint_states"),
+        DeclareLaunchArgument("base", default_value="none", choices=["none", "udp", "serial"],
+                              description="udp or serial to start the ESP32 link (twinrover_base), none in the sim"),
         launch_args.declare_flag("navigation", "false", "true to start slam_toolbox and Nav2 (needs a lidar in the profile)"),
         *declare_map(),
         launch_args.declare_flag("rviz", "false", "Open RViz showing the rover's model and TF"),

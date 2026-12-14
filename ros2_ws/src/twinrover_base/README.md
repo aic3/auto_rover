@@ -1,0 +1,32 @@
+# twinrover_base
+
+The Pi's end of the link to the ESP32 for iteration 1 ([ADR 0011](../../../docs/adr/0011-own-protocol-for-the-esp32-link.md)). The ESP32 and this package talk with our own framed protocol, over USB serial or Wi-Fi UDP, which [docs/base-protocol.md](../../../docs/base-protocol.md) describes. We don't use micro-ROS, because its agent only speaks Fast DDS and the rover runs on `rmw_zenoh_cpp`.
+
+| Node | Reads | Publishes | Sends to the ESP32 |
+| --- | --- | --- | --- |
+| `base_bridge` | `cmd_vel`, and the ESP32's `WHEEL_STATE` and `BATTERY` frames | `joint_states` with the URDF's four wheel joints, and `battery` | `WHEEL_CMD`, the left and right wheel speeds in rad/s |
+
+## Running it
+
+Bringup starts it with `base:=`. Leave out `joint_state_publisher:=true`, since the ESP32 publishes the wheels, and bringup refuses the two together.
+
+```bash
+ros2 launch twinrover_bringup bringup.launch.py base:=udp      # the ESP32 on Wi-Fi sends to port 8888
+ros2 launch twinrover_bringup bringup.launch.py base:=serial   # the ESP32 on USB, /dev/ttyACM0
+ros2 launch twinrover_base base.launch.py transport:=serial device:=/dev/ttyUSB0   # on its own, with another device
+```
+
+In iteration 1 the chassis has no Pi yet, so the ESP32 sends over Wi-Fi to the PC that runs bringup, with the `variants/chassis.yaml` profile. Point the firmware at that PC's address. The PC talks to the first address that sends it a good frame and keeps it until that address has been silent for `link_timeout_s` (1 s), so it needs no address for the ESP32, and a second sender can't take over while the ESP32 is live. It logs frames it ignored from another sender. The serial user needs to be in the `dialout` group to open the port.
+
+The settings are in `config/base.yaml`: the transport, device, baud rate and port, the stale-command limit `cmd_max_age_s` (0.3 s, proposed in ADR 0007), how long a silent link waits before a warning (1 s), and the battery smoothing (10 s). All of them are proposed until the rover drives.
+
+## What it does with each message
+
+- **Commands.** Each `cmd_vel` gets the ADR 0007 stale-command rule on the ROS clock. A command more than 0.3 s old, or more than 0.1 s in the future, is dropped with a warning. A zero stamp counts as now. The rest go through the same skid-steer math as the Unity drive twin, with the profile's `track`, `wheel_radius`, `max_speed`, `max_yaw_rate` and `max_wheel_speed`, so a turn faster than the wheels can go slows down and keeps its radius. The ESP32's watchdog stops the motors when commands stop coming. When `base_bridge` stops, it sends one last stop command.
+- **Wheels.** `WHEEL_STATE` becomes `joint_states`, stamped when it arrives. robot_state_publisher reads it to move the wheel frames.
+- **Battery.** `BATTERY` carries the INA219's pack voltage and current. We smooth the voltage over 10 s, divide it by `power.battery.cells`, and look up the charge on `power.battery.cell_curve`. `battery` then has the voltage, the current, the charge as `percentage` (0 to 1), charging or discharging from the sign of the current, and the health: overvoltage above the curve's top plus 0.05 V, dead below its bottom. The node logs a warning when a cell drops below `cell_low_v` (3.50 V) and an error below `cell_critical_v` (3.30 V). Coming back up takes 0.05 V more, so it doesn't flap. The voltage sags while the motors pull current, so the charge reads low on a drive. The curve and both levels are proposed until iteration 1 measures the pack.
+- **Bad frames.** A frame with a bad CRC, a wrong length, an unknown type or another protocol version is counted and logged at most once a second, and the node keeps going. Gaps in the sequence numbers count as lost frames, and the node logs how many it lost, at most once a second.
+
+## Tests
+
+`test/test_base.py` runs without ROS: the protocol against the doc's tables and a hand-built frame, the stale-command rule, the skid-steer numbers from Unity's `DriveTests`, the battery model, and the link over UDP on localhost with a fake ESP32. The joint names are checked against the URDF and the Unity twin. The python-tests CI job and `colcon test` run it. In CI, `scripts/smoke_bringup.sh variants/chassis.yaml --base` also starts bringup with `base:=udp` beside `twinrover_base.fake_esp32`. It checks that `joint_states` and `battery` come from the fake ESP32's frames, that the smoke test's teleop commands reach it as `WHEEL_CMD` frames, and that bringup refuses `joint_state_publisher:=true` with `base:=udp`.

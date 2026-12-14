@@ -35,6 +35,52 @@
     "max_yaw_rate": 2.0,
     "max_wheel_speed": 0.65
   },
+  "power": {
+    "battery": {
+      "cells": 3,
+      "capacity_ah": 5.2,
+      "cell_curve": [
+        [
+          3.0,
+          0
+        ],
+        [
+          3.45,
+          10
+        ],
+        [
+          3.6,
+          25
+        ],
+        [
+          3.7,
+          45
+        ],
+        [
+          3.8,
+          60
+        ],
+        [
+          3.9,
+          72
+        ],
+        [
+          4.0,
+          84
+        ],
+        [
+          4.1,
+          94
+        ],
+        [
+          4.2,
+          100
+        ]
+      ],
+      "cell_low_v": 3.5,
+      "cell_critical_v": 3.3
+    }
+  },
   "materials": {
     "rigid": "PLA",
     "flexible": "PLA",
