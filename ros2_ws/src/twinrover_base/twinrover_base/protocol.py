@@ -18,14 +18,26 @@ VERSION = 1
 # ESP32 to Pi.
 WHEEL_STATE = 0x01   # 4 x f32 position (rad), 4 x f32 velocity (rad/s), in WHEEL_JOINTS order
 BATTERY = 0x02       # f32 voltage (V), f32 current (A, negative while discharging)
+IMU = 0x03           # f32 quaternion x, y, z, w, then 3 x f32 angular velocity (rad/s), 3 x f32 specific force (m/s^2)
+STATUS = 0x04        # u8 flags, STATUS_* below
 # Pi to ESP32.
 WHEEL_CMD = 0x81     # f32 left, f32 right wheel speed (rad/s, forward positive)
+
+# STATUS flags. A reader ignores bits it doesn't know.
+BUMPER_LEFT = 0x01
+BUMPER_RIGHT = 0x02
+E_STOP_BUTTON = 0x04
+E_STOP_RC = 0x08
+BUMPERS = BUMPER_LEFT | BUMPER_RIGHT
+E_STOPS = E_STOP_BUTTON | E_STOP_RC
 
 WHEEL_JOINTS = ("front_left_wheel_joint", "front_right_wheel_joint", "rear_left_wheel_joint", "rear_right_wheel_joint")
 
 BODIES = {
     WHEEL_STATE: struct.Struct("<8f"),
     BATTERY: struct.Struct("<2f"),
+    IMU: struct.Struct("<10f"),
+    STATUS: struct.Struct("<B"),
     WHEEL_CMD: struct.Struct("<2f"),
 }
 HEADER = struct.Struct("<BBH")

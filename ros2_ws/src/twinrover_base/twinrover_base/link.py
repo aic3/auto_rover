@@ -99,12 +99,23 @@ def open_link(transport, device=DEFAULT_DEVICE, baud=DEFAULT_BAUD, port=DEFAULT_
     raise ValueError(f"transport must be one of {TRANSPORTS}, got {transport!r}")
 
 
+def restarted(new_peer, last_frame_s, now_s, timeout_s):
+    """True if a good frame at now_s should start the ESP32's counts over.
+
+    That's a new UDP address, or a frame after timeout_s of silence: an ESP32
+    that restarts on the same port, or on serial, comes back after a gap.
+    """
+    return new_peer or (last_frame_s is not None and now_s - last_frame_s > timeout_s)
+
+
 class Base:
     """The rover side of the link: decodes the ESP32's frames and encodes wheel commands.
 
-    feed() turns frames into ("wheels", positions, velocities) and ("battery",
-    voltage, current) events. Bad frames are counted, never raised, since a
-    noisy cable shouldn't stop the node.
+    feed() turns frames into ("wheels", positions, velocities, lost), ("battery",
+    voltage, current), ("imu", quaternion, angular velocity, specific force)
+    and ("status", bumper, e_stop) events. lost is how many frames of any type
+    the seq numbers say went missing since the last WHEEL_STATE. Bad frames are
+    counted, never raised, since a noisy cable shouldn't stop the node.
     """
 
     def __init__(self):
@@ -113,6 +124,12 @@ class Base:
         self.bad = 0
         self.last_error = None
         self.counter = protocol.SeqCounter()
+        self.lost_at_wheels = 0
+
+    def restart(self):
+        """Start the seq count over, as after the ESP32 restarts."""
+        self.counter = protocol.SeqCounter()
+        self.lost_at_wheels = 0
 
     def feed(self, frame):
         """(event or None, good) for one frame."""
@@ -125,9 +142,15 @@ class Base:
         self.received += 1
         self.counter.see(seq)
         if kind == protocol.WHEEL_STATE:
-            return ("wheels", list(values[:4]), list(values[4:])), True
+            lost, self.lost_at_wheels = self.counter.lost - self.lost_at_wheels, self.counter.lost
+            return ("wheels", list(values[:4]), list(values[4:]), lost), True
         if kind == protocol.BATTERY:
             return ("battery", values[0], values[1]), True
+        if kind == protocol.IMU:
+            return ("imu", values[:4], values[4:7], values[7:]), True
+        if kind == protocol.STATUS:
+            flags = values[0]
+            return ("status", bool(flags & protocol.BUMPERS), bool(flags & protocol.E_STOPS)), True
         # A Pi-to-ESP32 type coming back means a loop or a mixed-up cable.
         self.bad += 1
         self.last_error = f"frame type 0x{kind:02x} only goes to the ESP32"

@@ -2,9 +2,10 @@
 
     python3 -m twinrover_base.fake_esp32 --port 8888 --seconds 60
 
-It sends WHEEL_STATE and BATTERY frames to the Pi's port at --rate_hz, with
-the wheels turning at 1 rad/s and the pack at 11.4 V, and prints one line
-for each WHEEL_CMD that comes back, so a test can see the commands arrive.
+It sends WHEEL_STATE, BATTERY, IMU and STATUS frames to the Pi's port at
+--rate_hz: the wheels turning at 1 rad/s, the pack at 11.4 V, the IMU level
+and still, and no bumper or e-stop. It prints one line for each WHEEL_CMD
+that comes back, so a test can see the commands arrive.
 """
 
 import argparse
@@ -17,6 +18,7 @@ from twinrover_base import protocol
 VOLTAGE_V = 11.4    # 3.8 V a cell, 60 % on the proposed curve
 CURRENT_A = -0.8    # discharging
 WHEEL_RATE = 1.0    # rad/s
+GRAVITY = 9.81      # m/s^2, the specific force a level IMU at rest reads on z
 
 
 class FakeEsp32:
@@ -36,6 +38,8 @@ class FakeEsp32:
         self.angle += WHEEL_RATE * dt
         self.send(protocol.WHEEL_STATE, *[self.angle] * 4, *[WHEEL_RATE] * 4)
         self.send(protocol.BATTERY, VOLTAGE_V, CURRENT_A)
+        self.send(protocol.IMU, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, GRAVITY)
+        self.send(protocol.STATUS, 0)
 
     def commands(self):
         """[(seq, left, right)] for every WHEEL_CMD waiting."""

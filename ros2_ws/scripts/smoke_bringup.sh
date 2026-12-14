@@ -18,8 +18,10 @@
 #
 # --base launches with base:=udp instead of joint_state_publisher, with a
 # fake ESP32 (twinrover_base.fake_esp32) sending frames to UDP port 8888. It
-# checks that base_bridge publishes joint_states and battery from them, that
-# commands reach the fake ESP32 as WHEEL_CMD frames, and that bringup refuses
+# checks that base_bridge publishes joint_states, wheel/odom, battery,
+# imu/data, bumper and e_stop from them, that tilt_guard clears tilt_lock on
+# the fake's level IMU, that commands with an old stamp are dropped and fresh
+# ones reach the fake ESP32 as WHEEL_CMD frames, and that bringup refuses
 # base:=udp with joint_state_publisher:=true.
 #
 # The namespace comes from the profile. CI runs this against every buildable
@@ -139,8 +141,9 @@ checks=(
   "/$namespace/ekf_filter_node|active"
   "/$namespace/collision_monitor|active"
   # The tilt guard publishes tilt_lock and twist_mux's tilt lock reads it.
-  # With no IMU running here, the lock is on, which blocks Nav2 but not the
-  # teleop command the header check below sends. The value is checked below.
+  # With no IMU running here, the lock is on (off with --base, whose fake IMU
+  # is level), which blocks Nav2 but not the teleop command the header check
+  # below sends. The value is checked below.
   "/$namespace/tilt_lock|publisher"
   "/$namespace/tilt_lock|subscriber"
 )
@@ -177,6 +180,10 @@ if [ "$base" = true ]; then
   # frames, and reads cmd_vel from the collision monitor.
   checks+=(
     "/$namespace/battery|publisher"
+    "/$namespace/wheel/odom|publisher"
+    "/$namespace/imu/data|publisher"
+    "/$namespace/bumper|publisher"
+    "/$namespace/e_stop|publisher"
     "/$namespace/cmd_vel|subscriber"
   )
 fi
@@ -238,16 +245,24 @@ echo "ok  $profile: TF only on /$namespace/tf and /$namespace/tf_static"
 
 # With no IMU, the tilt guard must say the lock is on. A publisher alone isn't
 # enough: in the PR 135 review, a guard that crashed every time it logged the
-# lock passed the publisher check while it respawned.
-tilt="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/tilt_lock" --field data 2>/dev/null || true)"
-if ! grep -qx 'True\|true' <<<"$tilt"; then
-  echo "FAIL  $profile: tilt_lock should be true with no IMU, got '${tilt}'" >&2
+# lock passed the publisher check while it respawned. With --base, the fake
+# ESP32's IMU is level and still, so the lock must be off.
+want_tilt=True
+[ "$base" = false ] || want_tilt=False
+tilt=""
+for _ in $(seq 5); do
+  tilt="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/tilt_lock" --field data 2>/dev/null | head -1 || true)"
+  grep -qix "$want_tilt" <<<"$tilt" && break
+  sleep 1
+done
+if ! grep -qix "$want_tilt" <<<"$tilt"; then
+  echo "FAIL  $profile: tilt_lock should be $want_tilt, got '${tilt}'" >&2
   echo "--- launch log ---" >&2; cat "$log" >&2
   exit 1
 fi
 grep -q "tilt_guard.*Traceback\|tilt_guard.*Error" "$log" &&
   { echo "FAIL  $profile: tilt_guard crashed" >&2; grep -A20 "tilt_guard" "$log" | head -60 >&2; exit 1; }
-echo "ok  $profile: tilt_lock is on with no IMU"
+echo "ok  $profile: tilt_lock is $want_tilt"
 
 # A command's header must reach cmd_vel unchanged (ADR 0007): twist_mux and
 # the collision monitor pass it through, and the base checks the stamp's age.
@@ -270,12 +285,18 @@ echo "ok  $profile: a command's header reaches cmd_vel unchanged"
 
 if [ "$base" = true ]; then
   # The fake ESP32 sends 11.4 V, which is 60 % on the proposed curve, and
-  # names no joints, so both values show base_bridge filled them in.
+  # names no joints or frames, so these values show base_bridge filled them in.
+  # Its wheels turn forward at 1 rad/s, 0.05 m/s at the rim.
   percentage="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/battery" --field percentage 2>/dev/null || true)"
   joints="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/joint_states" --field name 2>/dev/null || true)"
-  if ! python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - 0.6) < 0.01 else 1)" "$(head -1 <<<"$percentage")" 2>/dev/null ||
-     ! grep -q "front_left_wheel_joint" <<<"$joints"; then
-    echo "FAIL  $profile: base_bridge should publish battery at 0.6 and the wheel joints, got '${percentage}' and '${joints}'" >&2
+  speed="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/wheel/odom" --field twist.twist.linear.x 2>/dev/null || true)"
+  imu_frame="$(timeout -k 2 20 ros2 topic echo --once --qos-reliability best_effort "/$namespace/imu/data" --field header.frame_id 2>/dev/null || true)"
+  e_stop="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/e_stop" --field data 2>/dev/null || true)"
+  near() { python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - float(sys.argv[2])) < 0.01 else 1)" "$(head -1 <<<"$1")" "$2" 2>/dev/null; }
+  if ! near "$percentage" 0.6 || ! grep -q "front_left_wheel_joint" <<<"$joints" || ! near "$speed" 0.05 ||
+     ! grep -qx "imu_link" <<<"$(head -1 <<<"$imu_frame")" || ! grep -qix "false" <<<"$(head -1 <<<"$e_stop")"; then
+    echo "FAIL  $profile: base_bridge should publish battery at 0.6, the wheel joints, wheel/odom at 0.05 m/s," \
+      "imu/data in imu_link and e_stop false, got '${percentage}', '${joints}', '${speed}', '${imu_frame}' and '${e_stop}'" >&2
     echo "--- fake ESP32 ---" >&2; cat "$fake_log" >&2
     echo "--- launch log ---" >&2; cat "$log" >&2
     exit 1
@@ -293,7 +314,14 @@ if [ "$base" = true ]; then
     echo "--- launch log ---" >&2; cat "$log" >&2
     exit 1
   fi
-  echo "ok  $profile: base_bridge publishes the fake ESP32's battery and wheels, and sends it $(grep -c '^WHEEL_CMD ' "$fake_log") wheel commands"
+  # The header check's 30 commands, stamped sec: 4242, must have been dropped (PR 150 review, F5).
+  if ! grep -Eq "base_bridge.*dropped a cmd_vel [0-9.]+ s old" "$log"; then
+    echo "FAIL  $profile: base_bridge should drop the commands stamped 4242 as too old" >&2
+    echo "--- launch log ---" >&2; cat "$log" >&2
+    exit 1
+  fi
+  echo "ok  $profile: base_bridge publishes the fake ESP32's battery, wheels, odometry, IMU and e-stop," \
+    "drops old commands, and sends it $(grep -c '^WHEEL_CMD ' "$fake_log") wheel commands"
   # Both would publish joint_states, so bringup must refuse the pair before
   # it starts anything.
   refused="$(timeout -k 2 60 ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" base:=udp \
