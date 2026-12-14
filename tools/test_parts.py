@@ -22,6 +22,7 @@ MAX_HEIGHT = 210.0
 # Each part's source and the pieces it draws (its `piece` values). A part with
 # one piece has None. Add a new part here: a test fails until you do.
 PIECES = {
+    "P02_lid_deck/src/P02_lid_deck.scad": [None],
     "P01_tub/src/P01_tub.scad": [None],
     "P04_motor_pod/src/P04_motor_pod.scad": [None],
     "P05_hub/src/P05_hub.scad": ["hub", "ring"],

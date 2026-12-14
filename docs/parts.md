@@ -15,7 +15,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | ID | Part | Material | Qty | Joints | Rev | Since | Print note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | P01 | Electronics tub, 190 × 160 × 50 mm | ASA | 1 | A B C H | rA | It 1 | Open side up; no supports. rA has the pod slots and the lid and floor inserts. Gland bosses, P12 pockets and bumper slots come with those parts |
-| P02 | Lid deck with M3 grid | ASA | 1 | A E F J | rA | It 1 | Gasket groove down; latch bosses and mast socket up |
+| P02 | Lid deck with M3 grid | ASA | 1 | A E F J | rA | It 1 | Top face down; no supports. rA has joint A's holes, the grid and a cable slot. Mast socket, latch bosses and gasket groove come with those parts |
 | P03 | Lid gasket | TPU 95A | 1 | A | rA | It 7 | Flat, 100% infill |
 | P04 | Motor pod, nests in hub | ASA | 4 | C K | rA | It 1 | Flange down, nose up; no supports. Fender slot not drawn yet |
 | P05 | Dished wheel hub + side ring | ASA | 4 | D | rB | It 1 | Dish up; ream D-bore; set-screw insert |
@@ -52,5 +52,5 @@ Screws only clamp: ribs, keys and slots carry the load, so plastic threads never
 | F | P09 mast ↔ P02 lid, through P07 collar | Key tab fixes lidar zero to the URDF; collar never touches the mast | 3 × M3 × 12; 4 × M2.5 for the lidar |
 | G | P10 hood ↔ P09 mast | Three slim pillars snap in; their scan angles are masked | none |
 | H | P11 bumper ↔ P01 tub | Flexure tabs in slots press sealed microswitches. TPU or PLA tabs fit the same slots | 2 microswitches |
-| J | P14–P17 ↔ P02 lid grid | Common base pattern on the 10 mm M3 grid | M3 + captive nuts |
+| J | P14–P17 ↔ P02 lid grid | Common base pattern on the 10 mm M3 grid, with captive nut pockets under the lid. Drawn in `cad/joints/joint_J.scad` | M3 + captive nuts |
 | K | P08 fender ↔ P04 pod | Snap arm into pod slot; keeps tire clearance constant | none |
