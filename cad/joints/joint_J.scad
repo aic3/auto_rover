@@ -13,9 +13,10 @@
 
 GRID_PITCH = 10;
 // An add-on's screw may stand at most this far below the lid's underside.
-// The pods' flanges stop 4 mm under the lid, below the grid points from
-// x = 50 to 80 mm at y = +-70 mm.
+// The pods' flanges stop 4 mm under the lid, below the 16 grid points at
+// |x| = 50 to 80 mm and y = +-70 mm.
 GRID_SCREW_BELOW_MAX = 3;
+assert(GRID_SCREW_BELOW_MAX <= TUB_TOP_V - FLANGE_TOP_V - 1, "an add-on's screw could reach a pod's flange");
 GRID_EDGE = 8;               // no grid point closer than this to the lid's edge
 GRID_SCREW_CLEAR = 8;        // or to a lid screw's center
 NUT_AF = 5.5;                // M3 nut, ISO 4032: 5.5 mm across the flats, 2.4 mm thick
@@ -40,4 +41,4 @@ GRID_POINTS = [
 ];
 
 assert(NUT_POCKET_DEPTH <= lid_thickness - 1, "the nut pockets leave less than 1 mm of lid");
-assert(GRID_PITCH - NUT_POCKET_AF / cos(30) >= 3, "the nut pockets are too close together");
+assert(GRID_PITCH - (NUT_POCKET_AF + hole_offset) / cos(30) >= 3, "the nut pockets are too close together");

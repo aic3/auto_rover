@@ -8,7 +8,7 @@ A flat plate the size of the tub's top, 190 × 160 mm with 4 mm corner radii, an
 - **M3 grid (joint J).** 248 M3 holes on a 10 mm grid, each with a hex pocket for a captive M3 nut underneath. Add-ons such as the P17 e-stop screw down into the nuts. The grid leaves out points within 8 mm of the lid's edge or a lid screw, and around the cable slot.
 - **Cable slot.** A 30 × 10 mm slot, 60 mm behind center, lets the add-ons' cables into the tub.
 
-Push the nuts into their pockets before you fit the lid. A drop of glue keeps the ones you use from falling out. An add-on's screw may stand at most 3 mm below the lid's underside. The pods' flanges stop 4 mm under the lid, below the grid points from x = 50 to 80 mm at y = ±70 mm.
+Push the nuts into their pockets before you fit the lid. A drop of glue keeps the ones you use from falling out. An add-on's screw may stand at most 3 mm below the lid's underside. The pods' flanges stop 4 mm under the lid, below the 16 grid points at |x| = 50 to 80 mm and y = ±70 mm. `joint_J.scad` checks that 3 mm still clears them.
 
 | | |
 | --- | --- |

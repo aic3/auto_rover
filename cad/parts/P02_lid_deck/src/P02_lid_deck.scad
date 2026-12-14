@@ -23,12 +23,6 @@ include <../../../joints/joint_J.scad>
 
 $fn = 32;
 
-CORNER_R = 4;                // matches the tub's outer corners
-
-module footprint() {
-    offset(r = CORNER_R) offset(delta = -CORNER_R) square([tub[0], tub[1]], center = true);
-}
-
 module stadium(size) {
     hull() for (sx = [-1, 1]) translate([sx * (size[0] - size[1]) / 2, 0]) circle(d = size[1]);
 }
@@ -36,7 +30,7 @@ module stadium(size) {
 // As fitted: the underside at z = 0, the top at z = lid_thickness.
 module lid() {
     difference() {
-        linear_extrude(lid_thickness) footprint();
+        linear_extrude(lid_thickness) tub_footprint();
         // Joint A: clearance holes for the M3 x 12 screws into the tub's inserts.
         for (s = LID_SCREWS) translate([s[0], s[1], -1]) cylinder(d = M3_CLEAR + hole_offset, h = lid_thickness + 2);
         // Joint J: the grid's holes, and the captive nut pockets underneath.
