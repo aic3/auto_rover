@@ -3,15 +3,20 @@
 //
 // The pod is a sleeve around the gearmotor's gearbox. Its nose nests inside the
 // P05 hub, and its neck passes through a U-shaped slot in the tub's side wall,
-// open at the bottom. The slot's sides carry the wheel's load and the motor's
-// torque. A flange inside the tub covers the slot, and four countersunk M3
-// screws go through the wall from outside into heat-set inserts in the flange.
-// The screws only clamp.
+// open at the bottom. The slot's sides carry the motor's torque, and its round
+// top carries the wheel's load, since the ground pushes the wheel up. A flange
+// inside the tub covers the slot, and four countersunk M3 screws go through the
+// wall from outside into heat-set inserts in the flange. The screws only clamp.
+// They carry a load only while you hold the rover up by its body.
+//
+// The pod goes in from below, with its motor fastened in it. The tub's floor
+// has a notch under each pod, as wide as the flange, from the wall's inner face
+// to past the motor's encoder. The motor can hangs through it.
 //
 // Coordinates: z runs along the axle from the hub's outboard face (z = 0) in
 // toward the tub. v is up from the axle. x is along the rover, forward.
 //
-// Include the profile's params, cad/lib/fits.scad and cad/joints/joint_D.scad first.
+// Include the profile's params and cad/lib/fits.scad first.
 
 // The tub's side wall. Its outer face sits wheel_width/2 + 3 mm in from the
 // wheel's center plane, so the tire clears it by 3 mm.
@@ -44,21 +49,30 @@ module tub_slot_profile() {
 
 // The flange, against the wall's inner face. It stays above the tub's floor,
 // except where the neck passes through it.
-FLANGE_W = 42;               // along x. The front pods sit 70 mm ahead of center, so 21 mm puts the flange 2 mm short of the tub's 92 mm inner end
+FLANGE_W = 42;               // along x, centered on the axle
 FLANGE_T = 8;
 FLANGE_BOTTOM_V = TUB_BOTTOM_V + TUB_FLOOR;              // -7
 FLANGE_TOP_V = 36;
 FLANGE_SCREWS = [[-14, 19], [14, 19], [-14, 31], [14, 31]]; // [x, v]: M3 x 8 countersunk, from outside the tub
+
+// The floor notch under one pod, in the floor's plane: x along the rover, and
+// z along the axle from the wall's inner face. FLOOR_NOTCH_END_Z is from the
+// hub's face, like every z here. P04 checks that the motor ends inside it.
+FLOOR_NOTCH_END_Z = 82;
+
+module floor_notch_profile() {
+    translate([-(FLANGE_W + latch_clearance) / 2, WALL_OUT_Z + TUB_WALL])
+        square([FLANGE_W + latch_clearance, FLOOR_NOTCH_END_Z - WALL_OUT_Z - TUB_WALL]);
+}
 
 module flange_profile() {
     translate([-FLANGE_W / 2, FLANGE_BOTTOM_V]) square([FLANGE_W, FLANGE_TOP_V - FLANGE_BOTTOM_V]);
     pod_profile();
 }
 
-// The pod has to clear what turns inside the hub: the side ring's bore and the
-// bosses for its screws.
-assert(norm([POD_R, POD_BOTTOM_V]) < RING_IN_R - 2 && norm([POD_R, POD_BOTTOM_V]) < RING_SCREW_R - RING_BOSS_D / 2 - 2,
-       "the pod rubs on the hub");
+// The front pods' flanges, wheelbase / 2 ahead of center, stay 1 mm clear of
+// the tub's front wall inside. The rear ones match.
+assert(wheelbase / 2 + FLANGE_W / 2 <= tub[0] / 2 - TUB_WALL - 1, "the flange hits the tub's end wall");
 assert(FLANGE_TOP_V < TUB_TOP_V - 2, "the flange is taller than the tub");
 for (s = FLANGE_SCREWS)
     assert(abs(s[0]) + insert_bore / 2 + 1.5 <= FLANGE_W / 2 && s[1] + insert_bore / 2 + 1.5 <= FLANGE_TOP_V

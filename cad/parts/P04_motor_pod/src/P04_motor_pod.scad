@@ -27,11 +27,24 @@ PLATE = LOCATOR_H;                                  // the locating boss fills t
 GEARBOX_FACE_Z = FRONT_Z + PLATE;                   // 18.5
 END_Z = WALL_OUT_Z + TUB_WALL + FLANGE_T;           // 50
 SHAFT_TIP_Z = GEARBOX_FACE_Z - SHAFT_PROJ;          // 6.4
-BORE_D = GEARBOX_D + latch_clearance;
+BORE_D = GEARBOX_D + hole_offset + latch_clearance;
 
 // The shaft has to reach past the set screw, which bears on its flat.
 assert(SHAFT_TIP_Z < SET_SCREW_Z - (M3_CLEAR + hole_offset) / 2 - 0.5,
        "the shaft is too short to reach the hub's set screw");
+// The pod has to clear what turns inside the hub: the side ring's bore and the
+// bosses for its screws.
+assert(norm([POD_R, POD_BOTTOM_V]) < RING_IN_R - 2 && norm([POD_R, POD_BOTTOM_V]) < RING_SCREW_R - RING_BOSS_D / 2 - 2,
+       "the pod rubs on the hub");
+// The side ring's screw heads turn in the gap between the tire and the tub wall.
+assert(TIRE_W + RING_SCREW_HEAD + 1 <= WALL_OUT_Z, "the side ring's screw heads rub the tub wall");
+// At least 2 mm of wall around the gearbox, below and at the sides.
+MIN_WALL = 2;
+assert(-POD_BOTTOM_V - BORE_D / 2 >= MIN_WALL && POD_R - BORE_D / 2 >= MIN_WALL, "the pod's wall around the gearbox is too thin");
+// The motor and its encoder hang through the tub's floor notch.
+assert(GEARBOX_FACE_Z + GEARBOX_L + MOTOR_L + ENCODER_L + 1 <= FLOOR_NOTCH_END_Z, "the motor is longer than the floor notch");
+assert(MOTOR_D + 1 <= FLANGE_W, "the motor can is wider than the floor notch");
+
 // The front plate's screws go at most FACE_SCREW_DEPTH into the gearbox.
 FACE_SCREW_L = 6;
 assert(FACE_SCREW_L - PLATE <= FACE_SCREW_DEPTH, "the face screws bottom out in the gearbox");

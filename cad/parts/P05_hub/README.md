@@ -8,7 +8,7 @@ The hub is a cup. Its face flange sits in the tire's outboard counterbore, its r
 | --- | --- |
 | Size | Hub Ø 89.9 × 33 mm, side ring Ø 91.9 × 3 mm (STL bounding boxes) |
 | Print | Hub face down (dish up), ring flat. No supports. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
-| Hardware per wheel | 1 M3 × 8 set screw, 3 × M3 × 8 screws, 4 M3 heat-set inserts |
+| Hardware per wheel | 1 M3 × 8 set screw, 3 × M3 × 8 button head screws for the side ring, 4 M3 heat-set inserts. The ring's screw heads turn 3 mm from the tub wall, so a 3 mm socket head would rub it |
 
 ## Export
 
