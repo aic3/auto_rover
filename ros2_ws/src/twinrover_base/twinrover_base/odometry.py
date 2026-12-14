@@ -7,13 +7,16 @@ through the step. The pose uses each angle's change since the last frame,
 so a late frame over Wi-Fi doesn't bend it. The twist comes from the wheel
 speeds the ESP32 measures.
 
-A wheel angle may wrap, so a change is only known up to whole turns. With
-no time step, we take the change nearest 0, which is right while each wheel
-turns less than half a turn between frames. After lost frames it can turn
-more: at v1's 13 rad/s top wheel speed, half a turn takes 0.24 s. So when
-the caller gives the time since the last frame, we take the change nearest
-what the two frames' wheel speeds predict, which stays right until the
-speed estimate is off by half a turn.
+A wheel angle may wrap, so a change is only known up to whole turns. We
+take the change nearest 0, which is right while each wheel turns less than
+half a turn between two frames the ESP32 sent in a row. After lost frames it
+can turn more: at v1's 13 rad/s top wheel speed, half a turn takes 0.24 s.
+So when the caller says frames were lost, or we skipped a bad one, we take
+the change nearest what the two frames' wheel speeds predict over the time
+between their arrivals. That stays right until the speed estimate is off by
+half a turn. We don't predict without a loss, because frames that were only
+delayed arrive together, and the first of them would get the whole delay as
+its time step.
 
 Skid-steer wheels slip sideways in a turn, so the yaw rate from the
 geometric track runs high (issue 112). The EKF reads only the forward speed
@@ -58,6 +61,8 @@ class WheelOdometry:
         self.x = self.y = self.yaw = 0.0
         self.last = None
         self.last_velocities = None
+        self.last_s = None
+        self.missed = False
 
     @classmethod
     def from_profile(cls, profile):
@@ -65,7 +70,8 @@ class WheelOdometry:
 
     def reset(self):
         """Forget the last angles, as after the ESP32 restarts. The pose carries on."""
-        self.last = None
+        self.last = self.last_s = None
+        self.missed = False
 
     def sides(self, values):
         """(left, right) rim values from four wheel values, each side the mean of its two wheels."""
@@ -73,25 +79,31 @@ class WheelOdometry:
         right = self.wheel_radius * (values[FRONT_RIGHT] + values[REAR_RIGHT]) / 2
         return left, right
 
-    def step(self, angles, velocities, dt=None):
+    def step(self, angles, velocities, now_s=None, lost=0):
         """(x, y, yaw, speed, yaw_rate) after one WHEEL_STATE, or None for the first, which only sets the baseline.
 
-        dt is the time since the last frame, in seconds, if known. A frame
-        with a NaN or infinite value is skipped, keeping the last angles.
+        now_s is when the frame arrived, in seconds, if known, and lost is
+        how many frames of any type the seq numbers say went missing since
+        the last WHEEL_STATE. A frame with a NaN or infinite value is
+        skipped, keeping the last angles, and counts as a lost frame.
         """
         if len(angles) != 4 or len(velocities) != 4:
             raise ValueError(f"expected 4 wheel angles and speeds, got {len(angles)} and {len(velocities)}")
         if not all(map(math.isfinite, (*angles, *velocities))):
+            self.missed = self.last is not None
             return None
-        if self.last is None:
-            self.last, self.last_velocities = list(angles), list(velocities)
+        previous, previous_velocities, previous_s = self.last, self.last_velocities, self.last_s
+        missed = self.missed or lost > 0
+        self.last, self.last_velocities, self.last_s = list(angles), list(velocities), now_s
+        self.missed = False
+        if previous is None:
             return None
-        if dt is not None and math.isfinite(dt) and dt > 0:
-            predicted = [(v0 + v1) / 2 * dt for v0, v1 in zip(self.last_velocities, velocities)]
+        dt = now_s - previous_s if missed and now_s is not None and previous_s is not None else 0.0
+        if math.isfinite(dt) and dt > 0:
+            predicted = [(v0 + v1) / 2 * dt for v0, v1 in zip(previous_velocities, velocities)]
         else:
             predicted = [0.0] * 4
-        change = [p + wrap(a - b - p) for a, b, p in zip(angles, self.last, predicted)]
-        self.last, self.last_velocities = list(angles), list(velocities)
+        change = [p + wrap(a - b - p) for a, b, p in zip(angles, previous, predicted)]
         left, right = self.sides(change)
         distance, turn = (left + right) / 2, (right - left) / self.track
         heading = self.yaw + turn / 2

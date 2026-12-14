@@ -111,10 +111,11 @@ def restarted(new_peer, last_frame_s, now_s, timeout_s):
 class Base:
     """The rover side of the link: decodes the ESP32's frames and encodes wheel commands.
 
-    feed() turns frames into ("wheels", positions, velocities), ("battery",
+    feed() turns frames into ("wheels", positions, velocities, lost), ("battery",
     voltage, current), ("imu", quaternion, angular velocity, specific force)
-    and ("status", bumper, e_stop) events. Bad frames are counted, never raised, since a
-    noisy cable shouldn't stop the node.
+    and ("status", bumper, e_stop) events. lost is how many frames of any type
+    the seq numbers say went missing since the last WHEEL_STATE. Bad frames are
+    counted, never raised, since a noisy cable shouldn't stop the node.
     """
 
     def __init__(self):
@@ -123,6 +124,12 @@ class Base:
         self.bad = 0
         self.last_error = None
         self.counter = protocol.SeqCounter()
+        self.lost_at_wheels = 0
+
+    def restart(self):
+        """Start the seq count over, as after the ESP32 restarts."""
+        self.counter = protocol.SeqCounter()
+        self.lost_at_wheels = 0
 
     def feed(self, frame):
         """(event or None, good) for one frame."""
@@ -135,7 +142,8 @@ class Base:
         self.received += 1
         self.counter.see(seq)
         if kind == protocol.WHEEL_STATE:
-            return ("wheels", list(values[:4]), list(values[4:])), True
+            lost, self.lost_at_wheels = self.counter.lost - self.lost_at_wheels, self.counter.lost
+            return ("wheels", list(values[:4]), list(values[4:]), lost), True
         if kind == protocol.BATTERY:
             return ("battery", values[0], values[1]), True
         if kind == protocol.IMU:

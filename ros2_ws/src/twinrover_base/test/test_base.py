@@ -280,7 +280,7 @@ def test_the_fields_fill_a_battery_state():
 def test_base_turns_frames_into_events_and_counts_bad_ones():
     base = link.Base()
     event, good = base.feed(protocol.encode(protocol.WHEEL_STATE, 0, *range(8))[:-1])
-    assert good and event == ("wheels", [0.0, 1.0, 2.0, 3.0], [4.0, 5.0, 6.0, 7.0])
+    assert good and event == ("wheels", [0.0, 1.0, 2.0, 3.0], [4.0, 5.0, 6.0, 7.0], 0)
     event, good = base.feed(protocol.encode(protocol.BATTERY, 3, 12.0, -1.0)[:-1])
     assert good and event == ("battery", 12.0, -1.0)
     assert base.counter.lost == 2
@@ -361,7 +361,7 @@ def test_the_fake_esp32_sends_both_frames_and_reads_commands():
         base = link.Base()
         frames = read_until(pi, 4)
         events = [base.feed(f)[0] for f, _ in frames]
-        assert events[0] == ("wheels", [pytest.approx(0.05)] * 4, [1.0] * 4)
+        assert events[0] == ("wheels", [pytest.approx(0.05)] * 4, [1.0] * 4, 0)
         assert events[1] == ("battery", pytest.approx(11.4), pytest.approx(-0.8))
         assert events[2] == ("imu", (0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0), pytest.approx((0.0, 0.0, 9.81)))
         assert events[3] == ("status", False, False)
@@ -437,16 +437,52 @@ def test_lost_frames_unwrap_around_the_measured_wheel_speed():
     blind.step([0.0] * 4, [13.0] * 4)
     assert blind.step(angles, [13.0] * 4)[0] < 0   # nearest 0, the change aliases backward
     odom = v1_odometry()
-    odom.step([0.0] * 4, [13.0] * 4)
-    x, _, _, speed, _ = odom.step(angles, [13.0] * 4, dt=0.30)
+    odom.step([0.0] * 4, [13.0] * 4, now_s=10.0)
+    x, _, _, speed, _ = odom.step(angles, [13.0] * 4, now_s=10.30, lost=14)
     assert x == pytest.approx(0.05 * turn) and speed == pytest.approx(0.65)
+
+
+def test_a_wheel_event_counts_the_frames_lost_since_the_last_one():
+    base = link.Base()
+    wheels = lambda seq: base.feed(protocol.encode(protocol.WHEEL_STATE, seq, *[0.0] * 8)[:-1])[0][3]
+    assert wheels(0) == 0
+    base.feed(protocol.encode(protocol.BATTERY, 1, 12.0, -1.0)[:-1])
+    assert wheels(2) == 0   # other frame types in between aren't lost
+    assert wheels(5) == 2
+    assert wheels(6) == 0
+    base.restart()
+    assert wheels(0) == 0
+
+
+def test_frames_delayed_by_a_stall_dont_jump_the_pose():
+    # Frames every 0.02 s at 13 rad/s, then a 0.30 s stall, then 15 frames read at once.
+    # Nothing was lost, so the first of them mustn't get the stall as its time step.
+    odom = v1_odometry()
+    angle, now = 0.0, 0.0
+    for _ in range(10):
+        odom.step([angle] * 4, [13.0] * 4, now_s=now)
+        angle, now = angle + 13.0 * 0.02, now + 0.02
+    now += 0.30 - 0.02
+    for _ in range(15):
+        x, _, _, _, _ = odom.step([angle] * 4, [13.0] * 4, now_s=now)
+        angle += 13.0 * 0.02
+    assert x == pytest.approx(0.05 * 13.0 * 0.02 * 24)
+
+
+def test_a_skipped_frame_counts_as_a_lost_one():
+    turn = 3.9
+    odom = v1_odometry()
+    odom.step([0.0] * 4, [13.0] * 4, now_s=10.0)
+    assert odom.step([math.inf] * 4, [13.0] * 4, now_s=10.15) is None
+    x, _, _, _, _ = odom.step([turn] * 4, [13.0] * 4, now_s=10.30)
+    assert x == pytest.approx(0.05 * turn)
 
 
 def test_the_predicted_change_only_picks_the_turn_count():
     # Speeds that predict 0.5 rad still give the measured 0.6 rad change.
     odom = v1_odometry()
-    odom.step([0.0] * 4, [5.0] * 4)
-    x, _, _, _, _ = odom.step([0.6] * 4, [5.0] * 4, dt=0.1)
+    odom.step([0.0] * 4, [5.0] * 4, now_s=0.0)
+    x, _, _, _, _ = odom.step([0.6] * 4, [5.0] * 4, now_s=0.1, lost=4)
     assert x == pytest.approx(0.03)
 
 
