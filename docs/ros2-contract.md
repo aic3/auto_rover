@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.7.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.8.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -34,6 +34,7 @@
 | `bumper` | std_msgs/Bool | ESP32, published by `twinrover_base` | Unity colliders | 1.0, source named in 2.7 |
 | `battery` | sensor_msgs/BatteryState | ESP32 (INA219), published by `twinrover_base`, which adds the charge from the profile's `power.battery` | Unity battery model | 1.0, source named in 2.6 |
 | `e_stop` | std_msgs/Bool | ESP32 (hardware + RC), published by `twinrover_base` | Unity console | 1.0, source named in 2.7 |
+| `firmware` | std_msgs/String | The ESP32 firmware's version, commit and board, from its `FIRMWARE` frame, published by `twinrover_base`. Latched (transient local), so a recording that starts later still gets it | None: the sim has no firmware | 2.8 |
 | `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/TwistStamped | Command sources | Same | 2.0 |
 | `cmd_vel_mux` | geometry_msgs/TwistStamped | twist_mux output | Same | 2.0 |
 | `tilt_lock` | std_msgs/Bool | `tilt_guard` from `imu/data`: true while the rover leans past its limit or the IMU is silent. twist_mux's tilt lock then blocks voice, Nav2 and the policy, not teleop | Same | 2.3 |

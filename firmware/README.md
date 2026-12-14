@@ -1,30 +1,108 @@
 # Firmware (ESP32-S3)
 
-Real-time tier: motor PWM and PID, encoders, IMU, ToF imagers, bumper switches, RC receiver and the hardware e-stop. It talks to `twinrover_base` on the Pi with our own framed protocol over USB serial or Wi-Fi UDP ([docs/base-protocol.md](../docs/base-protocol.md), [ADR 0011](../docs/adr/0011-own-protocol-for-the-esp32-link.md)). The Pi applies the stale-command rule and the skid-steer math and sends wheel speeds. Work starts in iteration 1.
+Real-time tier: motor PWM and PID, encoders, IMU, battery monitor, bumper switches, RC receiver and the hardware e-stop. It talks to `twinrover_base` on the Pi with our own framed protocol over USB serial or Wi-Fi UDP ([docs/base-protocol.md](../docs/base-protocol.md), [ADR 0011](../docs/adr/0011-own-protocol-for-the-esp32-link.md)). The Pi applies the stale-command rule and the skid-steer math and sends wheel speeds.
 
-## Planned layout (ESP-IDF)
+**Status, 2026-12-14:** version 0.1.0 builds with ESP-IDF v6.1.1 and passes its host tests, but it hasn't run on an ESP32 yet. Every pin, gain and count in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h) is proposed. Run the bench checks below before the wheels touch the ground. The ToF imagers come in iteration 3, and driving from the RC sticks comes later. For now the RC receiver only gives the e-stop.
+
+## Layout (ESP-IDF)
 
 ```
 firmware/
-  main/                    Wiring only: reads the board config, starts components
+  main/                    Wiring only: reads the board config, starts components, runs the control and sensor tasks
   components/
-    motor_driver/          One component per device or function
-    encoder/
-    imu_bno085/
-    tof_vl53l5cx/
-    bumper/
-    rc_receiver/
-    safety/                Watchdog: stop the motors when wheel commands stop coming or the e-stop trips
-    pi_link/               Frames to and from the Pi, from docs/base-protocol.md
+    pi_link/               Frames to and from the Pi (protocol.c), over USB serial or UDP (pi_link.c)
+    rover/                 The 100 Hz control tick: safety, wheel PID and frames out, in pure C
+    safety/                When the wheels may turn (safety.c), and the e-stop button's circuit (e_stop.c)
+    motor_driver/          Wheel speed PID (wheel_pid.c) and the two TB6612FNG drivers (tb6612.c)
+    encoder/               Wheel angle and speed from counts (wheel_speed.c), and the PCNT (encoder.c)
+    imu_bno085/            SH-2 reports (shtp.c) and the BNO085 on I2C (bno085.c)
+    battery_ina219/        Register math (ina219_math.c) and the INA219 on I2C (ina219.c)
+    bumper/                Debouncing (debounce.c) and the microswitch pins (bumper.c)
+    rc_receiver/           CRSF from the ExpressLRS receiver (crsf.c) on a UART (rc_receiver.c)
   boards/
     twinrover_v1_rA.h      Pin map and hardware options for one electronics revision
-  test/
+    board_config.h         Rates, timeouts and the control tick's settings from the board header
+  test/                    Host tests: C unit tests, and pytest against twinrover_base
 ```
+
+Each component splits into a pure C file, with no ESP-IDF, and a thin driver. The pure files hold every decision: what goes on the wire, when the wheels may turn, the PID, the sensor parsing. `test/` builds them with gcc, so CI tests them without hardware.
+
+## What it does
+
+| Task | Rate | Work |
+| --- | --- | --- |
+| `control`, core 1, highest priority but one | 100 Hz | Reads the encoders, the e-stop sense pin, the bumpers and the RC e-stop. `rover_tick` decides with `safety.c` whether the wheels may turn, runs each wheel's PID, and sends `WHEEL_STATE` at 50 Hz, `STATUS` at 20 Hz and on every change, and `FIRMWARE` at startup and every 5 s. Then it sets the motors |
+| `sensors`, core 1 | 500 Hz poll | Reads the BNO085 and sends an `IMU` frame with each game rotation vector, 100 Hz. Reads the INA219 and sends `BATTERY` at 2 Hz |
+| `pi_link_rx` | as frames come | Decodes `WHEEL_CMD` frames and hands them to the control tick |
+| `rc_receiver` | as bytes come | Parses CRSF channels from the receiver |
+
+### When the wheels stop
+
+The wheels brake (both motor inputs high, a short brake) and each PID starts over while any of these holds. `STATUS` and the log on the UART console say which.
+
+- **No good `WHEEL_CMD` for 0.5 s**, or none since startup. This is `drive.cmd_timeout_s` from the protocol doc, proposed. A command that isn't finite doesn't count.
+- **The e-stop button is pressed.** It acts on the next tick, within 10 ms, and a release must hold 50 ms. The button also cuts the drivers' STBY line in hardware, see the wiring below.
+- **The RC e-stop is on:** the e-stop channel, channel 5 by default, is at or below 1700 us, or the receiver has sent no channels for 250 ms. ExpressLRS stops sending channels when it loses the transmitter, so a lost link stops the rover.
+- **An e-stop has just cleared.** The wheels wait for a `WHEEL_CMD` that arrives after the release, so they never pick up a command from before the stop.
+- **The control loop stops.** After 200 ms without a tick, the task watchdog's interrupt drops STBY, which turns every motor off, and then the chip resets. During the reset the STBY pin floats and the pull-down keeps STBY low.
+- **A wheel doesn't follow.** If a wheel's duty stays at 0.9 or more for 0.5 s while it turns at under a quarter of its setpoint, or backward, all four wheels brake for 2 s and then try again, and the console logs which wheel stalled. Braking only that one would drag it and pull the rover to one side. That catches an unplugged or reversed encoder, which would otherwise run the wheel at full duty, and a blocked wheel. Both times are proposed.
+
+The bumpers don't stop the wheels here. They're reported in `STATUS`, and the Pi's twist_mux locks out every command source but teleop, so you can still back away.
+
+The wheel speed loop ramps its setpoint at 20 rad/s² (1 m/s² at the rim), feeds forward the speed per volt from the 130 RPM motor and the measured pack voltage, and adds a PI term. Every gain is in the board header and proposed until system identification.
+
+## Build and flash
+
+You need ESP-IDF v6.1 ([install guide](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/)). From this folder:
+
+```bash
+idf.py set-target esp32s3          # once
+idf.py menuconfig                  # TwinRover: the link, Wi-Fi, the Pi's address, the RC channel
+idf.py build
+idf.py -p /dev/ttyUSB0 flash monitor
+```
+
+The DevKitC-1 has two USB connectors. **USB** is the ESP32-S3's own port, which carries frames to the Pi as `/dev/ttyACM0`. **UART** goes through the board's USB-UART bridge and carries the log console, so flash and watch logs on that one. Over Wi-Fi, the firmware takes frames only from the Pi's address and port. The ROM prints its boot text on the USB port too, and the firmware sends a lone 0x00 after it, so the Pi's reader drops the text.
+
+`idf.py menuconfig` saves your settings, the Wi-Fi password included, to `firmware/sdkconfig`, which git ignores. Start the Pi's end with the same transport: `ros2 launch twinrover_base base.launch.py transport:=serial` or `transport:=udp`.
+
+## Wiring, board revision A
+
+The pin map is in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h). It's proposed: check each pin against your board before you solder.
+
+- **Motors:** TB6612FNG #1 drives the left side (A front, B rear), #2 the right. Each motor has a PWM pin and two direction pins. VM comes from the pack through the fuse, VCC from the ESP32's 3.3 V.
+- **E-stop:** wire the ESP32's STBY pin (GPIO 12) through the button's normally closed contact to both drivers' STBY pins. Put a 10 kOhm resistor from the drivers' STBY to ground, and run the driver side of the button back to the sense pin (GPIO 48). Pressing the button drops STBY in hardware, so the motors stop even if the firmware hangs, and the firmware reads the press on the sense pin. A broken wire also stops the motors and reads as pressed.
+- **Encoders:** power them from 3.3 V, not 5 V, because the ESP32-S3's pins aren't 5 V tolerant. The PCNT counts all four edges of both channels.
+- **I2C:** the BNO085 (0x4A) and the INA219 (0x40) share SDA GPIO 13 and SCL GPIO 47. Mount the BNO085 with its x axis forward and z up, as the profile's IMU pose has no rotation. Put the INA219's shunt in the pack's positive lead, VIN+ on the pack side.
+- **Bumpers:** each KW12-3 wired normally closed to ground on GPIO 3 and 46. A press, or a broken wire, reads high.
+- **RC receiver:** the RP1's TX to GPIO 38, 5 V and ground from the power board. Bind it to an ExpressLRS 2.4 GHz transmitter and put a two-position switch on channel 5.
+
+The INA219 boards we listed carry a 0.1 Ohm shunt, which reads only up to 3.2 A. Four motors near stall draw more, so for the rover we propose a 0.01 Ohm shunt and `BOARD_INA219_SHUNT_OHMS` 0.01.
+
+## Bench checks
+
+Do these with the rover on a stand, wheels off the ground, before it drives.
+
+1. **E-stop and watchdog first.** Flash, plug the USB port into the Pi or PC, and start the Pi's end on its own: `ros2 launch twinrover_base base.launch.py transport:=serial`. The console should log `wheels: no wheel command yet`, and `firmware` should show the version. Press the button: `e_stop` shows true. Without the RC transmitter on, `E_STOP_RC` keeps `e_stop` true too. Turn `CONFIG_TWINROVER_RC_REQUIRED` off only for this bench work. Topics are in the profile's namespace, such as `/rover_1/e_stop`.
+2. **Directions.** Send a slow forward command straight to the bridge: `ros2 topic pub --rate 20 /rover_1/cmd_vel geometry_msgs/msg/TwistStamped "{header: {frame_id: base_footprint}, twist: {linear: {x: 0.1}}}"`. The zero stamp counts as now. Every wheel should turn forward, and `joint_states` should show all four speeds near +2 rad/s. If a wheel turns backward, flip its `BOARD_MOTOR_INVERT`. If it turns forward but reads negative, flip its `BOARD_ENCODER_INVERT`.
+3. **Stop.** Stop publishing. The wheels should brake within about 0.5 s, and the console logs `wheels: wheel commands stopped`. Then start again and press the e-stop while they turn: they should stop at once.
+4. **Counts per turn.** Turn on `CONFIG_TWINROVER_LOG_WHEELS`, mark a wheel, and turn it 10 times by hand. Put a tenth of the count change in `BOARD_ENCODER_COUNTS_PER_REV` and in the profile's `drive.encoder_counts_per_wheel_rev`.
+5. **IMU and battery.** `imu/data` should show about +9.8 m/s² on z with the rover level, and `battery` the pack voltage within 0.1 V of a meter.
+
+## Tests
+
+```bash
+cmake -S firmware/test -B /tmp/firmware-host && cmake --build /tmp/firmware-host
+ctest --test-dir /tmp/firmware-host --output-on-failure
+FIRMWARE_HOST_BUILD=/tmp/firmware-host PYTHONPATH=ros2_ws/src/twinrover_base:ros2_ws/src/twinrover_description pytest -q firmware/test
+```
+
+`test_main.c` unit-tests the pure C files. `test_board.py` checks the board header's rates, wheel speed cap and encoder counts against the profiles and the protocol doc, since the firmware can't read a profile. `test_frames.py` checks that the C and `twinrover_base/protocol.py` write the same bytes, read each other's frames and refuse the same broken ones. `test_rover_sim.py` runs the control tick against a simulated drivetrain (`plant.h`), with wheel commands from `link.Base` and its frames read back by `link.Base` and `WheelOdometry`, as `base_bridge` does. CI's `firmware` job runs all four, then builds the firmware twice with ESP-IDF: as it ships, and with the Wi-Fi link and no RC e-stop.
 
 ## Rules
 
 - **One device, one component.** Adding a sensor adds a component and a line in `main/`, not edits across the codebase.
-- **Board revisions are files.** A new wiring layout is a new header in `boards/`, chosen at build time, so older rovers keep building.
+- **Board revisions are files.** A new wiring layout is a new header in `boards/` and a choice in `main/Kconfig.projbuild`, so older rovers keep building.
 - **Safety lives here, below everything else.** The watchdog and e-stop must work with the Pi off, Wi-Fi down, or a learned policy misbehaving.
 - **Frames match the protocol doc.** If the firmware needs a new message, add its type to [docs/base-protocol.md](../docs/base-protocol.md) and to `twinrover_base` first, and the topic to [docs/ros2-contract.md](../docs/ros2-contract.md) if it's new.
-- **Firmware version is sent** on startup, so every MCAP recording knows which firmware produced it. It needs a frame type, added with the firmware.
+- **Firmware version is sent** in the `FIRMWARE` frame, at startup and every 5 s, and `base_bridge` publishes it on `firmware`, so every MCAP recording knows which firmware produced it. Bump `PROJECT_VER` in `CMakeLists.txt` with each change that reaches a rover.

@@ -29,6 +29,7 @@ topics:
   - battery
   - e_stop
   - gnss/fix
+  - firmware
   # Commands, from each source to the drive
   - cmd_vel/teleop
   - cmd_vel/voice
