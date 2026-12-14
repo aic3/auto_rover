@@ -50,6 +50,7 @@ RING_SCREWS = 3;
 RING_SCREW_R = 37;                          // bosses inside the rim take the ring's screws
 RING_SCREW_ANGLES = [90, 210, 330];         // clear of the set screw at SET_SCREW_ANGLE
 RING_BOSS_D = 9;
+RING_SCREW_HEAD = 1.65;                     // M3 button head. A 3 mm socket head would rub the tub wall (joint C)
 
 // Each ring screw boss must join the rim's inner wall without breaking
 // through its outer face, and its screw must land on the ring.

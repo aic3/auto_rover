@@ -1,14 +1,14 @@
-# Status review 0092: Replace the unavailable Elefama fuse holder in the BOM
+# Status review 0093: Replace the unavailable Elefama fuse holder in the BOM
 
 - **Date:** 2026-12-14
 - **Stage:** [PR 156](https://github.com/aic3/auto_rover/pull/156), 2 commits, 3 files, +10 / -9 lines
-- **Previous review:** [0091](0091-2026-12-14-base-more-frames.md)
+- **Previous review:** [0092](0092-2026-12-14-p04-motor-pod.md)
 
 ## Accomplished
 
 - The Elefama fuse holder we listed in [PR 153](https://github.com/aic3/auto_rover/pull/153) went unavailable on Amazon the same day, as the owner reported. The BOM now lists Nilight's NI-FH01 10-pack, with a Newdeli 10-pack that includes fuses as the other choice. The owner bought the Nilight pack.
 - The note now names a 10 A ATC fuse. The Tenergy pack is rated 9 A continuous and cuts off at 17 ± 4 A, so a 15 A fuse would add little.
-- The fuse holder, INA219, kill switch and e-stop rows show the prices the owner paid on 2026-12-14, $36.77 in all with shipping. That's $6 more than the estimates, so a v1 rover comes to about $847 in `docs/bom.md` and `docs/iterations.md`.
+- The fuse holder, INA219, kill switch and e-stop rows show the prices the owner paid on 2026-12-14, $36.77 in all with shipping. That's $6 more than the estimates, so a v1 rover comes to about $859 in `docs/bom.md` and `docs/iterations.md`.
 - The purchase tracker, [issue 148](https://github.com/aic3/auto_rover/issues/148), lists all 11 items ordered so far across 6 orders, $135.34 before tax.
 - Verified: all 6 CI jobs passed on `246bf30`, the last reviewed commit. `python-tests` ran 723 tests (4 skipped) for the ROS packages and 189 (22 skipped) for `tools`. The reviewer summed the BOM's cost column with a script and found every total right.
 
@@ -136,7 +136,7 @@ Still open in Iteration 0 — Sim first:
 ## Next up
 
 - Buy the rest of iteration 1: 4 gearmotors from RobotShop ($58.20), the Tenergy pack ($81.99) and the BNO085 IMU ($29.50), plus a 10 A ATC fuse and a plug that fits the pack and the charger.
-- When the gearmotors arrive, measure the shaft flat and length against the placeholders in `cad/joints/joint_D.scad` (3.5 mm across the flat, 12 mm into the boss), and count encoder pulses per wheel turn for `encoder_counts_per_wheel_rev`.
+- When the gearmotors arrive, measure the shaft flat and length against the placeholders in `cad/joints/joint_D.scad`, and count encoder pulses per wheel turn for `encoder_counts_per_wheel_rev`.
 
 ## Risks and open questions
 
