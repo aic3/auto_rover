@@ -141,8 +141,11 @@ def clash(tmp_path, pod_shift=0):
                             capture_output=True, text=True, timeout=900)
     assert result.returncode == 0, result.stderr
     assert "ERROR" not in result.stderr and "Assertion" not in result.stderr, result.stderr
-    text = out.read_text(errors="replace")
-    return volume(out) if "vertex" in text else 0.0
+    # An empty render may write no file at all, or one with no triangles,
+    # depending on the OpenSCAD version and how many top-level objects it has.
+    if "Current top level object is empty" in result.stderr or not out.exists():
+        return 0.0
+    return volume(out) if "vertex" in out.read_text(errors="replace") else 0.0
 
 
 @needs_openscad

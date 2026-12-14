@@ -1,8 +1,8 @@
 // Clash check for the parts drawn so far: what's left after intersecting parts
-// that must not overlap. It renders empty when nothing clashes.
+// that must not overlap. It renders empty, with no triangles, when nothing clashes.
 // tools/test_parts.py renders it in CI.
 //
-//   openscad -o clash.stl clash_check.scad   (prints "Current top level object is empty")
+//   openscad -o clash.stl clash_check.scad
 //
 // Frames: the tub's, with x forward, y left and z up from the tub's underside.
 // The pods and hubs are drawn in joint C's frame, z along the axle from the
