@@ -117,18 +117,20 @@ class BaseBridge(Node):
         elif since <= self.link_timeout_s and self.silent:
             self.silent = False
             self.get_logger().info("frames from the ESP32 again")
-        if self.base.bad > self.reported_bad:
-            self.get_logger().warning(f"{self.base.bad - self.reported_bad} bad frame(s) from the ESP32, last: {self.base.last_error}",
-                                      throttle_duration_sec=THROTTLE_S)
+        # Each count moves on only when its warning was logged, so the next one
+        # covers everything since, not just the frames since the last poll.
+        log = self.get_logger()
+        if self.base.bad > self.reported_bad and log.warning(
+                f"{self.base.bad - self.reported_bad} bad frame(s) from the ESP32, last: {self.base.last_error}",
+                throttle_duration_sec=THROTTLE_S):
             self.reported_bad = self.base.bad
         lost = self.base.counter.lost
-        if lost > self.reported_lost:
-            self.get_logger().warning(f"{lost - self.reported_lost} frame(s) from the ESP32 lost, {lost} in all",
-                                      throttle_duration_sec=THROTTLE_S)
+        if lost > self.reported_lost and log.warning(
+                f"{lost - self.reported_lost} frame(s) from the ESP32 lost, {lost} in all", throttle_duration_sec=THROTTLE_S):
             self.reported_lost = lost
-        if self.ignored > self.reported_ignored:
-            self.get_logger().warning(f"ignored {self.ignored - self.reported_ignored} frame(s) from another sender "
-                                      f"while the ESP32 at {self.link.peer} is live", throttle_duration_sec=THROTTLE_S)
+        if self.ignored > self.reported_ignored and log.warning(
+                f"ignored {self.ignored - self.reported_ignored} frame(s) from another sender "
+                f"while the ESP32 at {self.link.peer} is live", throttle_duration_sec=THROTTLE_S):
             self.reported_ignored = self.ignored
 
     def stop(self):

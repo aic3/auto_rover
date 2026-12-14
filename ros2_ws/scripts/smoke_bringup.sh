@@ -280,7 +280,13 @@ if [ "$base" = true ]; then
     echo "--- launch log ---" >&2; cat "$log" >&2
     exit 1
   fi
-  # The teleop commands above went through the collision monitor to base_bridge.
+  # The header check's commands carry a fixed old stamp, which base_bridge
+  # rightly drops (ADR 0007). Send some with a zero stamp, which means now.
+  # With no scan the collision monitor turns them into stops, which still
+  # reach the fake ESP32 as WHEEL_CMD frames of 0 and 0.
+  timeout -k 2 20 ros2 topic pub --times 20 --rate 10 "/$namespace/cmd_vel/teleop" geometry_msgs/msg/TwistStamped \
+    "{header: {frame_id: base_footprint}, twist: {linear: {x: 0.1}}}" >/dev/null 2>&1 || true
+  for _ in $(seq 10); do grep -q "^WHEEL_CMD " "$fake_log" && break; sleep 1; done
   if ! grep -q "^WHEEL_CMD " "$fake_log"; then
     echo "FAIL  $profile: no WHEEL_CMD reached the fake ESP32" >&2
     echo "--- fake ESP32 ---" >&2; cat "$fake_log" >&2
