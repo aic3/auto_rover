@@ -134,6 +134,35 @@ def test_joint_d(name, tmp_path):
     assert is_empty == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
 
 
+P04_MEMBRANE = """
+include <{root}/cad/params/twinrover_v1.scad>
+include <{root}/cad/lib/jga25.scad>
+use <{root}/cad/parts/P04_motor_pod/src/P04_motor_pod.scad>
+$fn = 32;
+// Three 3 mm disks in the last 0.2 mm of the front plate, at the gearbox face,
+// under the locating boss's hole and the two face screws' holes.
+intersection() {{
+    pod();
+    for (x = [-FACE_SCREW_SPACING / 2, 0, FACE_SCREW_SPACING / 2])
+        translate([x, 0, pod_gearbox_face_z() - 0.2]) cylinder(d = 3, h = 0.2);
+}}
+"""
+
+
+@needs_openscad
+def test_the_pods_front_plate_has_a_membrane(tmp_path):
+    # rA's holes went through the bridge over the bore, and the first print
+    # sagged into strands there. The membrane keeps that layer solid.
+    probe = tmp_path / "probe.scad"
+    probe.write_text(P04_MEMBRANE.format(root=ROOT))
+    out = tmp_path / "probe.stl"
+    result = subprocess.run(["openscad", "-o", str(out), str(probe)], capture_output=True, text=True, timeout=600)
+    assert "ERROR" not in result.stderr.replace("Current top level object is empty", ""), result.stderr
+    assert "Current top level object is empty" not in result.stderr and out.exists(), "no membrane under the plate's holes"
+    # Three disks 3 mm across and 0.2 mm thick make 4.24 mm^3.
+    assert volume(out) > 4.0
+
+
 def clash(tmp_path, pod_shift=0):
     """Render cad/assemblies/clash_check.scad and return the volume it leaves, in mm^3."""
     out = tmp_path / "clash.stl"

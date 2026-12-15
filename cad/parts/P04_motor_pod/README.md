@@ -33,7 +33,7 @@ openscad --hardwarnings -o P04_motor_pod_rB_PLA.stl P04_motor_pod.scad
 
 ## Assembly
 
-1. Push out the membrane in the front plate's three holes. Press the center one out from the nose side with a small screwdriver, and clear the two screw holes with a 3 mm drill or an M3 screw. Pull any loose bits out of the bore.
+1. Open the membrane in the front plate's three holes. Push the center one through from the nose side, then turn an 8 mm drill by hand through the hole, or trim its rim with a hobby knife, so no torn edge is left. Clear the two screw holes with a 3 mm drill or an M3 screw. Then look into the bore and check that the face the gearbox sits on is flat and clean.
 2. Press the four inserts into the flange's outboard face with a soldering iron.
 3. Slide the gearbox into the bore from the flange end until its face meets the front plate, and turn it until its two holes line up with the plate's. Fasten it with the two M3 × 6 screws. If the gearbox won't go in, sand the bore lightly.
 4. Lift the pod and motor into the tub's slot from below, through the floor notch, until the flange meets the wall. Fasten it with the four M3 × 8 screws from outside the tub. The tire covers these screws later, so do this first.
@@ -51,6 +51,7 @@ openscad --hardwarnings -o P04_motor_pod_rB_PLA.stl P04_motor_pod.scad
 - Joint K, the fender's snap slot, isn't drawn yet. The P08 fender comes in iteration 4.
 - PLA can soften near a warm motor. Iteration 1 logs pod temperature, and we reprint in PETG if it creeps ([docs/design.md](../../../docs/design.md)).
 - Not weighed yet.
+- rB's membrane hasn't been printed or opened yet. On the first rB print, check the bore for strands and the gearbox face for a flat seat.
 
 ## Revisions
 

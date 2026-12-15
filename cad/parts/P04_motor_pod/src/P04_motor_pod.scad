@@ -56,6 +56,8 @@ FACE_SCREW_L = 6;
 // layers, wherever the slicer's layers fall, and leaves 2.2 mm of plate.
 MEMBRANE = 0.3;
 assert(PLATE - MEMBRANE >= 2, "the front plate is too thin above the membrane");
+// For tools/test_parts.py, which checks that the membrane is there.
+function pod_gearbox_face_z() = GEARBOX_FACE_Z;
 assert(FACE_SCREW_L - PLATE <= FACE_SCREW_DEPTH, "the face screws bottom out in the gearbox");
 
 module pod() {
