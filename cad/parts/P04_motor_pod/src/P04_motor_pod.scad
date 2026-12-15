@@ -1,6 +1,6 @@
-// P04 motor pod, rA. Joint C (docs/parts.md, cad/joints/joint_C.scad).
+// P04 motor pod, rB. Joint C (docs/parts.md, cad/joints/joint_C.scad).
 //
-//   openscad --hardwarnings -o P04_motor_pod_rA_PLA.stl P04_motor_pod.scad
+//   openscad --hardwarnings -o P04_motor_pod_rB_PLA.stl P04_motor_pod.scad
 //
 // A sleeve that holds one JGA25-370 gearmotor on the wheel's axle. Its nose
 // nests inside the P05 hub, and two countersunk M3 x 6 screws through its front
@@ -10,7 +10,11 @@
 // all the same.
 //
 // Drawn as printed: the flange's inner face on the bed and the nose up. No
-// supports. The front plate bridges the 25 mm bore.
+// supports. The front plate bridges the 25 mm bore. Its first 0.3 mm is a
+// solid membrane with no holes, so the bridge has nothing to break it up, and
+// the holes start on top of it. You push the membrane out of the three holes
+// after printing. In rA the holes went all the way through, and the first
+// layers sagged into the bore as loose strands.
 
 include <../../../params/twinrover_v1.scad>
 include <../../../lib/fits.scad>
@@ -47,6 +51,11 @@ assert(MOTOR_D + 1 <= FLANGE_W, "the motor can is wider than the floor notch");
 
 // The front plate's screws go at most FACE_SCREW_DEPTH into the gearbox.
 FACE_SCREW_L = 6;
+
+// The sacrificial membrane at the gearbox face. 0.3 mm gives one or two 0.2 mm
+// layers, wherever the slicer's layers fall, and leaves 2.2 mm of plate.
+MEMBRANE = 0.3;
+assert(PLATE - MEMBRANE >= 2, "the front plate is too thin above the membrane");
 assert(FACE_SCREW_L - PLATE <= FACE_SCREW_DEPTH, "the face screws bottom out in the gearbox");
 
 module pod() {
@@ -59,10 +68,16 @@ module pod() {
         }
         // Gearbox bore, open at the inboard end for the motor can.
         translate([0, 0, GEARBOX_FACE_Z]) cylinder(d = BORE_D, h = END_Z - GEARBOX_FACE_Z + 1);
-        // Hole for the gearbox's locating boss, and the shaft through it.
-        translate([0, 0, FRONT_Z - 1]) cylinder(d = LOCATOR_D + 1, h = PLATE + 2);
-        // Countersunk screws into the gearbox face, heads on the hub's side.
-        for (sx = [-1, 1]) translate([sx * FACE_SCREW_SPACING / 2, 0, FRONT_Z]) countersunk_m3(PLATE);
+        // The front plate's holes stop at the membrane.
+        intersection() {
+            union() {
+                // Hole for the gearbox's locating boss, and the shaft through it.
+                translate([0, 0, FRONT_Z - 1]) cylinder(d = LOCATOR_D + 1, h = PLATE + 2);
+                // Countersunk screws into the gearbox face, heads on the hub's side.
+                for (sx = [-1, 1]) translate([sx * FACE_SCREW_SPACING / 2, 0, FRONT_Z]) countersunk_m3(PLATE);
+            }
+            translate([-50, -50, FRONT_Z - 2]) cube([100, 100, PLATE - MEMBRANE + 2]);
+        }
         // Heat-set inserts in the flange, from its outboard face.
         for (s = FLANGE_SCREWS)
             translate([s[0], s[1], WALL_OUT_Z + TUB_WALL - 0.01]) cylinder(d = insert_bore, h = INSERT_DEPTH);
