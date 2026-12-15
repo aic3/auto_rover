@@ -17,7 +17,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P01 | Electronics tub, 190 × 160 × 50 mm | ASA | 1 | A B C H | rA | It 1 | Open side up; no supports. rA has the pod slots and the lid and floor inserts. Gland bosses, P12 pockets and bumper slots come with those parts |
 | P02 | Lid deck with M3 grid | ASA | 1 | A E F J | rA | It 1 | Top face down; no supports. rA has joint A's holes, the grid and a cable slot. Mast socket, latch bosses and gasket groove come with those parts |
 | P03 | Lid gasket | TPU 95A | 1 | A | rA | It 7 | Flat, 100% infill |
-| P04 | Motor pod, nests in hub | ASA | 4 | C K | rA | It 1 | Flange down, nose up; no supports. Fender slot not drawn yet |
+| P04 | Motor pod, nests in hub | ASA | 4 | C K | rB | It 1 | Flange down, nose up; no supports. A membrane over the bore's holes, pushed out after printing. Fender slot not drawn yet |
 | P05 | Dished wheel hub + side ring | ASA | 4 | D | rB | It 1 | Dish up; ream D-bore; set-screw insert |
 | P06 | Tire, Ø 100 × 36 lug tread | TPU 95A | 4 | D | rA | It 1 | No supports; drive keys inside. In PLA: a rigid ring, keys at `latch_clearance`, two grooves for O-rings if it slips |
 | P07 | Shell, 205 × 176 × 32 mm | ASA | 1 | E F | rA | It 4 | Top face on a textured plate |
