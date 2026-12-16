@@ -58,7 +58,7 @@ namespace TwinRover.Sim.Core.Drive
                                  profile.Drive.MaxSpeed, profile.Drive.MaxYawRate, profile.Drive.MaxWheelSpeed);
         }
 
-        static void Require(RobotProfile profile, string key, double value)
+        internal static void Require(RobotProfile profile, string key, double value)
         {
             if (!(value > 0) || double.IsInfinity(value))
                 throw new ProfileException($"{profile.Name}: the drive twin needs {key} above 0, got {value}");

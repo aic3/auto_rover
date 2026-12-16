@@ -166,7 +166,7 @@ public class SkidSteerTests
 public class DriveCommandTests
 {
     // Track 0.2 m, wheel radius 0.05 m: 0.5 m/s straight is 10 rad/s on every wheel.
-    readonly DriveCommand command = new DriveCommand(new SkidSteer(0.2, 0.05, 1.0, 3.0));
+    readonly DriveCommand command = new DriveCommand(new SkidSteer(0.2, 0.05, 1.0, 3.0), 0.5);
 
     static TwistStampedMsg Cmd(double stamp, double linear, double angular = 0) => new TwistStampedMsg
     {
@@ -223,7 +223,7 @@ public class DriveCommandTests
 
     [Fact]
     public void RejectsANonPositiveTimeout() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => new DriveCommand(new SkidSteer(0.2, 0.05, 1, 3), null, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DriveCommand(new SkidSteer(0.2, 0.05, 1, 3), 0));
 
     static Newtonsoft.Json.Linq.JObject V1() => Newtonsoft.Json.Linq.JObject.Parse(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Profiles", "twinrover_v1.json")));
