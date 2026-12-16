@@ -34,7 +34,7 @@ static partial class Program
             Left = p.Sensor("tof_left"),
             Right = p.Sensor("tof_right"),
         };
-        r.Command = new DriveCommand(r.Drive);
+        r.Command = DriveCommand.FromProfile(p);
         r.Lidar = new LidarScan(LidarSettings.FromSpec(r.LidarSpec), seed: 7);
         r.Tof = new TofGrid(TofSettings.FromSpec(r.Left));
         r.X = course.Start.X; r.Y = course.Start.Y; r.Yaw = course.Start.Yaw;

@@ -7,7 +7,10 @@ namespace TwinRover.Sim.Core.Drive
 {
     public sealed class DriveCommand
     {
-        /// <summary>Proposed until iteration 1 sets the firmware watchdog as drive.cmd_timeout_s.</summary>
+        /// <summary>
+        /// For a DriveCommand built by hand. The twin uses FromProfile, which reads
+        /// drive.cmd_timeout_s, the same timeout as the ESP32 watchdog's CMD_TIMEOUT_US.
+        /// </summary>
         public const double DefaultArrivalTimeout = 0.5;
 
         public double ArrivalTimeout { get; }
@@ -22,6 +25,16 @@ namespace TwinRover.Sim.Core.Drive
             this.drive = drive ?? throw new System.ArgumentNullException(nameof(drive));
             this.filter = filter ?? new StaleCommandFilter();
             ArrivalTimeout = arrivalTimeout;
+        }
+
+        /// <summary>The profile's skid-steer, with drive.cmd_timeout_s as the arrival timeout.</summary>
+        public static DriveCommand FromProfile(RobotProfile profile, StaleCommandFilter filter = null)
+        {
+            var drive = SkidSteer.FromProfile(profile);
+            var timeout = profile.Drive.CmdTimeoutS;
+            if (!(timeout > 0) || double.IsInfinity(timeout))
+                throw new ProfileException($"{profile.Name}: the drive twin needs drive.cmd_timeout_s above 0, got {timeout}");
+            return new DriveCommand(drive, filter, timeout);
         }
 
         /// <summary>Checks a command against the stale rule and keeps it if it's usable.</summary>

@@ -40,7 +40,7 @@ Each component splits into a pure C file, with no ESP-IDF, and a thin driver. Th
 
 The wheels brake (both motor inputs high, a short brake) and each PID starts over while any of these holds. `STATUS` and the log on the UART console say which.
 
-- **No good `WHEEL_CMD` for 0.5 s**, or none since startup. This is `drive.cmd_timeout_s` from the protocol doc, proposed. A command that isn't finite doesn't count.
+- **No good `WHEEL_CMD` for 0.5 s**, or none since startup. This is the profile's `drive.cmd_timeout_s`, proposed. The firmware can't read the profile, so `test_board.py` checks that `CMD_TIMEOUT_US` matches it. A command that isn't finite doesn't count.
 - **The e-stop button is pressed.** It acts on the next tick, within 10 ms, and a release must hold 50 ms. The button also cuts the drivers' STBY line in hardware, see the wiring below.
 - **The RC e-stop is on:** the e-stop channel, channel 5 by default, is at or below 1700 us, or the receiver has sent no channels for 250 ms. ExpressLRS stops sending channels when it loses the transmitter, so a lost link stops the rover.
 - **An e-stop has just cleared.** The wheels wait for a `WHEEL_CMD` that arrives after the release, so they never pick up a command from before the stop.

@@ -35,7 +35,7 @@ REQUIRED_GEOMETRY = ("wheel_radius", "wheel_width", "wheelbase", "track", "groun
 REQUIRED_GEOMETRY_BOXES = {"tub": ("length", "width", "height"), "shell": ("length", "width", "height", "z_bottom")}
 REQUIRED_SENSOR_KEYS = ("type", "parent", "xyz", "rpy")
 DRIVE_LIMITS = (("max_speed", "meters per second"), ("max_yaw_rate", "radians per second"),
-                ("max_wheel_speed", "meters per second"))
+                ("max_wheel_speed", "meters per second"), ("cmd_timeout_s", "seconds"))
 # In kilograms. The URDF's inertia macros and Unity's MassSpec read both.
 REQUIRED_MASSES = ("body", "wheel")
 
@@ -138,7 +138,8 @@ def validate(profile, source="profile"):
             _check_optional_params(name, sensor, errors)
     drive = _mapping(profile.get("drive"), "drive", errors)
     # twinrover_navigation caps Nav2's speeds at max_speed and max_yaw_rate.
-    # Unity's SkidSteer refuses any of the three that isn't above 0 and finite.
+    # Unity's SkidSteer refuses any of the three speeds that isn't above 0 and
+    # finite, and DriveCommand refuses such a cmd_timeout_s.
     for key, unit in DRIVE_LIMITS:
         _check_positive(drive, key, "drive", unit, errors)
     # A wheel cap below max_speed would slow every straight run below the

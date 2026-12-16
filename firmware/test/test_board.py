@@ -56,6 +56,11 @@ def test_the_firmware_wheel_cap_sits_just_above_the_pis(profile):
     assert pi_cap <= BOARD["BOARD_WHEEL_MAX_SPEED"] <= 1.1 * pi_cap
 
 
+def test_the_command_timeout_matches_the_profile(profile):
+    # The Unity drive twin stops its wheels at the same age (DriveCommand.FromProfile).
+    assert BOARD["CMD_TIMEOUT_US"] == pytest.approx(profile["drive"]["cmd_timeout_s"] * 1e6)
+
+
 def test_the_command_timeout_matches_the_protocol_doc():
     text = (FIRMWARE.parent / "docs" / "base-protocol.md").read_text(encoding="utf-8")
     seconds = float(re.search(r"`drive.cmd_timeout_s` \(proposed ([0-9.]+) s\)", text).group(1))

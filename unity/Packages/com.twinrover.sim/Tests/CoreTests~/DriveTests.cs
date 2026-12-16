@@ -224,6 +224,42 @@ public class DriveCommandTests
     [Fact]
     public void RejectsANonPositiveTimeout() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new DriveCommand(new SkidSteer(0.2, 0.05, 1, 3), null, 0));
+
+    static Newtonsoft.Json.Linq.JObject V1() => Newtonsoft.Json.Linq.JObject.Parse(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Profiles", "twinrover_v1.json")));
+
+    [Fact]
+    public void FromProfileTakesTheWatchdogTimeout()
+    {
+        var c = DriveCommand.FromProfile(RobotProfile.FromJson(V1().ToString()));
+        Assert.Equal(0.5, c.ArrivalTimeout, 9);
+        c.Accept(Cmd(99.9, 0.5, 0), T(100));
+        Assert.Equal(10.0, c.WheelRates(T(100.5)).Left, 9);
+        Assert.Equal(0.0, c.WheelRates(T(100.51)).Left);
+    }
+
+    [Fact]
+    public void FromProfileFollowsAChangedTimeout()
+    {
+        var o = V1();
+        o["drive"]!["cmd_timeout_s"] = 0.2;
+        var c = DriveCommand.FromProfile(RobotProfile.FromJson(o.ToString()));
+        c.Accept(Cmd(100, 0.5, 0), T(100));
+        Assert.Equal(0.0, c.WheelRates(T(100.21)).Left);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0.0)]
+    [InlineData(-0.5)]
+    public void FromProfileNamesAMissingOrBadTimeout(double? timeout)
+    {
+        var o = V1();
+        var d = (Newtonsoft.Json.Linq.JObject)o["drive"]!;
+        if (timeout == null) d.Remove("cmd_timeout_s"); else d["cmd_timeout_s"] = timeout.Value;
+        var e = Assert.Throws<ProfileException>(() => DriveCommand.FromProfile(RobotProfile.FromJson(o.ToString())));
+        Assert.Contains("drive.cmd_timeout_s", e.Message);
+    }
 }
 
 public class WheelHoldTests

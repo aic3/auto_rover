@@ -26,7 +26,7 @@ So a pass here says the Core code works together on every course. It doesn't say
 dotnet run --project tools/sim_demo -c Release -- check
 ```
 
-It passes when the rover reaches all 4 goals on each course with no contact, and when the command-safety scenario stops and restarts the wheels on time. In that scenario a 25 Hz teleop stream has three faults: commands 0.45 s old, no commands, and stamps 0.3 s in the future. Each fault must stop the wheels within the 0.5 s arrival timeout, and fresh commands must start them again within one tick. A goal the planner can't reach fails its course. Add `--profile PATH` to try another profile JSON. The footprint comes from the profile's wheelbase, track and wheels, as `profile.footprint()` works it out, but without the tub, which Core's profile model doesn't carry.
+It passes when the rover reaches all 4 goals on each course with no contact, and when the command-safety scenario stops and restarts the wheels on time. In that scenario a 25 Hz teleop stream has three faults: commands 0.45 s old, no commands, and stamps 0.3 s in the future. Each fault must stop the wheels within the profile's `drive.cmd_timeout_s`, 0.5 s for v1, and fresh commands must start them again within one tick. A goal the planner can't reach fails its course. Add `--profile PATH` to try another profile JSON. The footprint comes from the profile's wheelbase, track and wheels, as `profile.footprint()` works it out, but without the tub, which Core's profile model doesn't carry.
 
 ## Make the videos
 

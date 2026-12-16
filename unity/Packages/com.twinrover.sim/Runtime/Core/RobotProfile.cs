@@ -139,6 +139,8 @@ namespace TwinRover.Sim.Core
     {
         public string Type;
         public double MaxSpeed, MaxYawRate, MaxWheelSpeed;
+        /// <summary>Seconds without a usable wheel command before the wheels stop, like the ESP32 watchdog.</summary>
+        public double CmdTimeoutS;
         /// <summary>Encoder counts per wheel turn, or null until iteration 1 picks the gearmotor.</summary>
         public double? EncoderCountsPerWheelRev;
     }
