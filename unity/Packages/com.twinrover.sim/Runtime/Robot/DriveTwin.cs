@@ -62,7 +62,7 @@ namespace TwinRover.Sim.Robot
         {
             subscription?.Dispose();
             leftWheels = left; rightWheels = right; wheelSign = sign;
-            command = new DriveCommand(SkidSteer.FromProfile(profile));
+            command = DriveCommand.FromProfile(profile);
             foreach (var body in leftWheels) { MakeVelocityDrive(body); MakeRound(body, profile.Geometry.WheelRadius); }
             foreach (var body in rightWheels) { MakeVelocityDrive(body); MakeRound(body, profile.Geometry.WheelRadius); }
             // PhysX puts a still articulation to sleep below Unity's default

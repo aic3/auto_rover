@@ -31,7 +31,7 @@ def minimal(**overrides):
             "lid_thickness": 0.004, "shell": {"length": 0.2, "width": 0.17, "height": 0.06, "z_bottom": 0.062},
         },
         "mass": {"body": 2.6, "wheel": 0.15},
-        "drive": {"max_speed": 0.6, "max_yaw_rate": 2.0, "max_wheel_speed": 0.65},
+        "drive": {"max_speed": 0.6, "max_yaw_rate": 2.0, "max_wheel_speed": 0.65, "cmd_timeout_s": 0.5},
         "power": {"battery": {"cells": 3, "capacity_ah": 5.2, "cell_curve": [[3.0, 0], [3.7, 50], [4.2, 100]],
                               "cell_low_v": 3.5, "cell_critical_v": 3.3}},
         "sensors": {
@@ -157,6 +157,9 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["drive"].update(max_wheel_speed=float("inf")), "drive.max_wheel_speed must be a number of meters per second above 0, got inf"),
     (lambda d: d["drive"].update(max_wheel_speed=0.5),
      r"drive.max_wheel_speed \(0.5 m/s\) must be at least drive.max_speed \(0.6 m/s\)"),
+    (lambda d: d["drive"].pop("cmd_timeout_s"), "drive missing 'cmd_timeout_s'"),
+    (lambda d: d["drive"].update(cmd_timeout_s=0), "drive.cmd_timeout_s must be a number of seconds above 0, got 0"),
+    (lambda d: d["drive"].update(cmd_timeout_s=float("nan")), "drive.cmd_timeout_s must be a number of seconds above 0, got nan"),
     (lambda d: d.pop("power"), "power missing 'battery'"),
     (lambda d: d.update(power={"battery": 3}), "power.battery must be a mapping, got 3"),
     (lambda d: d["power"]["battery"].pop("cells"), "power.battery missing 'cells'"),
