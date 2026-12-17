@@ -49,7 +49,7 @@ GRID_X = max([for (s = FLOOR_SCREWS) abs(s[0])]);            // 40
 PLATE = [2 * (GRID_X + FLOOR_BOSS_D / 2), 132];              // 88 x 132
 PLATE_R = 3;
 LEDGE_TIE_Y = (OUTER[1] / 2 + PLATE[1] / 2) / 2;             // the cable-tie slots' center line, 63.5
-TIE_SLOT = [5, 2.5];         // fits a cable tie up to 4.8 mm wide
+TIE_SLOT = [5, 2];           // fits a cable tie up to 4.8 mm wide and 1.5 mm thick
 TIE_X = 12;                  // the slots stand at x = +-TIE_X
 
 LEAD_GAP = 30;               // in each end wall, centered
@@ -81,7 +81,7 @@ assert(STRAP_SLOT[1] >= STRAP_W + 2, "the strap slots are too narrow for the str
 assert(STRAP_SLOT_X - STRAP_SLOT[0] / 2 >= OUTER[0] / 2, "the strap slots run under the wall or the pack");
 assert(STRAP_SLOT_X + STRAP_SLOT[0] / 2 + 1 <= PLATE[0] / 2, "the strap slots reach the plate's edge");
 // The ledges past the end walls leave room for the cable-tie slots.
-assert(LEDGE_TIE_Y - TIE_SLOT[1] / 2 >= OUTER[1] / 2 + 0.5 && LEDGE_TIE_Y + TIE_SLOT[1] / 2 + 0.5 <= PLATE[1] / 2,
+assert(LEDGE_TIE_Y - TIE_SLOT[1] / 2 >= OUTER[1] / 2 + 1.2 && LEDGE_TIE_Y + TIE_SLOT[1] / 2 + 1.2 <= PLATE[1] / 2,
        "the cable-tie slots don't fit on the ledge");
 // The screws are under the pack and clear of the strap slots.
 for (s = SCREWS) for (p = PACKS) assert(abs(s[1]) + 3 <= p[1] / 2, str("screw ", s, " is outside the pack"));
