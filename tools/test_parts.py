@@ -160,7 +160,7 @@ def test_the_pods_front_plate_has_a_membrane(tmp_path):
     assert "ERROR" not in result.stderr.replace("Current top level object is empty", ""), result.stderr
     assert "Current top level object is empty" not in result.stderr and out.exists(), "no membrane under the plate's holes"
     # Three disks 3 mm across and 0.2 mm thick make 4.24 mm^3.
-    assert volume(out) > 4.0
+    assert volume(out) > 4.0, "no membrane under the plate's holes"
 
 
 def clash(tmp_path, pod_shift=0):
