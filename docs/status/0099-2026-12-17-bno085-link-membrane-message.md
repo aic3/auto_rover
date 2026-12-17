@@ -1,8 +1,8 @@
-# Status review 0098: Drop the unavailable BNO085 Amazon link, and fix the membrane test message
+# Status review 0099: Drop the unavailable BNO085 Amazon link, and fix the membrane test message
 
 - **Date:** 2026-12-17
 - **Stage:** [PR 162](https://github.com/aic3/auto_rover/pull/162), 1 commit, 3 files, +3 / -2 lines before this review
-- **Previous review:** [0097](0097-2026-12-15-p04-rb-membrane.md)
+- **Previous review:** [0098](0098-2026-12-16-watchdog-timeout-in-profile.md)
 
 ## Accomplished
 
@@ -52,9 +52,7 @@ Still open in Iteration 0 — Sim first:
 
 ### Roadmap changes since the previous review
 
-- Added to Iteration 1 — Rolling chassis (done): Put the firmware watchdog timeout in the profile as a proposed `drive.cmd_timeout_s`, 0.5 s. The Unity drive twin reads it with `DriveCommand.FromProfile`, and `firmware/test/test_board.py` checks `CMD_TIMEOUT_US` against it
-- Added to Iteration 1 — Rolling chassis: Measure the watchdog's stop time on the rover and set `drive.cmd_timeout_s` from it, along with measured wheel drive damping and force limit for the Unity drive twin
-- Removed or reworded in Iteration 1 — Rolling chassis: Set the firmware watchdog timeout as `drive.cmd_timeout_s` in the profile and read it in the Unity drive twin (proposed 0.5 s, `DriveCommand.DefaultArrivalTimeout`), along with measured wheel drive damping and force limit
+- No checklist items changed.
 
 <details><summary>Full checklist at this review</summary>
 
