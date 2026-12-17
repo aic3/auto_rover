@@ -27,6 +27,7 @@ PIECES = {
     "P04_motor_pod/src/P04_motor_pod.scad": [None],
     "P05_hub/src/P05_hub.scad": ["hub", "ring"],
     "P06_tire/src/P06_tire.scad": [None],
+    "P18_battery_tray/src/P18_battery_tray.scad": [None],
 }
 CASES = [(source, piece) for source, pieces in PIECES.items() for piece in pieces]
 
@@ -163,10 +164,11 @@ def test_the_pods_front_plate_has_a_membrane(tmp_path):
     assert volume(out) > 4.0, "no membrane under the plate's holes"
 
 
-def clash(tmp_path, pod_shift=0):
+def clash(tmp_path, pod_shift=0, tray_drop=0):
     """Render cad/assemblies/clash_check.scad and return the volume it leaves, in mm^3."""
     out = tmp_path / "clash.stl"
-    result = subprocess.run(["openscad", "-D", "$fn=32", "-D", f"pod_shift={pod_shift}", "-o", str(out),
+    result = subprocess.run(["openscad", "-D", "$fn=32", "-D", f"pod_shift={pod_shift}",
+                             "-D", f"tray_drop={tray_drop}", "-o", str(out),
                              str(ROOT / "cad" / "assemblies" / "clash_check.scad")],
                             capture_output=True, text=True, timeout=900)
     assert result.returncode == 0, result.stderr
@@ -189,3 +191,9 @@ def test_the_parts_dont_clash(tmp_path):
 def test_the_clash_check_can_fail(tmp_path):
     # Pods moved 0.5 mm outboard push their flanges into the tub's walls.
     assert clash(tmp_path, pod_shift=0.5) > 100.0
+
+
+@needs_openscad
+def test_the_clash_check_sees_the_battery_tray(tmp_path):
+    # A tray sunk 0.5 mm into the twelve floor bosses overlaps them by about 220 mm^3.
+    assert clash(tmp_path, tray_drop=0.5) > 100.0
