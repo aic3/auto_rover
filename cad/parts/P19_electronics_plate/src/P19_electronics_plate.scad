@@ -61,6 +61,7 @@ IMU_LIP = 1;                 // the lips' wall
 IMU_CHIP_H = 0.55;           // the BNO085's center above the board's top face (its package is 1.1 mm tall)
 IMU_TIE_SLOT = [2, 5];       // [x, y]
 IMU_TIE_X = IMU_BOARD[0] / 2 + IMU_GAP + IMU_LIP + 1.5;
+IMU_TIE_Y = GRID_PITCH / 2;  // between grid rows, so the tie keeps clear of the holes at y = 0
 
 // The IMU's center in base_link, from the posts. v (up from the axle) is the
 // tub's z plus TUB_BOTTOM_V.
@@ -88,7 +89,7 @@ function hits_imu(p) = abs(p[0]) <= IMU_BOARD[0] / 2 + IMU_GAP + IMU_LIP + GRID_
                     && (abs(p[0]) >= IMU_BOARD[0] / 2 - IMU_POST_D - GRID_HOLE / 2
                         && abs(p[1]) >= IMU_BOARD[1] / 2 - IMU_POST_D - GRID_HOLE / 2);
 function is_mount(p) = len([for (m = MOUNTS) if (m == p) m]) > 0;
-EDGE_WALL = 0.8;             // the least plastic between a hole and the plate's edge
+EDGE_WALL = 1.2;             // the least plastic between a hole and the plate's edge
 COVERED = [for (p = GRID_POINTS) if (in_plate(p, -GRID_HOLE / 2)) p];
 // A hole too close to the edge for EDGE_WALL opens into a notch instead.
 function notch_dir(p) = p[0] > PLATE_X[1] - GRID_HOLE / 2 - EDGE_WALL ? [1, 0]
@@ -97,6 +98,8 @@ function notch_dir(p) = p[0] > PLATE_X[1] - GRID_HOLE / 2 - EDGE_WALL ? [1, 0]
                       : p[1] < -PLATE_Y + GRID_HOLE / 2 + EDGE_WALL ? [0, -1] : [0, 0];
 BLOCKED = [for (p = COVERED) if (hits_imu(p)) p];
 HOLES = [for (p = COVERED) if (!hits_imu(p) && !is_mount(p)) p];
+assert(len([for (p = HOLES) if (notch_dir(p) == [1, 0]) p]) == len([for (p = HOLES) if (p[0] == 80) p]),
+       "the holes at x = 80 mm should open into notches");
 assert(BLOCKED == [[-10, -10], [-10, 10], [10, -10], [10, 10]], str("P19 now blocks grid points ", BLOCKED, ": update docs/parts.md"));
 ROWS = [for (y = [-PLATE_Y + 5 : GRID_PITCH : PLATE_Y - 5]) if (len([for (p = HOLES) if (p[1] == round(y / 10) * 10) p]) > 0) round(y / 10) * 10];
 
@@ -134,9 +137,12 @@ module plate() {
             translate(5 * notch_dir(p)) cylinder(d = GRID_HOLE, h = PLATE_T + 2);
         }
         // Channels on the top face, along each row of holes and through the IMU's tie slots.
-        for (y = concat(ROWS, [0])) translate([PLATE_X[0] - 1, y - CHANNEL[0] / 2, -1])
+        for (y = ROWS) translate([PLATE_X[0] - 1, y - CHANNEL[0] / 2, -1])
             cube([PLATE_X[1] - PLATE_X[0] + 2, CHANNEL[0], CHANNEL[1] + 1]);
-        for (sx = [-1, 1]) translate([sx * IMU_TIE_X, 0, PLATE_T / 2])
+        // The IMU's tie: a channel between its two slots, off the grid rows.
+        translate([-IMU_TIE_X - IMU_TIE_SLOT[0] / 2, IMU_TIE_Y - CHANNEL[0] / 2, -1])
+            cube([2 * IMU_TIE_X + IMU_TIE_SLOT[0], CHANNEL[0], CHANNEL[1] + 1]);
+        for (sx = [-1, 1]) translate([sx * IMU_TIE_X, IMU_TIE_Y, PLATE_T / 2])
             cube([IMU_TIE_SLOT[0], IMU_TIE_SLOT[1], PLATE_T + 2], center = true);
         // The mount screws' holes, and the nuts' hex pockets in the bosses' ends.
         for (m = MOUNTS) translate([m[0], m[1], 0]) {
