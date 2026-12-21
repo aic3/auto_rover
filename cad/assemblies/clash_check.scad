@@ -1,6 +1,6 @@
 // Clash check for the parts drawn so far: what's left after intersecting parts
-// that must not overlap, among the tub, pods, hubs and battery tray. It renders empty, with no
-// triangles, when nothing clashes.
+// that must not overlap, among the tub, pods, hubs, battery tray and
+// electronics plate. It renders empty, with no triangles, when nothing clashes.
 // tools/test_parts.py renders it in CI.
 //
 //   openscad -o clash.stl clash_check.scad
@@ -13,6 +13,7 @@ use <../parts/P01_tub/src/P01_tub.scad>
 use <../parts/P04_motor_pod/src/P04_motor_pod.scad>
 use <../parts/P05_hub/src/P05_hub.scad>
 use <../parts/P18_battery_tray/src/P18_battery_tray.scad>
+use <../parts/P19_electronics_plate/src/P19_electronics_plate.scad>
 include <../params/twinrover_v1.scad>
 include <../lib/fits.scad>
 include <../joints/joint_C.scad>
@@ -31,6 +32,8 @@ module place_wheel(px, side) {
 pod_shift = 0;
 // And it sinks the battery tray this far into the floor bosses.
 tray_drop = 0;
+// And it lowers the electronics plate this far from the lid, into the pack.
+plate_drop = 0;
 
 AXLES = [for (px = [-wheelbase / 2, wheelbase / 2]) for (side = [-1, 1]) [px, side]];
 
@@ -46,3 +49,10 @@ for (a = AXLES) place_wheel(a[0], a[1]) for (r = [0, 20, 40]) intersection() { r
 module pods() { for (a = AXLES) place_wheel(a[0], a[1]) pod(); }
 intersection() { translate([0, 0, TUB_FLOOR + FLOOR_BOSS_H - tray_drop]) tray(); union() { tub_body(); pods(); } }
 intersection() { translate([0, 0, TUB_FLOOR + FLOOR_BOSS_H]) pack(); union() { tub_body(); pods(); } }
+// The electronics plate and the IMU under the lid, turned over from their print
+// orientation, against the tub, the pods, the tray and the packs. The plate's
+// top only touches the lid, which isn't drawn here.
+intersection() {
+    translate([0, 0, tub[2] - plate_drop]) mirror([0, 0, 1]) { plate(); imu_board(); }
+    union() { tub_body(); pods(); translate([0, 0, TUB_FLOOR + FLOOR_BOSS_H]) { tray(); pack(); } }
+}

@@ -1,0 +1,50 @@
+# P19 electronics plate
+
+Revision **rA**, in PLA ([ADR 0009](../../../docs/adr/0009-pla-for-every-part-for-now.md)). One per rover. Joint J ([docs/parts.md](../../../docs/parts.md)), drawn in [cad/joints/joint_J.scad](../../joints/joint_J.scad).
+
+P18 covers the tub's floor grid and leaves only 19 mm above the pack, too little for the ESP32 board on its pin headers. So the owner chose on 2026-12-20 to hang the electronics under the lid ([issue 164](https://github.com/aic3/auto_rover/issues/164)). The plate and its boards lift off with the lid, so leave the wires to the tub some slack.
+
+- **Plate.** 124 × 132 × 3 mm, from x = -42 to 82 mm, so it stops short of the lid's cable slot behind center and the end walls' lid bosses ahead. Its top face sits flat against the lid's underside.
+- **Mounting.** Four countersunk M3 × 6 screws go up through the plate into the lid's captive nuts at grid points (-30, ±50) and (70, ±50). Their heads sit flush with the board side.
+- **Board holes.** 3.4 mm holes on the lid's 10 mm grid take M3 screws, standoffs or 2.5 mm cable ties. A 3 × 1.2 mm channel on the top face runs along each row of holes, so a tie can go down one hole, around a board and up another, under the lid.
+- **IMU.** The Adafruit 4754 BNO085 board, 25.6 × 22.7 mm, hangs at the plate's center on four 6 mm posts, components up. L-shaped lips at its corners keep it from sliding, and one cable tie through the two slots beside it holds it against the posts. The chip's center ends up 31.5 mm above the axle, which is the profile's IMU pose. The SCAD asserts that the two agree.
+
+Room below the plate, down to what's under it:
+
+| Where | Room |
+| --- | --- |
+| Over the pack, |x| up to 39 mm | 14 mm, down to the straps |
+| Over the front motors, x from 49 to 82 mm | 24 mm, down to the motors' tops |
+
+The ESP32 board on its headers with jumper wires is about 22 mm tall, so put it over the front motors, along y. Lower boards, such as the TB6612 drivers, the INA219 and the receiver, fit over the pack.
+
+Fit it in this order:
+
+1. Push M3 nuts into the lid's pockets at the four mounting points. A drop of glue keeps them in.
+2. Tie or screw the boards to the plate, and tie the IMU onto its posts.
+3. Screw the plate up under the lid with four M3 × 6 countersunk screws.
+
+| | |
+| --- | --- |
+| Size | 124 × 132 × 10.6 mm |
+| Print | Top face on the bed, board side up. No supports. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
+| Slicer estimate | 4 h 43 min and 45.4 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer |
+| Hardware | 4 × M3 × 6 countersunk and 4 M3 nuts. Cable ties, 2.5 mm wide, for the IMU and the boards |
+
+## Export
+
+```bash
+cd cad/parts/P19_electronics_plate/src
+openscad --hardwarnings -o P19_electronics_plate_rA_PLA.stl P19_electronics_plate.scad
+```
+
+## Not measured yet
+
+- The IMU board's size is from Adafruit's listing. Its mounting holes aren't used, because Adafruit doesn't state their spacing.
+- The boards' heights in the table above are estimates. Measure them before you pick their places.
+- The chip's height above the board, 0.55 mm, is half the BNO085 package's 1.1 mm.
+- Not weighed yet.
+
+## Revisions
+
+- **rA** (2026-12-20): first version, for iteration 1.

@@ -32,7 +32,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P16 | GNSS antenna mount | ASA | 1 | J | rA | Add-on | Optional: print it only with the GNSS add-on. The antenna sees the sky through the 2 mm shell |
 | P17 | E-stop body + collar | ASA, red cap | 1 | J | rA | It 1 | Collar seals at the shell |
 | P18 | Battery tray | PETG | 1 | tub floor | rA | It 1 | Plate down, wall up; no supports. Takes the Tenergy 31084-07 in either listed size, 111 × 73 or 116 × 67 mm. Screws to the floor's four inserts at x = 0, `cad/joints/tub_floor.scad`, and covers the rest of the grid ([issue 164](https://github.com/aic3/auto_rover/issues/164)) |
-| P19 | Electronics plate | PETG | 1 | tub floor | rA | It 1 | Pi 5, ESP32, drivers, RC receiver; space for the GNSS add-on. P18 covers the floor's insert grid, so its mount is open ([issue 164](https://github.com/aic3/auto_rover/issues/164)) |
+| P19 | Electronics plate | PETG | 1 | J | rA | It 1 | Top face down, board side up; no supports. Hangs under the lid from four grid points. M3 holes on the lid's grid with cable-tie channels, and the IMU's posts at the center |
 | P20 | Vent cover | ASA | 1 | tub rear | rA | It 7 | Shields the membrane vent |
 | P21 | Shell latch, quarter-turn | ASA | 4 | E | rA | It 4 | Print upright |
 | P22 | Shell edge seal | TPU 95A | 1 | E | rA | It 7 | Flat strip pressed into the shell rim |
@@ -52,5 +52,5 @@ Screws only clamp: ribs, keys and slots carry the load, so plastic threads never
 | F | P09 mast ↔ P02 lid, through P07 collar | Key tab fixes lidar zero to the URDF; collar never touches the mast | 3 × M3 × 12; 4 × M2.5 for the lidar |
 | G | P10 hood ↔ P09 mast | Three slim pillars snap in; their scan angles are masked | none |
 | H | P11 bumper ↔ P01 tub | Flexure tabs in slots press sealed microswitches. TPU or PLA tabs fit the same slots | 2 microswitches |
-| J | P14–P17 ↔ P02 lid grid | Common base pattern on the 10 mm M3 grid, with captive nut pockets under the lid. Drawn in `cad/joints/joint_J.scad` | M3 + captive nuts |
+| J | P14–P17, P19 ↔ P02 lid grid | Common base pattern on the 10 mm M3 grid, with captive nut pockets under the lid. The add-ons screw down into the nuts from above, and P19 screws up into them from below. Drawn in `cad/joints/joint_J.scad` | M3 + captive nuts |
 | K | P08 fender ↔ P04 pod | Snap arm into pod slot; keeps tire clearance constant | none |

@@ -1,6 +1,7 @@
-// Joint J: the add-ons (P14 to P17) <-> the P02 lid's M3 grid (docs/parts.md).
-// P02 includes this file now, and the add-ons will include it too, so their
-// bases land on the grid.
+// Joint J: the add-ons (P14 to P17) and the P19 electronics plate <-> the P02
+// lid's M3 grid (docs/parts.md). P02 and P19 include this file, and the add-ons
+// will include it too, so their bases land on the grid. P19 hangs under the lid
+// and screws up into the captive nuts at four grid points.
 //
 // The lid has an M3 clearance hole every GRID_PITCH mm, with a hex pocket on
 // its underside for a captive M3 nut. An add-on's base screws down into the
