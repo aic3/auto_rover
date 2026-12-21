@@ -16,9 +16,9 @@
 // wide, and up another. rA ran each groove the plate's full length, so its
 // first 1.2 mm printed as separate 7 mm strips, which peeled off the bed on the
 // first print. In rB each row's grooves break every 50 mm, so the first layers
-// are one piece. The
-// IMU sits at the plate's center on four posts, held by one cable tie. The
-// profile's IMU pose comes from these posts, and an assert keeps the two in step.
+// are one piece. The IMU sits at the plate's center on four posts, held by one
+// cable tie. The profile's IMU pose comes from these posts, and an assert keeps
+// the two in step.
 //
 // Room below the plate: 14 mm over the pack and its straps, and 24 mm over the
 // front pods' motors, from x = 49 mm forward.
@@ -149,7 +149,7 @@ module plate() {
             cylinder(d = GRID_HOLE, h = PLATE_T + 2);
             translate(5 * notch_dir(p)) cylinder(d = GRID_HOLE, h = PLATE_T + 2);
         }
-        // Grooves on the top face, between pairs of holes.
+        // Grooves on the top face, one 10 mm segment per entry in GROOVES.
         for (p = GROOVES) translate([p[0], p[1] - CHANNEL[0] / 2, -1])
             cube([GRID_PITCH, CHANNEL[0], CHANNEL[1] + 1]);
         // The IMU's tie: a channel between its two slots, off the grid rows.
