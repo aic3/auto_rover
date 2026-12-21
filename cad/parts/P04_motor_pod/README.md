@@ -51,7 +51,7 @@ openscad --hardwarnings -o P04_motor_pod_rB_PLA.stl P04_motor_pod.scad
 - Joint K, the fender's snap slot, isn't drawn yet. The P08 fender comes in iteration 4.
 - PLA can soften near a warm motor. Iteration 1 logs pod temperature, and we reprint in PETG if it creeps ([docs/design.md](../../../docs/design.md)).
 - Not weighed yet.
-- rB's membrane hasn't been printed or opened yet. On the first rB print, check the bore for strands and the gearbox face for a flat seat.
+- rB printed clean, with no strands in the bore. We haven't checked how the membrane opens or how the gearbox face seats, because the motors haven't arrived.
 
 ## Revisions
 
