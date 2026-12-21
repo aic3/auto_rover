@@ -38,7 +38,8 @@ PLATE_R = 4;
 
 // The lid grid points the plate screws to. Each has a boss under the plate
 // with a hex pocket for an M3 nut. An M3 x 12 screw from the lid's top goes
-// through the lid's 4 mm and the boss's 6 mm and comes out 2 mm below the nut.
+// through a 0.8 mm washer, the lid's 4 mm and the boss's 6 mm, and ends
+// 1.2 mm past the boss, so the nut is fully engaged.
 MOUNTS = [[-30, -50], [-30, 50], [70, -50], [70, 50]];
 MOUNT_BOSS_D = 10;
 MOUNT_BOSS_H = 3;            // under the plate, so the boss is 6 mm in all
@@ -51,7 +52,8 @@ CHANNEL = [3, 1.2];          // [width, depth] of the top face's channels
 
 // The IMU: the Adafruit 4754 BNO085 board, 25.6 x 22.7 mm from Adafruit's
 // listing, 1.6 mm thick. It hangs on four corner posts, components up toward
-// the plate, and one cable tie across its middle holds it against them. L-shaped
+// the plate, and one cable tie, 5 mm off center between the grid rows, holds it
+// against them. L-shaped
 // lips at the corners keep it from sliding.
 IMU_BOARD = [25.6, 22.7, 1.6];
 IMU_GAP = 0.3;               // around the board, inside the lips
