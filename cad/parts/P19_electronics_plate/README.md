@@ -48,5 +48,5 @@ openscad --hardwarnings -o P19_electronics_plate_rB_PLA.stl P19_electronics_plat
 
 ## Revisions
 
-- **rB** (2026-12-21): the grooves on the top face run up to 40 mm and break every 50 mm along each row, instead of running each row's full length. rA's first print failed: those grooves are on the bed side, so the first 1.2 mm printed as 14 separate strips about 7 mm wide, which peeled up and were knocked loose. `tools/test_parts.py` now cuts the plate 0.6 mm above the bed and checks it's one piece.
+- **rB** (2026-12-21): the grooves on the top face run up to 40 mm and break every 50 mm along each row, instead of running each row's full length. rA's first print failed: those grooves are on the bed side, so the first 1.2 mm printed as 14 separate strips about 7 mm wide, which peeled up and were knocked loose. `tools/test_parts.py` now cuts the plate 0.6 mm above the bed and checks it's one piece. rB printed in one piece on 2026-12-21, and the owner reported it looked good.
 - **rA** (2026-12-20): first version, for iteration 1.
