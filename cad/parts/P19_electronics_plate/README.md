@@ -6,7 +6,7 @@ P18 covers the tub's floor grid and leaves only 19 mm above the pack, too little
 
 - **Plate.** 126.5 × 132 × 3 mm, from x = -44 to 82.5 mm, so it stops short of the lid's cable slot behind center and the end walls' lid bosses ahead. Its top face sits flat against the lid's underside.
 - **Mounting.** Four M3 × 12 screws go down from the lid's top through its grid holes at (-30, ±50) and (70, ±50), through the plate, and into M3 nuts in hex pockets at the ends of 10 mm bosses under the plate. The screws clamp the plate to the lid. Put a 9 mm M3 washer (DIN 9021) under each head, because the lid's empty nut pocket leaves only 1.4 mm of lid under it.
-- **Board holes.** 3.2 mm holes at every lid grid point the plate covers take M3 screws, standoffs or 2.5 mm cable ties, and leave room for an add-on's screw from above (joint J). The four points under the IMU's corner posts, (±10, ±10), have no hole, so no add-on can screw there while P19 is fitted. The holes at x = 80 mm open into notches at the plate's front edge. A 3 × 1.2 mm groove on the top face joins pairs of holes along each row, every other pair, offset by one hole on alternate rows. A tie goes down one hole of a pair, around a board and up the other, under the lid. A hole with a tie through it or over it can't take an add-on's screw.
+- **Board holes.** 3.2 mm holes at every lid grid point the plate covers take M3 screws, standoffs or 2.5 mm cable ties, and leave room for an add-on's screw from above (joint J). The four points under the IMU's corner posts, (±10, ±10), have no hole, so no add-on can screw there while P19 is fitted. The holes at x = 80 mm open into notches at the plate's front edge. 3 × 1.2 mm grooves on the top face run along each row for up to 40 mm, five holes, with a 10 mm break between them that moves two holes along from one row to the next. A tie goes down one hole of a groove, around a board up to 33 mm wide, and up another, under the lid. A hole with a tie through it or over it can't take an add-on's screw.
 - **IMU.** The Adafruit 4754 BNO085 board, 25.6 × 22.7 mm, hangs at the plate's center on four 6 mm posts, components up. L-shaped lips at its corners keep it from sliding, and one cable tie through the two slots beside it, 5 mm off center between the grid rows, holds it against the posts. The chip's center ends up 31.5 mm above the axle, which is the profile's IMU pose. The SCAD asserts that the two agree.
 
 Room below the plate, down to what's under it:
@@ -29,7 +29,7 @@ Fit it in this order:
 | --- | --- |
 | Size | 126.5 × 132 × 10.6 mm |
 | Print | Top face on the bed, board side up. No supports. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
-| Slicer estimate | 5 h 9 min and 46.9 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer |
+| Slicer estimate | 5 h 5 min and 46.8 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer |
 | Hardware | 4 × M3 × 12, 4 M3 nuts and 4 M3 × 9 mm washers (DIN 9021). Cable ties, 2.5 mm wide, for the IMU and the boards |
 
 ## Export
@@ -48,5 +48,5 @@ openscad --hardwarnings -o P19_electronics_plate_rB_PLA.stl P19_electronics_plat
 
 ## Revisions
 
-- **rB** (2026-12-21): the grooves on the top face join pairs of holes instead of running each row's full length. rA's first print failed: those grooves are on the bed side, so the first 1.2 mm printed as 14 separate strips about 7 mm wide, which peeled up and were knocked loose. `tools/test_parts.py` now cuts the plate 0.6 mm above the bed and checks it's one piece.
+- **rB** (2026-12-21): the grooves on the top face run up to 40 mm and break every 50 mm along each row, instead of running each row's full length. rA's first print failed: those grooves are on the bed side, so the first 1.2 mm printed as 14 separate strips about 7 mm wide, which peeled up and were knocked loose. `tools/test_parts.py` now cuts the plate 0.6 mm above the bed and checks it's one piece.
 - **rA** (2026-12-20): first version, for iteration 1.
