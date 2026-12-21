@@ -1,6 +1,6 @@
-// The tub floor's mounting pattern, for P18 (battery tray) and P19
-// (electronics plate) (docs/parts.md). P01 includes this file now, and P18 and
-// P19 will include it too.
+// The tub floor's mounting pattern, for P18 (battery tray) (docs/parts.md).
+// P01 and P18 include this file. P18 rA covers the whole grid, so P19 hangs
+// under the lid instead (issue 164).
 //
 // Twelve heat-set inserts stand in bosses on the floor, on a 40 x 30 mm grid
 // clear of the pods' floor notches. A tray or plate screws down onto any of

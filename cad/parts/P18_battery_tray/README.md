@@ -9,7 +9,7 @@ The tray holds the 3S pack in [docs/bom.md](../../../docs/bom.md), the Tenergy 3
 - **Strap slots.** Two 3 × 22 mm slots just outside each long wall, 30 mm either side of center. Each of the two straps, a 20 mm hook-and-loop strap or two cable ties, goes down one slot, under the plate between the bosses, up the slot on the other side and over the pack.
 - **Fuse holder ledge.** Each end has a 5 mm ledge past the wall with two 5 × 2 mm slots, for cable ties around the inline fuse holder.
 
-The pack's top is 31 mm above the tub's underside, which leaves 19 mm under the lid for P19 and the wiring. The tray covers the whole floor grid, and the profile's IMU, 10 mm above the axle, is inside the pack now. [Issue 164](https://github.com/aic3/auto_rover/issues/164) tracks where P19 and the IMU go instead.
+The pack's top is 31 mm above the tub's underside, which leaves 19 mm under the lid for P19 and the wiring. The tray covers the whole floor grid, so P19 and the IMU hang under the lid instead ([issue 164](https://github.com/aic3/auto_rover/issues/164)).
 
 Fit it in this order:
 

@@ -112,7 +112,8 @@ sensors:
     model: BNO085
     enabled: true
     parent: base_link
-    xyz: [0.0, 0.0, 0.010]
+    # On the P19 plate under the lid, components up. P19's assert checks this.
+    xyz: [0.0, 0.0, 0.0315]
     rpy: [0.0, 0.0, 0.0]
     topic: imu/data
     # The *_std values only set the covariances the EKF reads. They're proposed
