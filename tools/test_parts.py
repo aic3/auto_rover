@@ -203,5 +203,6 @@ def test_the_clash_check_sees_the_battery_tray(tmp_path):
 
 @needs_openscad
 def test_the_clash_check_sees_the_electronics_plate(tmp_path):
-    # Lowered 18 mm, the plate's IMU posts and the plate itself reach the pack.
-    assert clash(tmp_path, plate_drop=18) > 100.0
+    # Lowered 9 mm, only the IMU board reaches the pack, so this also fails if
+    # the clash check stops drawing the IMU.
+    assert clash(tmp_path, plate_drop=9) > 100.0

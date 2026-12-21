@@ -6,8 +6,9 @@
 // P18 covers the tub's floor grid, and above the pack only 19 mm is left under
 // the lid, so the owner chose on 2026-12-20 to hang the electronics under the
 // lid (issue 164). The plate's top face sits flat against the lid's underside.
-// Four countersunk M3 screws come up through it into the lid's captive nuts,
-// so the plate and its boards lift off with the lid.
+// Four M3 x 12 screws go down from the lid's top, through its grid holes and
+// the plate, into nuts in hex pockets under the plate, so the screws clamp the
+// plate to the lid. The plate and its boards lift off with the lid.
 //
 // The boards hang below the plate. Its holes line up with the lid's grid, and
 // a shallow channel on its top face runs along each row of holes, so a cable
@@ -31,15 +32,21 @@ include <../../../joints/joint_J.scad>
 $fn = 48;
 
 PLATE_T = 3;
-PLATE_X = [-42, 82];         // stops short of the lid's cable slot behind and its end bosses ahead
+PLATE_X = [-44, 82.5];         // stops short of the lid's cable slot behind and its end bosses ahead
 PLATE_Y = 66;                // +-, clear of the side walls' lid bosses and the pods' flanges
 PLATE_R = 4;
 
-// The lid grid points the plate screws to, with M3 x 6 countersunk screws
-// into the lid's captive nuts.
+// The lid grid points the plate screws to. Each has a boss under the plate
+// with a hex pocket for an M3 nut. An M3 x 12 screw from the lid's top goes
+// through the lid's 4 mm and the boss's 6 mm and comes out 2 mm below the nut.
 MOUNTS = [[-30, -50], [-30, 50], [70, -50], [70, 50]];
+MOUNT_BOSS_D = 10;
+MOUNT_BOSS_H = 3;            // under the plate, so the boss is 6 mm in all
+MOUNT_SCREW_L = 12;
+assert(MOUNT_SCREW_L >= lid_thickness + PLATE_T + MOUNT_BOSS_H, "the mount screws don't reach through the nuts");
+assert(PLATE_T + MOUNT_BOSS_H - NUT_POCKET_DEPTH >= 3, "less than 3 mm of plastic above the mount nuts");
 
-GRID_HOLE = M3_CLEAR + hole_offset + 0.2;   // fits a 2.5 mm cable tie as well as an M3 screw
+GRID_HOLE = M3_CLEAR + hole_offset + 0.2;   // 3.2 mm in PLA: fits a 2.5 mm cable tie as well as an M3 screw
 CHANNEL = [3, 1.2];          // [width, depth] of the top face's channels
 
 // The IMU: the Adafruit 4754 BNO085 board, 25.6 x 22.7 mm from Adafruit's
@@ -72,8 +79,25 @@ for (s = LID_SCREWS)
 assert(PLATE_Y + 1 <= tub[1] / 2 - TUB_WALL - FLANGE_T, "the plate reaches a pod's flange");
 
 function in_plate(p, inset) = p[0] >= PLATE_X[0] + inset && p[0] <= PLATE_X[1] - inset && abs(p[1]) <= PLATE_Y - inset;
-function in_imu_zone(p) = abs(p[0]) <= IMU_TIE_X + 4 && abs(p[1]) <= IMU_BOARD[1] / 2 + 4;
-HOLES = [for (p = GRID_POINTS) if (in_plate(p, 5) && !in_imu_zone(p) && len([for (m = MOUNTS) if (m == p) m]) == 0) p];
+// Every lid grid point the plate covers gets a hole, so an add-on's screw,
+// which may stand 3 mm below the lid (joint J), goes into it. The only points
+// left out are those whose hole would cut an IMU post or lip. BLOCKED lists
+// them, and docs/parts.md names them.
+function hits_imu(p) = abs(p[0]) <= IMU_BOARD[0] / 2 + IMU_GAP + IMU_LIP + GRID_HOLE / 2 + 0.5
+                    && abs(p[1]) <= IMU_BOARD[1] / 2 + IMU_GAP + IMU_LIP + GRID_HOLE / 2 + 0.5
+                    && (abs(p[0]) >= IMU_BOARD[0] / 2 - IMU_POST_D - GRID_HOLE / 2
+                        && abs(p[1]) >= IMU_BOARD[1] / 2 - IMU_POST_D - GRID_HOLE / 2);
+function is_mount(p) = len([for (m = MOUNTS) if (m == p) m]) > 0;
+EDGE_WALL = 0.8;             // the least plastic between a hole and the plate's edge
+COVERED = [for (p = GRID_POINTS) if (in_plate(p, -GRID_HOLE / 2)) p];
+// A hole too close to the edge for EDGE_WALL opens into a notch instead.
+function notch_dir(p) = p[0] > PLATE_X[1] - GRID_HOLE / 2 - EDGE_WALL ? [1, 0]
+                      : p[0] < PLATE_X[0] + GRID_HOLE / 2 + EDGE_WALL ? [-1, 0]
+                      : p[1] > PLATE_Y - GRID_HOLE / 2 - EDGE_WALL ? [0, 1]
+                      : p[1] < -PLATE_Y + GRID_HOLE / 2 + EDGE_WALL ? [0, -1] : [0, 0];
+BLOCKED = [for (p = COVERED) if (hits_imu(p)) p];
+HOLES = [for (p = COVERED) if (!hits_imu(p) && !is_mount(p)) p];
+assert(BLOCKED == [[-10, -10], [-10, 10], [10, -10], [10, 10]], str("P19 now blocks grid points ", BLOCKED, ": update docs/parts.md"));
 ROWS = [for (y = [-PLATE_Y + 5 : GRID_PITCH : PLATE_Y - 5]) if (len([for (p = HOLES) if (p[1] == round(y / 10) * 10) p]) > 0) round(y / 10) * 10];
 
 module outline() {
@@ -103,15 +127,23 @@ module plate() {
         union() {
             linear_extrude(PLATE_T) outline();
             imu_mount();
+            for (m = MOUNTS) translate([m[0], m[1], PLATE_T]) cylinder(d = MOUNT_BOSS_D, h = MOUNT_BOSS_H);
         }
-        for (p = HOLES) translate([p[0], p[1], -1]) cylinder(d = GRID_HOLE, h = PLATE_T + 2);
+        for (p = HOLES) translate([p[0], p[1], -1]) hull() {
+            cylinder(d = GRID_HOLE, h = PLATE_T + 2);
+            translate(5 * notch_dir(p)) cylinder(d = GRID_HOLE, h = PLATE_T + 2);
+        }
         // Channels on the top face, along each row of holes and through the IMU's tie slots.
         for (y = concat(ROWS, [0])) translate([PLATE_X[0] - 1, y - CHANNEL[0] / 2, -1])
             cube([PLATE_X[1] - PLATE_X[0] + 2, CHANNEL[0], CHANNEL[1] + 1]);
         for (sx = [-1, 1]) translate([sx * IMU_TIE_X, 0, PLATE_T / 2])
             cube([IMU_TIE_SLOT[0], IMU_TIE_SLOT[1], PLATE_T + 2], center = true);
-        // Countersunk screws up into the lid's nuts, heads flush with the board side.
-        for (m = MOUNTS) translate([m[0], m[1], PLATE_T]) mirror([0, 0, 1]) countersunk_m3(PLATE_T);
+        // The mount screws' holes, and the nuts' hex pockets in the bosses' ends.
+        for (m = MOUNTS) translate([m[0], m[1], 0]) {
+            translate([0, 0, -1]) cylinder(d = M3_CLEAR + hole_offset, h = PLATE_T + MOUNT_BOSS_H + 2);
+            translate([0, 0, PLATE_T + MOUNT_BOSS_H - NUT_POCKET_DEPTH])
+                cylinder(d = (NUT_POCKET_AF + hole_offset) / cos(30), h = NUT_POCKET_DEPTH + 1, $fn = 6);
+        }
     }
 }
 
