@@ -206,3 +206,37 @@ def test_the_clash_check_sees_the_electronics_plate(tmp_path):
     # Lowered 9 mm, only the IMU board reaches the pack, so this also fails if
     # the clash check stops drawing the IMU.
     assert clash(tmp_path, plate_drop=9) > 100.0
+
+
+P19_FIRST_LAYERS = """use <{root}/cad/parts/P19_electronics_plate/src/P19_electronics_plate.scad>
+projection(cut = true) translate([0, 0, -0.6]) plate();
+"""
+
+
+def outer_loops(svg):
+    """How many separate pieces a 2D OpenSCAD SVG holds: its loops that wind the
+    same way as the largest one. Holes wind the other way."""
+    text = svg.read_text()
+    path = " ".join(re.findall(r'd="([^"]+)"', text))
+    loops = []
+    for sub in re.split(r"M", path):
+        nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?(?:e-?\d+)?", sub)]
+        if len(nums) >= 6:
+            loops.append(list(zip(nums[0::2], nums[1::2])))
+    areas = [sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(loop, loop[1:] + loop[:1])) / 2 for loop in loops]
+    largest = max(areas, key=abs)
+    return sum(1 for a in areas if a * largest > 0)
+
+
+@needs_openscad
+def test_the_electronics_plates_first_layers_are_one_piece(tmp_path):
+    # P19 rA's grooves ran the plate's full length on its bed face, so its first
+    # 1.2 mm printed as 14 separate strips, which peeled off the bed. Cut the
+    # plate 0.6 mm above the bed and check it's one piece there.
+    probe = tmp_path / "probe.scad"
+    probe.write_text(P19_FIRST_LAYERS.format(root=ROOT))
+    out = tmp_path / "cut.svg"
+    result = subprocess.run(["openscad", "-D", "$fn=16", "-o", str(out), str(probe)],
+                            capture_output=True, text=True, timeout=600)
+    assert result.returncode == 0 and out.exists(), result.stderr
+    assert outer_loops(out) == 1, "the plate's first layers print in more than one piece"

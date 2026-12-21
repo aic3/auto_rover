@@ -1,4 +1,4 @@
-// P19 electronics plate, rA. Hangs under the P02 lid from its M3 grid (joint J,
+// P19 electronics plate, rB. Hangs under the P02 lid from its M3 grid (joint J,
 // docs/parts.md).
 //
 //   openscad --hardwarnings -o P19_electronics_plate_rA_PLA.stl P19_electronics_plate.scad
@@ -11,8 +11,11 @@
 // plate to the lid. The plate and its boards lift off with the lid.
 //
 // The boards hang below the plate. Its holes line up with the lid's grid, and
-// a shallow channel on its top face runs along each row of holes, so a cable
-// tie can go down one hole, around a board or standoff, and up another. The
+// a short groove on its top face joins pairs of holes along each row, so a
+// cable tie can go down one hole, around a board or standoff, and up the other.
+// rA ran each groove the plate's full length, so its first 1.2 mm printed as
+// separate 7 mm strips, which peeled off the bed on the first print. In rB the
+// grooves only join pairs, so the first layers are one piece. The
 // IMU sits at the plate's center on four posts, held by one cable tie. The
 // profile's IMU pose comes from these posts, and an assert keeps the two in step.
 //
@@ -48,7 +51,7 @@ assert(MOUNT_SCREW_L >= lid_thickness + PLATE_T + MOUNT_BOSS_H, "the mount screw
 assert(PLATE_T + MOUNT_BOSS_H - NUT_POCKET_DEPTH >= 3, "less than 3 mm of plastic above the mount nuts");
 
 GRID_HOLE = M3_CLEAR + hole_offset + 0.2;   // 3.2 mm in PLA: fits a 2.5 mm cable tie as well as an M3 screw
-CHANNEL = [3, 1.2];          // [width, depth] of the top face's channels
+CHANNEL = [3, 1.2];          // [width, depth] of the top face's grooves
 
 // The IMU: the Adafruit 4754 BNO085 board, 25.6 x 22.7 mm from Adafruit's
 // listing, 1.6 mm thick. It hangs on four corner posts, components up toward
@@ -102,7 +105,11 @@ HOLES = [for (p = COVERED) if (!hits_imu(p) && !is_mount(p)) p];
 assert(len([for (p = HOLES) if (notch_dir(p) == [1, 0]) p]) == len([for (p = HOLES) if (p[0] == 80) p]),
        "the holes at x = 80 mm should open into notches");
 assert(BLOCKED == [[-10, -10], [-10, 10], [10, -10], [10, 10]], str("P19 now blocks grid points ", BLOCKED, ": update docs/parts.md"));
-ROWS = [for (y = [-PLATE_Y + 5 : GRID_PITCH : PLATE_Y - 5]) if (len([for (p = HOLES) if (p[1] == round(y / 10) * 10) p]) > 0) round(y / 10) * 10];
+function is_hole(p) = len([for (h = HOLES) if (h == p) h]) > 0;
+// Each groove joins a hole to the next one in +x. Pairs start on every other
+// column, offset by a column on alternate rows, so no groove meets another.
+function pair_start(p) = (round(p[0] / GRID_PITCH) + round(p[1] / GRID_PITCH)) % 2 == 0;
+GROOVES = [for (p = HOLES) if (pair_start(p) && is_hole(p + [GRID_PITCH, 0])) p];
 
 module outline() {
     translate([PLATE_X[0] + PLATE_R, -PLATE_Y + PLATE_R])
@@ -137,9 +144,9 @@ module plate() {
             cylinder(d = GRID_HOLE, h = PLATE_T + 2);
             translate(5 * notch_dir(p)) cylinder(d = GRID_HOLE, h = PLATE_T + 2);
         }
-        // Channels on the top face, along each row of holes and through the IMU's tie slots.
-        for (y = ROWS) translate([PLATE_X[0] - 1, y - CHANNEL[0] / 2, -1])
-            cube([PLATE_X[1] - PLATE_X[0] + 2, CHANNEL[0], CHANNEL[1] + 1]);
+        // Grooves on the top face, between pairs of holes.
+        for (p = GROOVES) translate([p[0], p[1] - CHANNEL[0] / 2, -1])
+            cube([GRID_PITCH, CHANNEL[0], CHANNEL[1] + 1]);
         // The IMU's tie: a channel between its two slots, off the grid rows.
         translate([-IMU_TIE_X - IMU_TIE_SLOT[0] / 2, IMU_TIE_Y - CHANNEL[0] / 2, -1])
             cube([2 * IMU_TIE_X + IMU_TIE_SLOT[0], CHANNEL[0], CHANNEL[1] + 1]);

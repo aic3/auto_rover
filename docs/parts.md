@@ -32,7 +32,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P16 | GNSS antenna mount | ASA | 1 | J | rA | Add-on | Optional: print it only with the GNSS add-on. The antenna sees the sky through the 2 mm shell |
 | P17 | E-stop body + collar | ASA, red cap | 1 | J | rA | It 1 | Collar seals at the shell |
 | P18 | Battery tray | PETG | 1 | tub floor | rA | It 1 | Plate down, wall up; no supports. Takes the Tenergy 31084-07 in either listed size, 111 × 73 or 116 × 67 mm. Screws to the floor's four inserts at x = 0, `cad/joints/tub_floor.scad`, and covers the rest of the grid ([issue 164](https://github.com/aic3/auto_rover/issues/164)) |
-| P19 | Electronics plate | PETG | 1 | J | rA | It 1 | Top face down, board side up; no supports. Hangs under the lid, screwed down from the lid's top at four grid points. M3 holes at the lid's grid points with cable-tie channels, and the IMU's posts at the center, which block grid points (±10, ±10) |
+| P19 | Electronics plate | PETG | 1 | J | rB | It 1 | Top face down, board side up; no supports. Hangs under the lid, screwed down from the lid's top at four grid points. M3 holes at the lid's grid points with short cable-tie grooves between pairs, so the first layers print as one piece, and the IMU's posts at the center, which block grid points (±10, ±10) |
 | P20 | Vent cover | ASA | 1 | tub rear | rA | It 7 | Shields the membrane vent |
 | P21 | Shell latch, quarter-turn | ASA | 4 | E | rA | It 4 | Print upright |
 | P22 | Shell edge seal | TPU 95A | 1 | E | rA | It 7 | Flat strip pressed into the shell rim |
