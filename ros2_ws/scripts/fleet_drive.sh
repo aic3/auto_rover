@@ -85,6 +85,7 @@ finish() {
   exit "$status"
 }
 trap finish EXIT
+need_fastdds_profile
 
 eval_share="$(ros2 pkg prefix twinrover_eval)/share/twinrover_eval"
 course_file="$(find "$eval_share/courses" -mindepth 2 -maxdepth 2 -name "$course.json" | head -n 1)"

@@ -73,6 +73,7 @@ finish() {
   exit "$status"
 }
 trap finish EXIT
+need_fastdds_profile
 
 # A course belongs to the gate whose folder holds it, such as
 # courses/iteration7/yard_s1.json. Course names are unique across gates.

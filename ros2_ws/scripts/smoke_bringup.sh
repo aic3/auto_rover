@@ -34,6 +34,7 @@ set -euo pipefail
 # can test them against a fake ros2.
 # shellcheck source=smoke_lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/smoke_lib.sh"
+need_fastdds_profile
 
 profile="${1:-twinrover_v1.yaml}"
 case "$profile" in
@@ -155,7 +156,7 @@ if [ "$navigation" = true ]; then
   # don't use one. behavior_server and slam_toolbox need no TF, so they reach
   # active, and slam_toolbox only then publishes the per-rover map. bt_navigator
   # can't: loading its tree needs the planner's is_path_valid service, which the
-  # planner only offers once active, so lifecycle_up.sh holds its activate until
+  # planner only offers once active, so lifecycle_up holds its activate until
   # the planner is active, and with no TF it stays inactive.
   slam_checks=(
     "/$namespace/slam_toolbox|active"
@@ -206,7 +207,7 @@ wait_for "${checks[@]}" || report
 echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
 
 # bt_navigator passes as configured whether it's waiting for the planner or
-# failing to load its tree, so the launch log says which. lifecycle_up.sh
+# failing to load its tree, so the launch log says which. lifecycle_up
 # should hold its activate until the planner is active, which with no TF is
 # never, and so it should never try to load the tree.
 if [ "$navigation" = true ]; then
@@ -346,7 +347,7 @@ if [ "$base" = true ]; then
   echo "ok  $profile: bringup refuses base:=udp with joint_state_publisher:=true"
 fi
 
-# lifecycle_up.sh brings the EKF and the collision monitor back after a
+# lifecycle_up brings the EKF and the collision monitor back after a
 # crash. Kill both at once and check that both are active again. Each pattern
 # ends at a space or the end of the command line, so a node whose name only
 # starts the same, such as a later ekf_filter_node_global, isn't killed.
@@ -368,7 +369,7 @@ if ! gdb_check; then
 fi
 
 if [ "$navigation" = true ]; then
-  # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
+  # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up
   # brings it back after a crash. Kill it once and check that it does.
   killed=$SECONDS
   if ! pkill -KILL -f async_slam_toolbox_node; then
@@ -380,7 +381,7 @@ if [ "$navigation" = true ]; then
   wait_for "${slam_checks[@]}" || report
   echo "ok  $profile: slam_toolbox came back $((SECONDS - killed)) s after a crash"
   # No lifecycle manager runs the Nav2 servers either. Kill behavior_server,
-  # which needs no TF to activate, and check that lifecycle_up.sh brings it
+  # which needs no TF to activate, and check that lifecycle_up brings it
   # back to active.
   killed=$SECONDS
   if ! pkill -KILL -f "__node:=behavior_server"; then

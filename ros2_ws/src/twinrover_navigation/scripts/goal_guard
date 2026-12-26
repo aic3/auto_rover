@@ -13,7 +13,7 @@ So a goal sent during the stop, or too soon after it for the wheels to turn,
 is canceled too. Then it logs that you can send a new goal.
 
 It asks twice a second instead of once, because a single request or its
-reply can get lost, as with the lifecycle services (lifecycle_up.sh).
+reply can get lost, as with the lifecycle services (lifecycle_up).
 """
 
 import time
