@@ -289,7 +289,7 @@ def test_crash_report_stops_at_the_respawned_process(tmp_path):
 # for a node that hangs while it shuts down, so it ignores INT and TERM. In
 # issue 116 a node like that outlived its launch and broke the next one.
 # $CHILD_GROUP set runs the child under `timeout`, which puts it in a process
-# group of its own, as lifecycle_up.sh's ros2 calls are. The child's output
+# group of its own, as the smoke test's ros2 calls are. The child's output
 # goes to /dev/null, so if it outlives the test script, the test fails on its
 # asserts instead of waiting for the child to close the output pipe.
 FAKE_LAUNCH = """
