@@ -701,6 +701,11 @@ def test_a_pack_too_empty_to_drive_shuts_down_sooner_also_with_the_e_stop_on():
     assert shutdown_after(battery.Battery(model(), tau_s=0.0), lambda t: 8.9 if t < 10 else 9.4) == 30
 
 
+def test_a_pack_the_esp32_drives_on_again_gets_the_full_5_minutes():
+    # 10.0 V is above the firmware's 9.9 V, but still critical by our hysteresis (PR 176 review, F10).
+    assert shutdown_after(battery.Battery(model(), tau_s=0.0), lambda t: 8.9 if t < 10 else 10.0) == 300
+
+
 def test_the_esp32s_low_voltage_stop_counts_too():
     pack = battery.Battery(model(), tau_s=0.0)
     pack.update(9.6, -1.0, 0.0)
@@ -713,6 +718,8 @@ def test_a_pi_on_bench_power_with_the_pack_off_stays_on(volts):
     # The ESP32 and the INA219 run from USB then and read about 0 V (PR 176 review, F1).
     pack = battery.Battery(model())
     assert shutdown_after(pack, lambda t: volts) is None
+    pack.update(11.1, 0.0, 9998.0)   # a charge from before the pack was switched off doesn't stay
+    assert math.isnan(pack.update(volts, 0.0, 9998.5)[0]["percentage"])
     assert not pack.lock.on and not pack.update(volts, 0.0, 9999.0)[0]["present"]
 
 
