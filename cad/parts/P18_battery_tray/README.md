@@ -13,7 +13,7 @@ The pack's top is 31 mm above the tub's underside, which leaves 19 mm under the 
 
 Fit it in this order:
 
-1. On tub rB, glue an M3 nut into each of the four pockets at x = 0, from below. Clear the thin skin above each one with a 3 mm drill.
+1. On tub rB, clear the thin skin above each of the four pockets at x = 0 with a 3 mm drill, from above. Then glue an M3 nut into each pocket from below.
 2. Thread the straps through their slots and under the plate.
 3. Screw the plate down with four countersunk screws: M3 × 10 on tub rB, M3 × 8 on rA. An M3 × 8 barely reaches rB's nuts.
 4. Put the pack in with its leads through a gap, and tighten the straps over it.

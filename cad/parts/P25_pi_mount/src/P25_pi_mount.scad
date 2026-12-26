@@ -33,7 +33,7 @@ M25_CLEAR = 2.5;
 M25_NUT_AF = 5 + NUT_CLEARANCE;
 M25_NUT_T = 2;
 M25_SCREW_L = 10;
-M25_POCKET = 2.9;            // from the underside
+M25_POCKET = 2.8;            // from the underside, a whole number of 0.2 mm layers
 // For tools/test_parts.py, which checks the membranes.
 function pi_holes() = PI_HOLES;
 function pi_nut_roof_z() = M25_POCKET;
