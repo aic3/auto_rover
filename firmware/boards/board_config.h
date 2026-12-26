@@ -18,6 +18,8 @@
 #define WHEEL_STATE_PERIOD_US 20000         // 50 Hz
 #define STATUS_PERIOD_US 50000              // 20 Hz, the bumper's rate_hz
 #define FIRMWARE_PERIOD_US 5000000          // the version again every 5 s, for a Pi or recording that starts late
+#define RC_PERIOD_US 50000                  // 20 Hz while the drive switch is on, as the other command sources
+#define RC_STICK_DEADBAND 0.05f             // of full travel, proposed
 #define HEALTH_PERIOD_US 1000000            // 1 Hz
 #define BATTERY_PERIOD_US 500000            // 2 Hz
 #define IMU_REPORT_PERIOD_US 10000          // 100 Hz, the IMU's rate_hz
@@ -62,6 +64,7 @@ static inline rover_config_t board_rover_config(const char *commit, const unsign
         .wheel_state_period_us = WHEEL_STATE_PERIOD_US,
         .status_period_us = STATUS_PERIOD_US,
         .firmware_period_us = FIRMWARE_PERIOD_US,
+        .rc_period_us = RC_PERIOD_US,
         .health_period_us = HEALTH_PERIOD_US,
         .version = {version[0], version[1], version[2]},
         .commit = commit,

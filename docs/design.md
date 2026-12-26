@@ -163,7 +163,9 @@ Every rover is a common core plus a variant, set by its profile ([variants/](../
 
 ```mermaid
 flowchart LR
-  E[Hardware e-stop + bumper<br/>lock, 255] --> M
+  E[E-stop lock<br/>255] --> M
+  L[Tilt, bumper and battery locks<br/>90, teleop still drives] --> M
+  R[RC sticks<br/>110] --> M
   T[Remote teleop<br/>100] --> M
   V[Voice<br/>80] --> M
   N[Nav2 / fleet task<br/>50] --> M
@@ -175,7 +177,7 @@ The configuration is [`twist_mux.yaml`](../ros2_ws/src/twinrover_bringup/config/
 
 ### Remote control
 
-Gamepad (`joy` + `teleop_twist_joy`, with a dead-man button), web or Foxglove panel, Unity fleet console, and a `set_mode` service: autonomous, assisted, manual.
+The RC transmitter: a switch gives the sticks control, and `twinrover_base` publishes them on `cmd_vel/rc`, ahead of every other source. They reach a Pi on USB without Wi-Fi, and on a rover with a lidar the collision monitor still watches them. Also a gamepad (`joy` + `teleop_twist_joy`, with a dead-man button), web or Foxglove panel, Unity fleet console, and a `set_mode` service: autonomous, assisted, manual.
 
 ### Voice
 

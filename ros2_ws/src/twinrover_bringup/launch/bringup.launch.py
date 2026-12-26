@@ -84,6 +84,9 @@ def _launch(context):
         namespace=namespace,
         parameters=layered("twist_mux.yaml", environment),
         remappings=launch_args.remaps(("cmd_vel_out", "cmd_vel_mux")),
+        # Every command goes through it, so without it the rover can't be driven at all.
+        respawn=True,
+        respawn_delay=2.0,
     )
 
     # Turns cmd_vel_mux into cmd_vel, so it runs whatever is in control.

@@ -33,6 +33,7 @@ def test_every_frame_the_esp32_sends_reads_on_the_pi(host_build):
     assert decoded["FIRMWARE"][:2] == (protocol.FIRMWARE, 300)
     assert protocol.firmware_text(decoded["FIRMWARE"][2]) == "0.1.2 (1a2b3c4d+) on twinrover_v1_rA"
     assert decoded["HEALTH"] == (protocol.HEALTH, 12, (protocol.STALLED, 0x5, 0x4, protocol.NO_BATTERY, 700, 3))
+    assert decoded["RC"] == (protocol.RC, 13, (1, 0.5, -0.25))
     # And the same bytes as Python writes for the same values.
     assert bytes.fromhex(frames["BATTERY"]) == protocol.encode(protocol.BATTERY, 7, 11.5, -1.25)
     assert bytes.fromhex(frames["STATUS"]) == protocol.encode(protocol.STATUS, 0, 0x09)

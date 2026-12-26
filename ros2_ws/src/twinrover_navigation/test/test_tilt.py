@@ -129,11 +129,12 @@ def test_config_builds_a_latch_and_outdoors_is_stricter(environment):
     assert guard.max_deg == (20.0 if environment == "outdoor" else 30.0)
 
 
-def test_twist_mux_lock_blocks_autonomy_but_not_teleop():
+@pytest.mark.parametrize("name, topic", [("tilt", "tilt_lock"), ("bumper", "bumper"), ("battery", "battery_lock")])
+def test_twist_mux_lock_blocks_autonomy_but_not_teleop(name, topic):
     mux = yaml.safe_load((BRINGUP / "config" / "base" / "twist_mux.yaml").read_text())["/**/twist_mux"]["ros__parameters"]
-    tilt = mux["locks"]["tilt"]
-    assert tilt["topic"] == "tilt_lock"
-    blocked = {name for name, t in mux["topics"].items() if t["priority"] < tilt["priority"]}
+    lock = mux["locks"][name]
+    assert lock["topic"] == topic
+    blocked = {source for source, t in mux["topics"].items() if t["priority"] < lock["priority"]}
     assert blocked == {"voice", "navigation", "policy"}
 
 

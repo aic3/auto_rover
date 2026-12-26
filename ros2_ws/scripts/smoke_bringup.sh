@@ -147,6 +147,9 @@ checks=(
   # below sends. The value is checked below.
   "/$namespace/tilt_lock|publisher"
   "/$namespace/tilt_lock|subscriber"
+  # twist_mux's other locks.
+  "/$namespace/bumper|subscriber"
+  "/$namespace/battery_lock|subscriber"
 )
 if [ "$navigation" = true ]; then
   # The controller and planner servers' lifecycle services block while their
@@ -187,6 +190,7 @@ if [ "$base" = true ]; then
     "/$namespace/e_stop|publisher"
     "/$namespace/firmware|publisher"
     "/$namespace/diagnostics|publisher"
+    "/$namespace/battery_lock|publisher"
     "/$namespace/cmd_vel|subscriber"
   )
 fi
@@ -335,6 +339,24 @@ if [ "$base" = true ]; then
   fi
   echo "ok  $profile: base_bridge publishes the fake ESP32's battery, wheels, odometry, IMU, e-stop and firmware," \
     "drops old commands, and sends it $(grep -c '^WHEEL_CMD ' "$fake_log") wheel commands"
+  # A second fake ESP32 holds the RC sticks half forward and a quarter to the
+  # right. The chassis allows 0.4 m/s and 1 rad/s, so that's 0.2 m/s and
+  # -0.25 rad/s, and 4.505 rad/s on the left wheels and 3.495 on the right. It
+  # has no lidar, so the collision monitor passes the command on.
+  stop_session "$fake_pid" || true
+  sleep 2   # base_bridge takes a new sender once the old one has been silent for 1 s
+  ( trap - INT
+    exec setsid python3 -m twinrover_base.fake_esp32 --port 8888 --seconds 900 --sticks 0.5 -0.25 >"$fake_log" 2>&1 ) &
+  fake_pid=$!
+  for _ in $(seq 20); do grep -q "left=4.50.* right=3.49" "$fake_log" && break; sleep 1; done
+  lock="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/battery_lock" --field data 2>/dev/null || true)"
+  if ! grep -q "left=4.50.* right=3.49" "$fake_log" || ! grep -qix "false" <<<"$(head -1 <<<"$lock")"; then
+    echo "FAIL  $profile: the RC sticks should reach the wheels as 4.5 and 3.5 rad/s, and battery_lock be false, got '$lock'" >&2
+    echo "--- fake ESP32 ---" >&2; tail -20 "$fake_log" >&2
+    echo "--- launch log ---" >&2; cat "$log" >&2
+    exit 1
+  fi
+  echo "ok  $profile: the RC sticks reach the wheels, and the battery lock is off at 11.4 V"
   # Both would publish joint_states, so bringup must refuse the pair before
   # it starts anything.
   refused="$(timeout -k 2 60 ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" base:=udp \
@@ -362,6 +384,24 @@ done
 sleep 3
 wait_for "/$namespace/ekf_filter_node|active" "/$namespace/collision_monitor|active" || report
 echo "ok  $profile: the EKF and the collision monitor came back $((SECONDS - killed)) s after a crash"
+# twist_mux and robot_state_publisher have no lifecycle to ask. Their topics
+# can stay listed for 20 s after a crash, so look for a new process instead.
+for process in lib/twist_mux/twist_mux robot_state_publisher; do
+  pattern="$process.*__ns:=/$namespace( |\$)"
+  old="$(pids_of "$pattern")"
+  if [ -z "$old" ] || ! pkill -KILL -f "$pattern"; then
+    echo "FAIL  $profile: no $process process to kill" >&2
+    ps -eo args >&2
+    exit 1
+  fi
+  if ! wait_for_new_process "$pattern" "$old" 20; then
+    echo "FAIL  $profile: $process didn't start again within 20 s of a crash" >&2
+    echo "--- launch log ---" >&2; cat "$log" >&2
+    exit 1
+  fi
+done
+wait_for "/$namespace/cmd_vel/nav|subscriber" "/$namespace/cmd_vel_mux|publisher" "/$namespace/robot_description|publisher" || report
+echo "ok  $profile: twist_mux and robot_state_publisher came back after a crash"
 # In CI gdb has now started the EKF twice, before and after the kill.
 if ! gdb_check; then
   echo "--- launch log ---" >&2; cat "$log" >&2

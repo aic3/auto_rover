@@ -42,6 +42,9 @@ def _launch(context):
             namespace=namespace,
             parameters=[{"robot_description": urdf}],
             remappings=launch_args.remaps(),
+            # Its TF is latched, and every node that uses the scan needs it.
+            respawn=True,
+            respawn_delay=2.0,
         )
     ]
     if use_jsp:

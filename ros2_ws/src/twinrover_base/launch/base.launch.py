@@ -1,7 +1,7 @@
 """Start base_bridge, the Pi's end of the ESP32 link (ADR 0011).
 
+    ros2 launch twinrover_base base.launch.py                    # serial
     ros2 launch twinrover_base base.launch.py transport:=udp
-    ros2 launch twinrover_base base.launch.py transport:=serial device:=/dev/ttyACM0
 
 Bringup includes this with base:=udp or base:=serial. The bridge reads the
 profile for the wheel geometry, the speed limits and the battery.
@@ -35,8 +35,8 @@ def _launch(context):
 def generate_launch_description():
     return LaunchDescription([
         *launch_args.declare(),
-        DeclareLaunchArgument("transport", default_value="udp", choices=list(TRANSPORTS),
-                              description="udp (Wi-Fi) or serial (USB)"),
+        DeclareLaunchArgument("transport", default_value="serial", choices=list(TRANSPORTS),
+                              description="serial (USB, for a rover that drives) or udp (Wi-Fi)"),
         DeclareLaunchArgument("device", default_value="", description="Serial device (default in config/base.yaml)"),
         DeclareLaunchArgument("port", default_value="", description="UDP port to listen on (default in config/base.yaml)"),
         OpaqueFunction(function=_launch),

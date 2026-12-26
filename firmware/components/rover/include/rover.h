@@ -28,6 +28,7 @@ typedef struct {
     uint32_t wheel_state_period_us;     // 20000 for 50 Hz
     uint32_t status_period_us;          // 50000 for 20 Hz, and at once on a change
     uint32_t firmware_period_us;        // how often the version is sent again
+    uint32_t rc_period_us;              // how often the sticks are sent while the drive switch is on
     uint32_t health_period_us;          // how often HEALTH is sent, and at once on a change
     uint8_t version[3];                 // major, minor, patch
     const char *commit;
@@ -40,6 +41,8 @@ typedef struct {
     bool e_stop_button;                 // raw: true while the button is pressed or its circuit is open
     bool bumper[2];                     // raw: left, right
     bool rc_stop;                       // from rc_receiver: switch off or link lost
+    bool rc_drive;                      // from rc_receiver: the drive switch is on and the link is up
+    float rc_forward, rc_turn;          // -1 to 1, forward and left positive
     float battery_voltage;              // V, NAN while unknown
     uint8_t missing;                    // PROTO_HEALTH_NO_* for each sensor with no readings
     uint16_t sensor_restarts;           // how often a sensor was started again since startup
@@ -73,6 +76,8 @@ typedef struct {
     int64_t next_status_us;
     int64_t next_firmware_us;
     int64_t next_health_us;
+    int64_t next_rc_us;
+    bool rc_was_on;
     uint8_t last_health[PROTO_HEALTH_SIZE];
     int last_flags;                     // -1 before the first STATUS
     uint32_t bad_commands;

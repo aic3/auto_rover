@@ -60,6 +60,40 @@ menu "TwinRover"
             A two-position switch. The rover may drive only while it's high
             (above 1700 us). ExpressLRS also uses channel 5 as its arm switch.
 
+    config TWINROVER_RC_DRIVE_CHANNEL
+        int "RC drive switch channel"
+        depends on TWINROVER_RC_REQUIRED
+        range 5 16
+        default 6
+        help
+            A two-position switch. While it's high, the sticks drive the
+            rover ahead of teleop and Nav2, and centered sticks hold it still.
+
+    config TWINROVER_RC_FORWARD_CHANNEL
+        int "RC forward stick channel"
+        depends on TWINROVER_RC_REQUIRED
+        range 1 4
+        default 2
+        help
+            Channel 2 is the right stick's up and down on a mode 2
+            transmitter with the usual AETR channel order.
+
+    config TWINROVER_RC_TURN_CHANNEL
+        int "RC turn stick channel"
+        depends on TWINROVER_RC_REQUIRED
+        range 1 4
+        default 1
+        help
+            Channel 1 is the right stick's left and right.
+
+    config TWINROVER_BUMPERS_FITTED
+        bool "The bumper switches are wired"
+        default n
+        help
+            The bumpers come in iteration 3. They're wired so that a broken
+            wire reads as pressed, and so does a pin with nothing on it, which
+            would keep Nav2 locked out. Turn this on when you wire them.
+
     config TWINROVER_LOG_WHEELS
         bool "Log encoder counts and wheel speeds once a second"
         default n

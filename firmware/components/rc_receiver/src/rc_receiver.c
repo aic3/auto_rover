@@ -56,3 +56,11 @@ bool rc_receiver_e_stop(int64_t now_us)
     portEXIT_CRITICAL(&lock);
     return stop;
 }
+
+crsf_sticks_t rc_receiver_sticks(int64_t now_us)
+{
+    portENTER_CRITICAL(&lock);
+    crsf_sticks_t sticks = crsf_sticks(&crsf, now_us, &config.sticks);
+    portEXIT_CRITICAL(&lock);
+    return sticks;
+}

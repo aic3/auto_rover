@@ -33,7 +33,14 @@
       action_type: approach
       time_before_collision: 1.0
       simulation_time_step: 0.1
-      min_points: 6
+      # Scan points inside the footprint that make a contact. A chair or table
+      # leg is about 20 mm wide, and the LD19's 450 rays are 0.8 degrees
+      # apart, so by our estimate 6 points (our old value) land on it only
+      # within 0.24 m of the lidar, and 3 within about 0.48 m, which is 0.36 m
+      # ahead of the front edge. The rover covers that in 0.6 s at full speed,
+      # less than the 1 s below, so it brakes late for a leg. Proposed: 3 still ignores one
+      # or two stray points. Raise it if the real lidar causes false stops.
+      min_points: 3
     observation_sources: [scan]
     scan:
       type: scan

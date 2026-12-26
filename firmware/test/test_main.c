@@ -634,6 +634,38 @@ static void test_crsf_channels_unpack_and_drive_the_e_stop(void)
 
 // --- INA219 and debounce ----------------------------------------------------
 
+static void test_the_sticks_drive_only_with_the_switch_on_and_the_link_up(void)
+{
+    const crsf_sticks_config_t c = {.drive_channel = 6, .forward_channel = 2, .turn_channel = 1,
+                                    .on_above_us = 1700.0f, .deadband = 0.05f, .timeout_us = 250000};
+    uint16_t channels[16];
+    for (int i = 0; i < 16; i++) {
+        channels[i] = 992;
+    }
+    channels[0] = 1811;   // right stick right
+    channels[1] = 1401;   // half forward
+    channels[5] = 1811;   // drive switch on
+    uint8_t frame[32];
+    crsf_t crsf;
+    crsf_init(&crsf);
+    CHECK(!crsf_sticks(&crsf, 0, &c).on);
+    CHECK(feed(&crsf, frame, channels_frame(channels, frame), 1000));
+    crsf_sticks_t s = crsf_sticks(&crsf, 2000, &c);
+    CHECK(s.on);
+    NEAR(s.forward, (0.5 - 0.05) / 0.95, 0.002);
+    NEAR(s.turn, -1.0, 1e-3);   // right is negative in ROS
+    CHECK(!crsf_sticks(&crsf, 251001, &c).on);   // no channels for over 250 ms
+    channels[0] = 992 + 40;     // 5 % of 819 is 41
+    channels[1] = 172;
+    CHECK(feed(&crsf, frame, channels_frame(channels, frame), 300000));
+    s = crsf_sticks(&crsf, 300000, &c);
+    CHECK(s.on && s.turn == 0.0f && s.forward == -1.0f);
+    channels[5] = 172;
+    CHECK(feed(&crsf, frame, channels_frame(channels, frame), 400000));
+    s = crsf_sticks(&crsf, 400000, &c);
+    CHECK(!s.on && s.forward == 0.0f && s.turn == 0.0f);
+}
+
 static void test_ina219_registers_become_pack_volts_and_amps(void)
 {
     NEAR(ina219_bus_volts(3000 << 3), 12.0, 1e-5);
@@ -664,6 +696,7 @@ typedef struct {
     int counts[256];
     uint8_t last_status;
     uint8_t last_health[PROTO_HEALTH_SIZE];
+    uint8_t last_rc[PROTO_RC_SIZE];
 } sent_t;
 
 static void record(uint8_t type, const uint8_t *body, size_t len, void *context)
@@ -676,6 +709,9 @@ static void record(uint8_t type, const uint8_t *body, size_t len, void *context)
     }
     if (type == PROTO_HEALTH) {
         memcpy(sent->last_health, body, len);
+    }
+    if (type == PROTO_RC) {
+        memcpy(sent->last_rc, body, len);
     }
 }
 
@@ -904,6 +940,45 @@ static void test_an_empty_battery_stops_the_wheels_and_shows_in_health(void)
     CHECK(out.reason == SAFETY_E_STOP_BUTTON);
 }
 
+static void test_the_sticks_go_to_the_pi_while_the_drive_switch_is_on(void)
+{
+    rover_config_t config = test_config();
+    sent_t sent = {0};
+    rover_t rover;
+    rover_init(&rover, &config, record, &sent);
+    plant_t plant;
+    plant_init(&plant, 11.4f);
+    rover_inputs_t in = {.battery_voltage = 11.4f, .rc_forward = 0.5f, .rc_turn = -0.25f};
+    rover_outputs_t out;
+    int64_t now = 0;
+    run(&rover, &plant, &in, &out, &now, 100);
+    CHECK(sent.counts[PROTO_RC] == 0);   // the switch is off
+    in.rc_drive = true;
+    run(&rover, &plant, &in, &out, &now, 100);
+    CHECK(sent.counts[PROTO_RC] == 20 && sent.last_rc[0] == 1);
+    CHECK(proto_get_f32(sent.last_rc + 1) == 0.5f && proto_get_f32(sent.last_rc + 5) == -0.25f);
+    // Switched off: one last frame says so, with the sticks at 0.
+    in.rc_drive = false;
+    run(&rover, &plant, &in, &out, &now, 100);
+    CHECK(sent.counts[PROTO_RC] == 21 && sent.last_rc[0] == 0 && proto_get_f32(sent.last_rc + 1) == 0.0f);
+    // After an e-stop, a held stick is still sent, and so keeps the wheels stopped. Centered sticks aren't.
+    in.rc_drive = true;
+    in.e_stop_button = true;
+    run(&rover, &plant, &in, &out, &now, 10);
+    in.e_stop_button = false;
+    run(&rover, &plant, &in, &out, &now, 6);
+    CHECK(out.reason == SAFETY_WAIT_FOR_QUIET);
+    int before = sent.counts[PROTO_RC];
+    run(&rover, &plant, &in, &out, &now, 20);
+    CHECK(sent.counts[PROTO_RC] == before + 4);
+    in.rc_forward = in.rc_turn = 0.0f;
+    before = sent.counts[PROTO_RC];
+    run(&rover, &plant, &in, &out, &now, 60);
+    CHECK(out.reason == SAFETY_WAIT_FOR_QUIET && sent.counts[PROTO_RC] == before);
+    run(&rover, &plant, &in, &out, &now, 40);
+    CHECK(out.reason == SAFETY_NO_COMMAND && sent.counts[PROTO_RC] > before);
+}
+
 static void test_a_command_that_isnt_finite_is_ignored(void)
 {
     rover_config_t config = test_config();
@@ -946,6 +1021,7 @@ int main(void)
     test_reports_parse_with_their_q_points();
     test_a_reset_is_noticed_and_an_unknown_report_stops_the_packet();
     test_crsf_channels_unpack_and_drive_the_e_stop();
+    test_the_sticks_drive_only_with_the_switch_on_and_the_link_up();
     test_ina219_registers_become_pack_volts_and_amps();
     test_debounce_waits_for_a_steady_level();
     test_the_tick_sends_each_frame_at_its_rate();
@@ -954,6 +1030,7 @@ int main(void)
     test_a_dead_encoder_shows_as_a_stalled_wheel();
     test_a_blocked_wheel_gives_up_and_drives_again_after_a_pause();
     test_an_empty_battery_stops_the_wheels_and_shows_in_health();
+    test_the_sticks_go_to_the_pi_while_the_drive_switch_is_on();
     test_a_command_that_isnt_finite_is_ignored();
     printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -2,7 +2,7 @@
 
 Real-time tier: motor PWM and PID, encoders, IMU, battery monitor, bumper switches, RC receiver and the hardware e-stop. It talks to `twinrover_base` on the Pi with our own framed protocol over USB serial or Wi-Fi UDP ([docs/base-protocol.md](../docs/base-protocol.md), [ADR 0011](../docs/adr/0011-own-protocol-for-the-esp32-link.md)). The Pi applies the stale-command rule and the skid-steer math and sends wheel speeds.
 
-**Status, 2026-12-26:** version 0.3.0 builds with ESP-IDF v6.1.1 and passes its host tests, but it hasn't run on an ESP32 yet. Every pin, gain and count in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h) is proposed. Run the bench checks below before the wheels touch the ground. The ToF imagers come in iteration 3, and driving from the RC sticks comes later. For now the RC receiver only gives the e-stop.
+**Status, 2026-12-26:** version 0.4.0 builds with ESP-IDF v6.1.1 and passes its host tests, but it hasn't run on an ESP32 yet. Every pin, gain and count in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h) is proposed. Run the bench checks below before the wheels touch the ground. The ToF imagers and the bumpers come in iteration 3.
 
 ## Layout (ESP-IDF)
 
@@ -35,7 +35,11 @@ Each component splits into a pure C file, with no ESP-IDF, and a thin driver. Th
 | `control`, core 1, highest priority but one | 100 Hz | Reads the encoders, the e-stop sense pin, the bumpers and the RC e-stop. `rover_tick` decides with `safety.c` whether the wheels may turn, runs each wheel's PID, and sends `WHEEL_STATE` at 50 Hz, `STATUS` at 20 Hz and on every change, `HEALTH` at 1 Hz and on every change, and `FIRMWARE` at startup and every 5 s. Then it sets the motors |
 | `sensors`, core 1 | 500 Hz poll | Reads the BNO085 and sends an `IMU` frame with each game rotation vector, 100 Hz. Reads the INA219 and sends `BATTERY` at 2 Hz. Starts either one again if it didn't start or goes quiet |
 | `pi_link_rx` | as frames come | Decodes `WHEEL_CMD` frames and hands them to the control tick |
-| `rc_receiver` | as bytes come | Parses CRSF channels from the receiver |
+| `rc_receiver` | as bytes come | Parses CRSF channels from the receiver, for the e-stop and the sticks |
+
+### Driving from the RC sticks
+
+Put a second two-position switch on channel 6. While it's on, the right stick drives: up and down for speed, left and right to turn. The ESP32 sends the sticks to the Pi in `RC` frames, and `base_bridge` publishes them on `cmd_vel/rc`, which twist_mux puts ahead of every other source. That means bringup has to be running, on the Pi or, for the iteration 1 chassis, on the PC the ESP32 talks to. With a lidar the collision monitor still stops the rover in front of an obstacle. **The chassis has no lidar, so nothing stops it but you and the e-stop.** Centered sticks hold the rover still. Turn the switch off to give Nav2 the rover back. `idf.py menuconfig` can change the channels.
 
 ### When the wheels stop
 
@@ -51,7 +55,7 @@ The wheels brake (both motor inputs high, a short brake) and each PID starts ove
 
 A sensor that didn't start, or that has gone quiet (0.5 s for the IMU, 2 s for the INA219), is started again. A start that fails, or that brings no reading, is tried again after 2 s. Before each new try the firmware clocks the I2C bus free, because a device that lost power halfway through a transfer can hold the data line low and silence the other sensor too.
 
-The bumpers don't stop the wheels here. They're reported in `STATUS`, and the Pi's twist_mux locks out every command source but teleop, so you can still back away.
+The bumpers don't stop the wheels here. They're reported in `STATUS`, and the Pi's twist_mux locks out every command source but teleop and the RC sticks, so you can still back away. Until they're wired in iteration 3, leave `CONFIG_TWINROVER_BUMPERS_FITTED` off. An unwired pin reads as pressed, which would lock Nav2 out.
 
 The wheel speed loop ramps its setpoint at 20 rad/s² (1 m/s² at the rim), feeds forward the speed per volt from the 130 RPM motor and the measured pack voltage, and adds a PI term. Every gain is in the board header and proposed until system identification.
 
@@ -79,7 +83,7 @@ The pin map is in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h). It's pro
 - **Encoders:** power them from 3.3 V, not 5 V, because the ESP32-S3's pins aren't 5 V tolerant. The PCNT counts all four edges of both channels.
 - **I2C:** the BNO085 (0x4A) and the INA219 (0x40) share SDA GPIO 13 and SCL GPIO 47. Mount the BNO085 with its x axis forward and z up, as the profile's IMU pose has no rotation. Put the INA219's shunt in the pack's positive lead, VIN+ on the pack side.
 - **Bumpers:** each KW12-3 wired normally closed to ground on GPIO 3 and 46. A press, or a broken wire, reads high.
-- **RC receiver:** the RP1's TX to GPIO 38, 5 V and ground from the power board. Bind it to an ExpressLRS 2.4 GHz transmitter and put a two-position switch on channel 5.
+- **RC receiver:** the RP1's TX to GPIO 38, 5 V and ground from the power board. Bind it to an ExpressLRS 2.4 GHz transmitter and put two-position switches on channel 5, the e-stop, and channel 6, driving from the sticks. The transmitter isn't optional: without one the wheels never turn, unless you turn off `CONFIG_TWINROVER_RC_REQUIRED` for the bench.
 
 The INA219 boards we listed carry a 0.1 Ohm shunt, which reads only up to 3.2 A. Four motors near stall draw more, so for the rover we propose a 0.01 Ohm shunt and `BOARD_INA219_SHUNT_OHMS` 0.01.
 
@@ -92,8 +96,9 @@ Do these with the rover on a stand, wheels off the ground, before it drives.
 3. **Stop.** Stop publishing. The wheels should brake within about 0.5 s, and the console logs `wheels: wheel commands stopped`. Then start again and press the e-stop while they turn: they should stop at once. Leave the publisher running and release the button: the wheels must stay still, and the console logs `wheels: e-stop cleared, waiting for the wheel commands to stop`. Stop the publisher for 2 s and start it again, and they turn.
 4. **Counts per turn.** Turn on `CONFIG_TWINROVER_LOG_WHEELS`, mark a wheel, and turn it 10 times by hand. Put a tenth of the count change in `BOARD_ENCODER_COUNTS_PER_REV` and in the profile's `drive.encoder_counts_per_wheel_rev`.
 5. **IMU and battery.** `imu/data` should show about +9.8 m/s² on z with the rover level, and `battery` the pack voltage within 0.1 V of a meter. Unplug each sensor's cable for a few seconds and plug it in again: `diagnostics` names it, and its topic comes back.
-6. **A blocked wheel.** Hold one wheel with a gloved hand at a slow command. All four should brake, try again twice, and then stay stopped until you stop the command. Do this once, briefly, because it runs the motor at its stall current.
-7. **Low voltage.** Run the rover from a bench supply at 11 V instead of the pack, with a slow command. Turn it down to 8.8 V: after 5 s the wheels stop and `diagnostics` says `battery nearly empty`, also after you stop the command. Back at 11 V, the message clears after 5 s. Start the command again, and they turn.
+6. **Sticks.** Stop the bridge and start the whole bringup, since the bridge alone doesn't turn the sticks into wheel commands: `ros2 launch twinrover_bringup bringup.launch.py profile:=variants/chassis.yaml base:=serial`. Turn on channel 6. Pushing the right stick forward turns every wheel forward, and pushing it right turns the left wheels forward and the right ones back. Hold the stick forward, press the e-stop and release it: the wheels stay still until you've let the stick go for a second.
+7. **A blocked wheel.** Hold one wheel with a gloved hand at a slow command. All four should brake, try again twice, and then stay stopped until you stop the command. Do this once, briefly, because it runs the motor at its stall current.
+8. **Low voltage.** Run the rover from a bench supply at 11 V instead of the pack, with a slow command. Turn it down to 8.8 V: after 5 s the wheels stop and `diagnostics` says `battery nearly empty`, also after you stop the command. Back at 11 V, the message clears after 5 s. Start the command again, and they turn.
 
 ## Tests
 

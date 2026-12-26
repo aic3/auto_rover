@@ -86,3 +86,29 @@ bool crsf_e_stop(const crsf_t *crsf, int64_t now_us, int channel, uint32_t timeo
     }
     return crsf_channel_us(crsf, channel) <= run_above_us;
 }
+
+// -1 to 1 from a stick, 0 inside the deadband, and no jump at its edge.
+static float stick(const crsf_t *crsf, int channel, float deadband)
+{
+    float value = (crsf_channel_us(crsf, channel) - 1500.0f) / 512.0f;
+    float size = value < 0.0f ? -value : value;
+    if (size <= deadband) {
+        return 0.0f;
+    }
+    size = (size - deadband) / (1.0f - deadband);
+    size = size > 1.0f ? 1.0f : size;
+    return value < 0.0f ? -size : size;
+}
+
+crsf_sticks_t crsf_sticks(const crsf_t *crsf, int64_t now_us, const crsf_sticks_config_t *config)
+{
+    crsf_sticks_t sticks = {0};
+    if (!crsf->have_channels || now_us - crsf->channels_us > config->timeout_us ||
+        crsf_channel_us(crsf, config->drive_channel) <= config->on_above_us) {
+        return sticks;
+    }
+    sticks.on = true;
+    sticks.forward = stick(crsf, config->forward_channel, config->deadband);
+    sticks.turn = -stick(crsf, config->turn_channel, config->deadband);
+    return sticks;
+}

@@ -29,6 +29,7 @@ COBS( version u8 | type u8 | seq u16 | body | crc16 u16 ) 0x00
 | 0x04 | `STATUS` | ESP32 to Pi | u8 flags, in the table below | 20 Hz, the bumper's `rate_hz`, and at once when a flag changes |
 | 0x05 | `FIRMWARE` | ESP32 to Pi | u8 major, u8 minor, u8 patch version, then the git commit it was built from (12 bytes) and the board header's name (16 bytes), both ASCII padded with zero bytes | At startup and every 5 s, so a Pi or a recording that starts later still gets it |
 | 0x06 | `HEALTH` | ESP32 to Pi | u8 reason, u8 stalled wheels, u8 wheels that gave up, u8 missing sensors, u16 stalls since startup, u16 sensor restarts since startup, explained below | 1 Hz, and at once when anything in it changes |
+| 0x07 | `RC` | ESP32 to Pi | u8 on, then f32 forward and f32 turn, each -1 to 1, forward and left positive: the RC transmitter's sticks | 20 Hz while the drive switch is on, and once with on = 0 when it goes off. After an e-stop, centered sticks aren't sent until the wheels may turn, so letting go counts as the pause |
 | 0x81 | `WHEEL_CMD` | Pi to ESP32 | f32 left wheel speed, f32 right wheel speed (rad/s, forward positive). Both wheels on a side get the same speed | Each `cmd_vel` the Pi uses, about 20 Hz from Nav2 |
 
 ## STATUS flags
@@ -67,11 +68,12 @@ The Pi stamps each message when its frame arrives.
 | --- | --- | --- |
 | `WHEEL_STATE` | `joint_states` | The URDF's joint names (`front_left_wheel_joint` and so on), with the angles and speeds as sent |
 | `WHEEL_STATE` | `wheel/odom` | Each side moves the mean of its two wheels, as in the Unity encoder twin. The pose integrates the angle changes, each taken nearest what the wheel speeds predict, so lost frames don't alias it. The twist comes from the wheel speeds. Frame `odom`, child `base_footprint`, with the Unity twin's proposed covariances |
-| `BATTERY` | `battery` | The charge from the profile's `power.battery` |
+| `BATTERY` | `battery`, `battery_lock` | The charge from the profile's `power.battery`. The lock goes on below `cell_critical_v` and off above `cell_low_v`. A pack under `cell_low_v` at the first reading starts locked |
 | `IMU` | `imu/data` | Frame `<name>_link` of the profile's IMU sensor, covariances from its `*_std` params, sensor-data QoS. A frame with a zero or non-finite quaternion is dropped, since contract 2.3 requires the orientation |
 | `STATUS` | `bumper`, `e_stop` | `bumper` is true while either bumper bit is set, and `e_stop` while either e-stop bit is |
 | `FIRMWARE` | `firmware` | One line, such as `0.1.0 (1a2b3c4d) on twinrover_v1_rA`, published when it changes, latched (transient local), and logged |
 | `HEALTH` | `diagnostics` | Two statuses, the drive and the sensors, each with a level, a message in plain words and the counts. Changes are logged. When frames stop coming, both are published once as stale |
+| `RC` | `cmd_vel/rc` | The sticks times the profile's `max_speed` and `max_yaw_rate`. They go through twist_mux, ahead of every other source, and the collision monitor |
 
 We add a type for each sensor the firmware gains, such as the ToF imagers in iteration 3, and bump the version only for a change an old reader would misread.
 

@@ -5,7 +5,8 @@
 It sends WHEEL_STATE, BATTERY, IMU, STATUS and HEALTH frames to the Pi's port at
 --rate_hz: the wheels turning at 1 rad/s, the pack at 11.4 V, the IMU level
 and still, no bumper or e-stop, and a stalled front left wheel in HEALTH. It sends its FIRMWARE frame first and
-every 100 steps, as the real one does every 5 s. It prints one line for each WHEEL_CMD
+every 100 steps, as the real one does every 5 s. With --sticks it sends RC
+frames too. It prints one line for each WHEEL_CMD
 that comes back, so a test can see the commands arrive.
 """
 
@@ -26,8 +27,9 @@ HEALTH = (protocol.STALLED, 0x1, 0, 0, 1, 0)   # the front left wheel, its first
 
 
 class FakeEsp32:
-    def __init__(self, host="127.0.0.1", port=8888):
+    def __init__(self, host="127.0.0.1", port=8888, sticks=None):
         self.pi = (host, port)
+        self.sticks = sticks
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))
         self.sock.setblocking(False)
@@ -49,6 +51,8 @@ class FakeEsp32:
         self.send(protocol.IMU, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, GRAVITY)
         self.send(protocol.STATUS, 0)
         self.send(protocol.HEALTH, *HEALTH)
+        if self.sticks:
+            self.send(protocol.RC, 1, *self.sticks)
 
     def commands(self):
         """[(seq, left, right)] for every WHEEL_CMD waiting."""
@@ -77,8 +81,9 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=8888)
     parser.add_argument("--rate_hz", type=float, default=20.0)
     parser.add_argument("--seconds", type=float, default=120.0)
+    parser.add_argument("--sticks", type=float, nargs=2, metavar=("FORWARD", "TURN"), help="also send RC frames with these")
     args = parser.parse_args(argv)
-    fake = FakeEsp32(args.host, args.port)
+    fake = FakeEsp32(args.host, args.port, args.sticks)
     dt, end = 1.0 / args.rate_hz, time.monotonic() + args.seconds
     try:
         while time.monotonic() < end:

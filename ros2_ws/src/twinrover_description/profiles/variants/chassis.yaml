@@ -7,6 +7,16 @@ extends: ../twinrover_v1.yaml
 name: twinrover_v1_chassis
 iteration: 1
 
+drive:
+  # The motors' no-load speed is about 0.63 m/s at 11.1 V and 0.56 m/s at
+  # 9.9 V by our estimate, so at base.yaml's 0.6 m/s nothing is left to turn
+  # or to hold the speed. Proposed: drive slowly until system identification
+  # measures what they reach on the floor, then set base.yaml from that.
+  max_speed: 0.4
+  # With base.yaml's 2.0 rad/s, a hard turn at full speed would ask the outer
+  # wheels for 0.6 m/s. This keeps them at 0.5 m/s. Proposed, like max_speed.
+  max_yaw_rate: 1.0
+
 sensors:
   lidar:
     enabled: false

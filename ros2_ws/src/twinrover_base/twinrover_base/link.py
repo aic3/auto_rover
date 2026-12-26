@@ -114,7 +114,8 @@ class Base:
     feed() turns frames into ("wheels", positions, velocities, lost), ("battery",
     voltage, current), ("imu", quaternion, angular velocity, specific force),
     ("status", bumper, e_stop), ("firmware", text) and ("health", reason,
-    stalled, gave up, missing, stalls, sensor restarts) events. lost is how
+    stalled, gave up, missing, stalls, sensor restarts) and ("rc", on,
+    forward, turn) events. lost is how
     many frames of any type the seq numbers say went missing since the last
     WHEEL_STATE. Bad frames are counted, never raised, since a noisy cable shouldn't stop the node.
     """
@@ -156,6 +157,8 @@ class Base:
             return ("firmware", protocol.firmware_text(values)), True
         if kind == protocol.HEALTH:
             return ("health", *values), True
+        if kind == protocol.RC:
+            return ("rc", bool(values[0]), values[1], values[2]), True
         # A Pi-to-ESP32 type coming back means a loop or a mixed-up cable.
         self.bad += 1
         self.last_error = f"frame type 0x{kind:02x} only goes to the ESP32"

@@ -6,7 +6,8 @@
 It reads the ESP32's frames over serial or UDP and publishes joint_states
 and wheel/odom from the wheels, battery, imu/data, bumper, e_stop, the
 firmware's version on firmware, and why the wheels are stopped and which
-sensors are missing on diagnostics. It takes cmd_vel, drops stale commands by the ADR 0007 rule,
+sensors are missing on diagnostics. It publishes the RC transmitter's
+sticks on cmd_vel/rc, and battery_lock while the pack is critical. It takes cmd_vel, drops stale commands by the ADR 0007 rule,
 turns the rest into left and right wheel speeds with the profile's limits,
 and sends them to the ESP32. The ESP32's own watchdog stops the motors when
 commands stop coming. base.launch.py starts it with the profile and
@@ -37,7 +38,7 @@ class BaseBridge(Node):
         super().__init__("base_bridge")
         value = lambda name, default: self.declare_parameter(name, default).value  # noqa: E731
         _, profile, _ = launch_profile(value("profile", ""), "")
-        self.transport = value("transport", "udp")
+        self.transport = value("transport", "serial")
         self.max_age_s = float(value("cmd_max_age_s", drive.DEFAULT_MAX_AGE_S))
         self.link_timeout_s = float(value("link_timeout_s", 1.0))
         self.steer = drive.SkidSteer.from_profile(profile)
@@ -59,10 +60,13 @@ class BaseBridge(Node):
         self.firmware_text = None
         self.diagnostics = self.create_publisher(DiagnosticArray, "diagnostics", 10)
         self.health = {}   # each status's last (level, message), so a change is logged once
+        self.rc = self.create_publisher(TwistStamped, "cmd_vel/rc", 10)
+        self.battery_lock = self.create_publisher(Bool, "battery_lock", 10)
         self.create_subscription(TwistStamped, "cmd_vel", self.on_cmd, 10)
         self.create_timer(1.0 / float(value("poll_hz", 100.0)), self.poll)
         self.last_frame_s = None
         self.silent = False
+        self.sticks_on = False
         self.started_s = self.seconds()
         self.reported_bad = 0
         self.reported_lost = 0
@@ -123,6 +127,8 @@ class BaseBridge(Node):
                 self.publish_firmware(event[1])
             elif event[0] == "health":
                 self.publish_health(health.statuses(*event[1:]))
+            elif event[0] == "rc":
+                self.publish_sticks(stamp, *event[1:])
         self.watch(now_s)
 
     def publish_firmware(self, text):
@@ -151,6 +157,16 @@ class BaseBridge(Node):
                 elif before is not None and before[0] != health.OK:
                     log.info(f"{name}: {message}")
         self.diagnostics.publish(msg)
+
+    def publish_sticks(self, stamp, on, forward, turn):
+        # Through twist_mux, ahead of every other source, and the collision monitor, not straight to the wheels.
+        if on != self.sticks_on:
+            self.sticks_on = on
+            self.get_logger().info("driving from the RC sticks" if on else "the RC sticks are off")
+        msg = TwistStamped()
+        msg.header.stamp, msg.header.frame_id = stamp, "base_footprint"
+        msg.twist.linear.x, msg.twist.angular.z = self.steer.from_sticks(forward, turn)
+        self.rc.publish(msg)
 
     def publish_wheels(self, stamp, positions, velocities, now_s, lost):
         msg = JointState(name=list(protocol.WHEEL_JOINTS), position=positions, velocity=velocities)
@@ -191,10 +207,13 @@ class BaseBridge(Node):
         msg = BatteryState(**fields)
         msg.header.stamp = stamp
         self.battery_pub.publish(msg)
+        # twist_mux's battery lock: Nav2 stops until the pack is charged, and a person can still drive the rover home.
+        self.battery_lock.publish(Bool(data=self.battery.lock.on))
         if level == battery.CRITICAL:
-            self.get_logger().error(f"battery critical: {voltage:.2f} V, about {100 * msg.percentage:.0f}%. Stop and charge it")
+            self.get_logger().error(f"battery critical: {voltage:.2f} V, about {100 * msg.percentage:.0f}%. Only teleop and the RC sticks can drive until it's charged")
         elif level == battery.LOW:
-            self.get_logger().warning(f"battery low: {voltage:.2f} V, about {100 * msg.percentage:.0f}%")
+            self.get_logger().warning(f"battery low: {voltage:.2f} V, about {100 * msg.percentage:.0f}%"
+                                      + (". Only teleop and the RC sticks can drive until it's charged" if self.battery.lock.on else ""))
         elif level == battery.OK:
             self.get_logger().info(f"battery back above its low level: {voltage:.2f} V")
 
