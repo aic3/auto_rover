@@ -10,7 +10,7 @@ import time
 import pytest
 import yaml
 
-from twinrover_base import battery, drive, fake_esp32, imu, link, odometry, protocol
+from twinrover_base import battery, drive, fake_esp32, health, imu, link, odometry, protocol
 
 PACKAGE = pathlib.Path(__file__).resolve().parent.parent
 SRC = PACKAGE.parent
@@ -122,7 +122,7 @@ def test_a_restarted_sender_isnt_counted_as_lost_frames():
 def test_the_doc_lists_every_type_with_its_code():
     text = (REPO / "docs" / "base-protocol.md").read_text(encoding="utf-8")
     rows = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text.split("## STATUS flags")[0], flags=re.M))
-    assert rows == {f"0x{getattr(protocol, name):02X}": name for name in ("WHEEL_STATE", "BATTERY", "IMU", "STATUS", "FIRMWARE", "WHEEL_CMD")}
+    assert rows == {f"0x{getattr(protocol, name):02X}": name for name in ("WHEEL_STATE", "BATTERY", "IMU", "STATUS", "FIRMWARE", "HEALTH", "WHEEL_CMD")}
     flags = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text.split("## STATUS flags")[1], flags=re.M))
     assert flags == {f"0x{getattr(protocol, name):02X}": name for name in ("BUMPER_LEFT", "BUMPER_RIGHT", "E_STOP_BUTTON", "E_STOP_RC")}
     assert f"**Version {protocol.VERSION}.**" in text
@@ -135,6 +135,38 @@ def test_the_wheel_joints_match_the_urdf_and_the_unity_twin():
     assert tuple(f"{p}_wheel_joint" for p in prefixes) == protocol.WHEEL_JOINTS
     cs = (REPO / "unity/Packages/com.twinrover.sim/Runtime/Core/Drive/WheelOdometry.cs").read_text(encoding="utf-8")
     assert tuple(re.search(r"JointNames =\s*\{([^}]*)\}", cs).group(1).replace('"', "").replace(" ", "").split(",")) == protocol.WHEEL_JOINTS
+
+
+def test_the_doc_lists_healths_reasons_and_sensors():
+    text = (REPO / "docs" / "base-protocol.md").read_text(encoding="utf-8").split("## HEALTH")[1].split("## Topics")[0]
+    rows = re.findall(r"^\| (\d+) \| ([^|]+) \|", text, flags=re.M)
+    assert [(int(n), name.strip()) for n, name in rows] == list(enumerate(protocol.REASONS))
+    assert f"0x{protocol.NO_IMU:02X}" in text and f"0x{protocol.NO_BATTERY:02X}" in text
+
+
+# --- health -----------------------------------------------------------------------
+
+def test_a_standing_rover_with_every_sensor_is_ok():
+    for reason in (protocol.DRIVING, protocol.NO_COMMAND, protocol.STALE_COMMAND):
+        assert [s[0] for s in health.statuses(reason, 0, 0, 0, 0, 0)] == [health.OK, health.OK]
+
+
+@pytest.mark.parametrize("frame, level, message", [
+    ((protocol.WAIT_FOR_QUIET, 0, 0, 0, 0, 0), health.WARN, "e-stop cleared, waiting for the wheel commands to stop"),
+    ((protocol.LOW_BATTERY, 0, 0, 0, 0, 0), health.ERROR, "battery nearly empty"),
+    ((protocol.STALLED, 0x5, 0, 0, 2, 0), health.WARN, "front left, rear left stalled"),
+    ((protocol.STALLED, 0x2, 0x2, 0, 3, 0), health.ERROR, "front right stalled too often"),
+    ((99, 0, 0, 0, 0, 0), health.WARN, "unknown reason 99"),   # newer firmware than this code
+])
+def test_what_holds_the_wheels_shows_on_the_drive(frame, level, message):
+    drive_status = health.statuses(*frame)[0]
+    assert drive_status[:2] == (level, "drive") and drive_status[2].startswith(message)
+
+
+def test_missing_sensors_are_named():
+    level, name, message, values = health.statuses(0, 0, 0, protocol.NO_IMU | protocol.NO_BATTERY, 0, 4)[1]
+    assert (level, name, message) == (health.ERROR, "sensors", "no readings from the IMU, battery monitor")
+    assert values["restarts"] == 4
 
 
 # --- drive -----------------------------------------------------------------------
@@ -371,15 +403,16 @@ def test_the_fake_esp32_sends_both_frames_and_reads_commands():
     try:
         fake.step(0.05)
         base = link.Base()
-        frames = read_until(pi, 5)
+        frames = read_until(pi, 6)
         events = [base.feed(f)[0] for f, _ in frames]
         assert events[0] == ("firmware", "0.0.0 (fake) on fake_esp32")
         assert events[1] == ("wheels", [pytest.approx(0.05)] * 4, [1.0] * 4, 0)
         assert events[2] == ("battery", pytest.approx(11.4), pytest.approx(-0.8))
         assert events[3] == ("imu", (0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0), pytest.approx((0.0, 0.0, 9.81)))
         assert events[4] == ("status", False, False)
+        assert events[5] == ("health", protocol.STALLED, 1, 0, 0, 1, 0)
         fake.step(0.05)
-        assert [base.feed(f)[0][0] for f, _ in read_until(pi, 4)] == ["wheels", "battery", "imu", "status"]
+        assert [base.feed(f)[0][0] for f, _ in read_until(pi, 5)] == ["wheels", "battery", "imu", "status", "health"]
         pi.answer(frames[0][1], 0.0)
         pi.write(base.wheel_command(3.0, -3.0))
         end = time.monotonic() + 2.0

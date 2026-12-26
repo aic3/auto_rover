@@ -22,6 +22,8 @@ add_library(firmware_core STATIC
     ${COMPONENTS}/bumper/src/debounce.c
     ${COMPONENTS}/rc_receiver/src/crsf.c
     ${COMPONENTS}/rover/src/rover.c
+    ${COMPONENTS}/rover/src/battery_cutoff.c
+    ${COMPONENTS}/rover/src/sensor_watch.c
 )
 target_include_directories(firmware_core PUBLIC
     ${COMPONENTS}/pi_link/include

@@ -2,11 +2,11 @@
 // starts each component, and runs two tasks:
 //
 // - control, 100 Hz on core 1: encoders, e-stop, bumpers and RC in, the
-//   control tick in rover.c, motor duties out, and WHEEL_STATE, STATUS and
-//   FIRMWARE frames to the Pi. If it stops for 200 ms, the task watchdog
+//   control tick in rover.c, motor duties out, and WHEEL_STATE, STATUS,
+//   HEALTH and FIRMWARE frames to the Pi. If it stops for 200 ms, the task watchdog
 //   drops the drivers' STBY line and resets the chip.
 // - sensors: the BNO085 at 100 Hz and the INA219 at 2 Hz on I2C, as IMU and
-//   BATTERY frames.
+//   BATTERY frames. A sensor that doesn't start or goes quiet is started again.
 //
 // WHEEL_CMD frames from the Pi arrive on pi_link's task and go to rover.c.
 #include <math.h>
@@ -30,6 +30,7 @@
 #include "rc_receiver.h"
 #include "rover.h"
 #include "sdkconfig.h"
+#include "sensor_watch.h"
 #include "tb6612.h"
 
 #if CONFIG_TWINROVER_BOARD_V1_RA
@@ -46,6 +47,8 @@ static rover_t rover;
 static SemaphoreHandle_t rover_lock;
 // Written by the sensor task, read by the control task. A 32-bit store is atomic here.
 static volatile float battery_voltage = NAN;
+static volatile uint8_t missing_sensors;
+static volatile uint16_t sensor_restarts;
 
 // The task watchdog calls this from its interrupt before the panic handler
 // prints and resets, which takes long enough to matter. Dropping STBY turns
@@ -93,6 +96,8 @@ static void control_task(void *arg)
             .e_stop_button = e_stop_pressed(),
             .bumper = {bumper_pressed(0), bumper_pressed(1)},
             .battery_voltage = battery_voltage,
+            .missing = missing_sensors,
+            .sensor_restarts = sensor_restarts,
         };
         in.rc_stop = rc_e_stop(in.now_us);
         for (int i = 0; i < ROVER_WHEELS; i++) {
@@ -111,7 +116,8 @@ static void control_task(void *arg)
         }
         if (out.stalled != last_stalled) {
             if (out.stalled) {
-                ESP_LOGW(TAG, "wheels 0x%x stalled at full duty: check the encoder wiring and BOARD_ENCODER_INVERT", out.stalled);
+                ESP_LOGW(TAG, "wheels 0x%x stalled at full duty%s: check for something blocking them, the encoder wiring and "
+                         "BOARD_ENCODER_INVERT", out.stalled, out.gave_up ? ", and gave up until the commands stop" : "");
             }
             last_stalled = out.stalled;
         }
@@ -129,6 +135,23 @@ static void control_task(void *arg)
     }
 }
 
+// Starts a sensor, or starts it again. A device that lost power halfway
+// through a transfer can hold SDA low, which stops the other sensor too, so
+// clock the bus free first.
+static void start_sensor(i2c_master_bus_handle_t bus, sensor_watch_t *watch, esp_err_t (*start)(void), const char *name)
+{
+    if (watch->starts > 0) {
+        i2c_master_bus_reset(bus);
+    }
+    bool ok = start() == ESP_OK;
+    sensor_watch_started(watch, esp_timer_get_time(), ok);
+    if (ok) {
+        ESP_LOGI(TAG, "%s started, %u restart(s)", name, (unsigned)sensor_watch_restarts(watch));
+    } else {
+        ESP_LOGE(TAG, "no answer from the %s, trying again in %d s", name, SENSOR_RETRY_US / 1000000);
+    }
+}
+
 static void sensor_task(void *arg)
 {
     i2c_master_bus_config_t bus_config = {
@@ -141,30 +164,38 @@ static void sensor_task(void *arg)
     };
     i2c_master_bus_handle_t bus;
     ESP_ERROR_CHECK(i2c_new_master_bus(&bus_config, &bus));
-    bool imu_ok = bno085_init(bus, BOARD_BNO085_ADDRESS, IMU_REPORT_PERIOD_US) == ESP_OK;
-    bool battery_ok = ina219_init(bus, BOARD_INA219_ADDRESS, BOARD_INA219_SHUNT_OHMS, BOARD_INA219_CURRENT_SIGN) == ESP_OK;
-    if (!imu_ok) {
-        // No IMU frames means tilt_guard on the Pi holds its lock, so the rover won't drive autonomously.
-        ESP_LOGE(TAG, "no BNO085 at 0x%02x: no IMU frames", BOARD_BNO085_ADDRESS);
-    }
-    if (!battery_ok) {
-        ESP_LOGE(TAG, "no INA219 at 0x%02x: no BATTERY frames", BOARD_INA219_ADDRESS);
-    }
+    ESP_ERROR_CHECK(bno085_init(bus, BOARD_BNO085_ADDRESS, IMU_REPORT_PERIOD_US));
+    ESP_ERROR_CHECK(ina219_init(bus, BOARD_INA219_ADDRESS, BOARD_INA219_SHUNT_OHMS, BOARD_INA219_CURRENT_SIGN));
+    sensor_watch_t imu_watch, battery_watch;
+    sensor_watch_init(&imu_watch, IMU_SILENT_US, SENSOR_RETRY_US);
+    sensor_watch_init(&battery_watch, BATTERY_SILENT_US, SENSOR_RETRY_US);
     shtp_state_t imu = {0};
     int64_t next_battery_us = 0;
     for (;;) {
+        // No IMU frames means tilt_guard on the Pi holds its lock, so the rover won't drive autonomously.
+        if (sensor_watch_due(&imu_watch, esp_timer_get_time())) {
+            imu = (shtp_state_t){0};
+            start_sensor(bus, &imu_watch, bno085_start, "BNO085");
+        }
+        // No BATTERY frames means no low-voltage stop here and no charge on the Pi.
+        if (sensor_watch_due(&battery_watch, esp_timer_get_time())) {
+            battery_voltage = NAN;
+            start_sensor(bus, &battery_watch, ina219_start, "INA219");
+        }
         // Up to 4 packets a pass: the three reports come about every 10 ms.
-        for (int i = 0; imu_ok && i < 4; i++) {
+        for (int i = 0; imu_watch.running && i < 4; i++) {
             if (bno085_poll(&imu)) {
+                sensor_watch_good(&imu_watch, esp_timer_get_time());
                 uint8_t body[PROTO_IMU_SIZE];
                 pi_link_send(PROTO_IMU, body, proto_imu_body(body, imu.quaternion, imu.angular_velocity, imu.specific_force));
             }
         }
         int64_t now = esp_timer_get_time();
-        if (battery_ok && now >= next_battery_us) {
+        if (battery_watch.running && now >= next_battery_us) {
             next_battery_us = now + BATTERY_PERIOD_US;
             float volts, amps;
             if (ina219_read(&volts, &amps) == ESP_OK) {
+                sensor_watch_good(&battery_watch, now);
                 battery_voltage = volts;
                 uint8_t body[PROTO_BATTERY_SIZE];
                 pi_link_send(PROTO_BATTERY, body, proto_battery_body(body, volts, amps));
@@ -172,6 +203,9 @@ static void sensor_task(void *arg)
                 battery_voltage = NAN;
             }
         }
+        missing_sensors = (sensor_watch_healthy(&imu_watch) ? 0 : PROTO_HEALTH_NO_IMU)
+                        | (sensor_watch_healthy(&battery_watch) ? 0 : PROTO_HEALTH_NO_BATTERY);
+        sensor_restarts = sensor_watch_restarts(&imu_watch) + sensor_watch_restarts(&battery_watch);
         vTaskDelay(pdMS_TO_TICKS(2));
     }
 }

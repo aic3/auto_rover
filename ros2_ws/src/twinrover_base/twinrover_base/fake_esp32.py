@@ -2,9 +2,9 @@
 
     python3 -m twinrover_base.fake_esp32 --port 8888 --seconds 60
 
-It sends WHEEL_STATE, BATTERY, IMU and STATUS frames to the Pi's port at
+It sends WHEEL_STATE, BATTERY, IMU, STATUS and HEALTH frames to the Pi's port at
 --rate_hz: the wheels turning at 1 rad/s, the pack at 11.4 V, the IMU level
-and still, and no bumper or e-stop. It sends its FIRMWARE frame first and
+and still, no bumper or e-stop, and a stalled front left wheel in HEALTH. It sends its FIRMWARE frame first and
 every 100 steps, as the real one does every 5 s. It prints one line for each WHEEL_CMD
 that comes back, so a test can see the commands arrive.
 """
@@ -22,6 +22,7 @@ WHEEL_RATE = 1.0    # rad/s
 GRAVITY = 9.81      # m/s^2, the specific force a level IMU at rest reads on z
 FIRMWARE = (0, 0, 0, b"fake", b"fake_esp32")
 FIRMWARE_EVERY = 100   # steps
+HEALTH = (protocol.STALLED, 0x1, 0, 0, 1, 0)   # the front left wheel, its first stall
 
 
 class FakeEsp32:
@@ -47,6 +48,7 @@ class FakeEsp32:
         self.send(protocol.BATTERY, VOLTAGE_V, CURRENT_A)
         self.send(protocol.IMU, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, GRAVITY)
         self.send(protocol.STATUS, 0)
+        self.send(protocol.HEALTH, *HEALTH)
 
     def commands(self):
         """[(seq, left, right)] for every WHEEL_CMD waiting."""

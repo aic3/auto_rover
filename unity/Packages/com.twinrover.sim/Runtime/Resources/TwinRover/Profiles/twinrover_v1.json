@@ -79,7 +79,8 @@
         ]
       ],
       "cell_low_v": 3.5,
-      "cell_critical_v": 3.3
+      "cell_critical_v": 3.3,
+      "cell_cutoff_v": 3.0
     }
   },
   "materials": {

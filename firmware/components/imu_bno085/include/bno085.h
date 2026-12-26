@@ -16,7 +16,11 @@
 #include "esp_err.h"
 #include "shtp.h"
 
+// Adds the sensor to the bus, once. It doesn't talk to it yet.
 esp_err_t bno085_init(i2c_master_bus_handle_t bus, uint8_t address, uint32_t report_period_us);
+// Resets the sensor and turns its reports on. Takes about 0.3 s. Call it again
+// if the sensor goes quiet.
+esp_err_t bno085_start(void);
 // Reads at most one waiting packet. True when it brought a new orientation
 // and the state holds all three readings.
 bool bno085_poll(shtp_state_t *state);

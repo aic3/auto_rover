@@ -30,6 +30,7 @@ topics:
   - e_stop
   - gnss/fix
   - firmware
+  - diagnostics
   # Commands, from each source to the drive
   - cmd_vel/teleop
   - cmd_vel/voice

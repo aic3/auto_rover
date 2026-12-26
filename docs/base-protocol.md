@@ -28,6 +28,7 @@ COBS( version u8 | type u8 | seq u16 | body | crc16 u16 ) 0x00
 | 0x03 | `IMU` | ESP32 to Pi | f32 quaternion x, y, z, w (the BNO085's orientation), then 3 x f32 angular velocity (rad/s), then 3 x f32 specific force (m/s², gravity included, so +9.81 on z at rest), all in the IMU's frame | 100 Hz, the profile's `rate_hz` |
 | 0x04 | `STATUS` | ESP32 to Pi | u8 flags, in the table below | 20 Hz, the bumper's `rate_hz`, and at once when a flag changes |
 | 0x05 | `FIRMWARE` | ESP32 to Pi | u8 major, u8 minor, u8 patch version, then the git commit it was built from (12 bytes) and the board header's name (16 bytes), both ASCII padded with zero bytes | At startup and every 5 s, so a Pi or a recording that starts later still gets it |
+| 0x06 | `HEALTH` | ESP32 to Pi | u8 reason, u8 stalled wheels, u8 wheels that gave up, u8 missing sensors, u16 stalls since startup, u16 sensor restarts since startup, explained below | 1 Hz, and at once when anything in it changes |
 | 0x81 | `WHEEL_CMD` | Pi to ESP32 | f32 left wheel speed, f32 right wheel speed (rad/s, forward positive). Both wheels on a side get the same speed | Each `cmd_vel` the Pi uses, about 20 Hz from Nav2 |
 
 ## STATUS flags
@@ -41,6 +42,23 @@ COBS( version u8 | type u8 | seq u16 | body | crc16 u16 ) 0x00
 
 A reader ignores bits it doesn't know, so we can add flags without a version bump.
 
+## HEALTH
+
+The reason says why the wheels are stopped, or that they aren't:
+
+| Reason | Means |
+| --- | --- |
+| 0 | driving |
+| 1 | no wheel command yet |
+| 2 | wheel commands stopped |
+| 3 | e-stop button |
+| 4 | RC e-stop or RC link lost |
+| 5 | e-stop cleared, waiting for the wheel commands to stop |
+| 6 | battery nearly empty |
+| 7 | a wheel stalled |
+
+The two wheel bytes have bit 0x01 for the front left wheel, 0x02 front right, 0x04 rear left and 0x08 rear right. A wheel that gave up has stalled three times in a row and stays braked until the commands stop. In the missing sensors, 0x01 is the IMU and 0x02 the battery monitor. We add new reasons at the end, and a reader shows one it doesn't know by its number. A Pi from before this frame counts it as a bad frame and logs it, so update the Pi before the ESP32.
+
 ## Topics
 
 The Pi stamps each message when its frame arrives.
@@ -53,11 +71,12 @@ The Pi stamps each message when its frame arrives.
 | `IMU` | `imu/data` | Frame `<name>_link` of the profile's IMU sensor, covariances from its `*_std` params, sensor-data QoS. A frame with a zero or non-finite quaternion is dropped, since contract 2.3 requires the orientation |
 | `STATUS` | `bumper`, `e_stop` | `bumper` is true while either bumper bit is set, and `e_stop` while either e-stop bit is |
 | `FIRMWARE` | `firmware` | One line, such as `0.1.0 (1a2b3c4d) on twinrover_v1_rA`, published when it changes, latched (transient local), and logged |
+| `HEALTH` | `diagnostics` | Two statuses, the drive and the sensors, each with a level, a message in plain words and the counts. Changes are logged. When frames stop coming, both are published once as stale |
 
 We add a type for each sensor the firmware gains, such as the ToF imagers in iteration 3, and bump the version only for a change an old reader would misread.
 
 ## What each end does
 
 - **The Pi** applies the stale-command rule of [ADR 0007](adr/0007-stamped-velocity-commands.md) on the ROS clock, then turns the command into wheel speeds with the profile's `track`, `wheel_radius`, `max_speed`, `max_yaw_rate` and `max_wheel_speed`. A command that asks one wheel for more than `max_wheel_speed` slows both by the same factor, as in the Unity drive twin. When `base_bridge` stops, it sends a last `WHEEL_CMD` of 0 and 0.
-- **The ESP32** runs the wheel PID on `WHEEL_CMD` and stops the motors when no good `WHEEL_CMD` has come for `drive.cmd_timeout_s` (proposed 0.5 s). That key is in the profile, and the Unity drive twin stops at the same age. It also stops them while either e-stop is on, and after an e-stop clears it ignores every `WHEEL_CMD` until none has come for 1 s (proposed). So a source that kept sending through the stop can't restart the rover. Commands lost for 1 s on a poor Wi-Fi link look the same as a pause, which is one reason to use serial on the rover. It needs no ROS clock and no profile values for driving. [firmware/README.md](../firmware/README.md) has the details.
+- **The ESP32** runs the wheel PID on `WHEEL_CMD` and stops the motors when no good `WHEEL_CMD` has come for `drive.cmd_timeout_s` (proposed 0.5 s). That key is in the profile, and the Unity drive twin stops at the same age. It also stops them while either e-stop is on, and after an e-stop clears it ignores every `WHEEL_CMD` until none has come for 1 s (proposed). So a source that kept sending through the stop can't restart the rover. It also stops them when the pack stays under the profile's `cell_cutoff_v` for 5 s, and after a wheel stalls. Commands lost for 1 s on a poor Wi-Fi link look the same as a pause, which is one reason to use serial on the rover. It needs no ROS clock and no profile values for driving. [firmware/README.md](../firmware/README.md) has the details.
 - **On serial**, the ESP32 sends a lone 0x00 when the link starts, so a reader that saw the ROM's boot text drops it and is in step for the first frame.

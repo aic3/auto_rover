@@ -21,6 +21,7 @@ BATTERY = 0x02       # f32 voltage (V), f32 current (A, negative while dischargi
 IMU = 0x03           # f32 quaternion x, y, z, w, then 3 x f32 angular velocity (rad/s), 3 x f32 specific force (m/s^2)
 STATUS = 0x04        # u8 flags, STATUS_* below
 FIRMWARE = 0x05      # u8 major, minor, patch, then 12 bytes commit and 16 bytes board, ASCII padded with zeros
+HEALTH = 0x06        # u8 reason (REASONS), u8 stalled wheels, u8 wheels that gave up, u8 missing sensors, u16 stalls, u16 sensor restarts
 # Pi to ESP32.
 WHEEL_CMD = 0x81     # f32 left, f32 right wheel speed (rad/s, forward positive)
 
@@ -32,6 +33,23 @@ E_STOP_RC = 0x08
 BUMPERS = BUMPER_LEFT | BUMPER_RIGHT
 E_STOPS = E_STOP_BUTTON | E_STOP_RC
 
+# HEALTH's reason: why the wheels are stopped, or that they aren't. The
+# firmware's safety_reason_name() has the same list (firmware/test/test_frames.py).
+REASONS = (
+    "driving",
+    "no wheel command yet",
+    "wheel commands stopped",
+    "e-stop button",
+    "RC e-stop or RC link lost",
+    "e-stop cleared, waiting for the wheel commands to stop",
+    "battery nearly empty",
+    "a wheel stalled",
+)
+DRIVING, NO_COMMAND, STALE_COMMAND, STOP_BUTTON, STOP_RC, WAIT_FOR_QUIET, LOW_BATTERY, STALLED = range(len(REASONS))
+# HEALTH's missing sensors.
+NO_IMU = 0x01
+NO_BATTERY = 0x02
+
 WHEEL_JOINTS = ("front_left_wheel_joint", "front_right_wheel_joint", "rear_left_wheel_joint", "rear_right_wheel_joint")
 
 BODIES = {
@@ -40,6 +58,7 @@ BODIES = {
     IMU: struct.Struct("<10f"),
     STATUS: struct.Struct("<B"),
     FIRMWARE: struct.Struct("<3B12s16s"),
+    HEALTH: struct.Struct("<4B2H"),
     WHEEL_CMD: struct.Struct("<2f"),
 }
 HEADER = struct.Struct("<BBH")

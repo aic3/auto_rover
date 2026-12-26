@@ -61,6 +61,12 @@ def test_the_command_timeout_matches_the_profile(profile):
     assert BOARD["CMD_TIMEOUT_US"] == pytest.approx(profile["drive"]["cmd_timeout_s"] * 1e6)
 
 
+def test_the_low_voltage_stop_matches_the_profile(profile):
+    pack = profile["power"]["battery"]
+    assert BOARD["BOARD_PACK_CUTOFF_V"] == pytest.approx(pack["cells"] * pack["cell_cutoff_v"])
+    assert BOARD["BOARD_PACK_RESUME_V"] == pytest.approx(pack["cells"] * pack["cell_critical_v"])
+
+
 def test_the_command_timeout_matches_the_protocol_doc():
     text = (FIRMWARE.parent / "docs" / "base-protocol.md").read_text(encoding="utf-8")
     seconds = float(re.search(r"`drive.cmd_timeout_s` \(proposed ([0-9.]+) s\)", text).group(1))

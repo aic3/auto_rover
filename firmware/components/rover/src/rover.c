@@ -13,8 +13,9 @@ void rover_init(rover_t *rover, const rover_config_t *config, rover_send_t send,
     rover->send = send;
     rover->context = context;
     safety_init(&rover->safety, &config->safety);
+    battery_cutoff_init(&rover->battery, &config->battery);
     for (int i = 0; i < ROVER_WHEELS; i++) {
-        wheel_pid_reset(&rover->pid[i]);
+        wheel_pid_init(&rover->pid[i]);
         wheel_speed_init(&rover->wheels[i], config->counts_per_rev, config->encoder_invert[i]);
     }
     for (int i = 0; i < 2; i++) {
@@ -54,6 +55,13 @@ static void send_firmware(rover_t *rover)
                 rover->context);
 }
 
+static void send_health(rover_t *rover, const uint8_t body[PROTO_HEALTH_SIZE], int64_t now)
+{
+    rover->send(PROTO_HEALTH, body, PROTO_HEALTH_SIZE, rover->context);
+    memcpy(rover->last_health, body, PROTO_HEALTH_SIZE);
+    rover->next_health_us = now + rover->config.health_period_us;
+}
+
 void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
 {
     const rover_config_t *c = &rover->config;
@@ -64,6 +72,7 @@ void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
         rover->next_wheel_state_us = now;
         rover->next_status_us = now;
         rover->next_firmware_us = now;
+        rover->next_health_us = now;
     }
     rover->last_tick_us = now;
     for (int i = 0; i < ROVER_WHEELS; i++) {
@@ -71,7 +80,19 @@ void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
     }
 
     out->reason = safety_check(&rover->safety, now, in->e_stop_button, in->rc_stop);
+    bool no_command = out->reason == SAFETY_STALE_COMMAND || out->reason == SAFETY_NO_COMMAND;
+    if (no_command) {
+        for (int i = 0; i < ROVER_WHEELS; i++) {
+            wheel_pid_retry(&rover->pid[i]);
+        }
+    }
+    // Keep saying the pack is empty after the commands stop, because someone
+    // who comes to look at the stopped rover needs to know.
+    if (battery_cutoff_update(&rover->battery, in->battery_voltage, now) && (no_command || out->reason == SAFETY_DRIVE)) {
+        out->reason = SAFETY_LOW_BATTERY;
+    }
     out->stalled = 0;
+    out->gave_up = 0;
     for (int i = 0; i < ROVER_WHEELS; i++) {
         if (out->reason != SAFETY_DRIVE) {
             wheel_pid_reset(&rover->pid[i]);
@@ -85,10 +106,14 @@ void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
         if (wheel_pid_faulted(&rover->pid[i])) {
             out->stalled |= (uint8_t)(1 << i);
         }
+        if (rover->pid[i].gave_up) {
+            out->gave_up |= (uint8_t)(1 << i);
+        }
     }
     // One stalled wheel brakes all four. Driving on three would drag it and
     // pull the rover to one side. The others start over with the stalled one.
     if (out->stalled) {
+        out->reason = SAFETY_STALLED;
         for (int i = 0; i < ROVER_WHEELS; i++) {
             if (!wheel_pid_faulted(&rover->pid[i])) {
                 wheel_pid_reset(&rover->pid[i]);
@@ -130,5 +155,16 @@ void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
         rover->send(PROTO_STATUS, body, proto_status_body(body, flags), rover->context);
         rover->last_flags = flags;
         rover->next_status_us = now + c->status_period_us;
+    }
+
+    unsigned stalls = 0;
+    for (int i = 0; i < ROVER_WHEELS; i++) {
+        stalls += rover->pid[i].faults;
+    }
+    uint8_t health[PROTO_HEALTH_SIZE];
+    proto_health_body(health, (uint8_t)out->reason, out->stalled, out->gave_up, in->missing,
+                      (uint16_t)(stalls < UINT16_MAX ? stalls : UINT16_MAX), in->sensor_restarts);
+    if (now >= rover->next_health_us || memcmp(health, rover->last_health, sizeof health) != 0) {
+        send_health(rover, health, now);
     }
 }

@@ -2,6 +2,7 @@
 // check against twinrover_base's protocol.py.
 //
 //     frame_tool samples         one known frame of each type the ESP32 sends, as "NAME HEX"
+//     frame_tool reasons         the names of HEALTH's reasons, in order
 //     frame_tool decode HEX      "TYPE SEQ VALUE..." for a WHEEL_CMD, or "error NAME"
 //     frame_tool cobs HEX        the COBS encoding of the bytes
 //     frame_tool crc HEX         the CRC-16 of the bytes
@@ -11,6 +12,7 @@
 #include <string.h>
 
 #include "protocol.h"
+#include "safety.h"
 
 static size_t from_hex(const char *hex, uint8_t *out, size_t room)
 {
@@ -57,10 +59,17 @@ int main(int argc, char **argv)
         sample("IMU", PROTO_IMU, 65535, body, proto_imu_body(body, q, w, f));
         sample("STATUS", PROTO_STATUS, 0, body, proto_status_body(body, PROTO_STATUS_BUMPER_LEFT | PROTO_STATUS_E_STOP_RC));
         sample("FIRMWARE", PROTO_FIRMWARE, 300, body, proto_firmware_body(body, 0, 1, 2, "1a2b3c4d+", "twinrover_v1_rA"));
+        sample("HEALTH", PROTO_HEALTH, 12, body, proto_health_body(body, SAFETY_STALLED, 0x5, 0x4, PROTO_HEALTH_NO_BATTERY, 700, 3));
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "reasons") == 0) {
+        for (int i = 0; i < SAFETY_REASONS; i++) {
+            printf("%s\n", safety_reason_name((safety_reason_t)i));
+        }
         return 0;
     }
     if (argc != 3) {
-        fprintf(stderr, "usage: frame_tool samples | decode HEX | cobs HEX | crc HEX | split HEX\n");
+        fprintf(stderr, "usage: frame_tool samples | reasons | decode HEX | cobs HEX | crc HEX | split HEX\n");
         return 2;
     }
     size_t len = from_hex(argv[2], data, sizeof data);

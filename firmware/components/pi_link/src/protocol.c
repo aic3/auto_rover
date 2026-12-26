@@ -71,6 +71,7 @@ int proto_body_size(uint8_t type)
     case PROTO_IMU: return PROTO_IMU_SIZE;
     case PROTO_STATUS: return PROTO_STATUS_SIZE;
     case PROTO_FIRMWARE: return PROTO_FIRMWARE_SIZE;
+    case PROTO_HEALTH: return PROTO_HEALTH_SIZE;
     case PROTO_WHEEL_CMD: return PROTO_WHEEL_CMD_SIZE;
     default: return -1;
     }
@@ -212,6 +213,24 @@ size_t proto_firmware_body(uint8_t *out, uint8_t major, uint8_t minor, uint8_t p
     put_text(out + 3, commit, PROTO_FIRMWARE_COMMIT_LEN);
     put_text(out + 3 + PROTO_FIRMWARE_COMMIT_LEN, board, PROTO_FIRMWARE_BOARD_LEN);
     return PROTO_FIRMWARE_SIZE;
+}
+
+static void put_u16(uint8_t *out, uint16_t value)
+{
+    out[0] = (uint8_t)(value & 0xFF);
+    out[1] = (uint8_t)(value >> 8);
+}
+
+size_t proto_health_body(uint8_t *out, uint8_t reason, uint8_t stalled, uint8_t gave_up, uint8_t missing, uint16_t stalls,
+                         uint16_t sensor_restarts)
+{
+    out[0] = reason;
+    out[1] = stalled;
+    out[2] = gave_up;
+    out[3] = missing;
+    put_u16(out + 4, stalls);
+    put_u16(out + 6, sensor_restarts);
+    return PROTO_HEALTH_SIZE;
 }
 
 bool proto_wheel_cmd_parse(const uint8_t *body, size_t len, float *left, float *right)

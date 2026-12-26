@@ -36,7 +36,12 @@ typedef enum {
     SAFETY_E_STOP_BUTTON,
     SAFETY_E_STOP_RC,
     SAFETY_WAIT_FOR_QUIET,      // an e-stop cleared, waiting for the commands to stop
+    SAFETY_LOW_BATTERY,         // the pack is nearly empty (rover/battery_cutoff.h). rover.c sets this one
+    SAFETY_STALLED,             // a wheel stalled and all four are held (wheel_pid.h). rover.c sets this one
 } safety_reason_t;
+// The numbers go to the Pi in HEALTH frames, so add new reasons at the end
+// and in REASONS in twinrover_base's protocol.py.
+#define SAFETY_REASONS 8
 
 typedef struct {
     safety_config_t config;

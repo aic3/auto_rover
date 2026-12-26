@@ -56,6 +56,7 @@ power:
     cell_curve: [[3.00, 0], [3.45, 10], [3.60, 25], [3.70, 45], [3.80, 60], [3.90, 72], [4.00, 84], [4.10, 94], [4.20, 100]]
     cell_low_v: 3.50           # proposed: warn, time to head home
     cell_critical_v: 3.30      # proposed: stop driving soon, the BMS cuts off near 2.5-3.0 V
+    cell_cutoff_v: 3.00        # proposed: the ESP32 stops the wheels itself after 5 s below this (battery_cutoff.h)
 
 materials:
   rigid: PLA                   # PLA for iterations 0-6, ASA for iteration 7

@@ -20,6 +20,8 @@ typedef struct {
     float min_voltage;          // V, below this a battery reading is taken as missing
     float stall_s;              // s near full duty without the wheel following before we call it a fault
     float fault_hold_s;         // s a faulted wheel stays braked before it tries again
+    unsigned max_stalls;        // stalls in a row before the wheel gives up until wheel_pid_retry
+    float recovered_s;          // s of following the setpoint that end a row of stalls
 } wheel_pid_config_t;
 
 typedef struct {
@@ -28,17 +30,25 @@ typedef struct {
     float stalled_s;            // how long the duty has been near full without the wheel following
     float fault_s;              // > 0 while the wheel is held braked after a stall
     unsigned faults;            // stalls since startup
+    unsigned row;               // stalls in a row
+    float following_s;          // how long the wheel has followed its setpoint
+    bool gave_up;               // max_stalls in a row: braked until wheel_pid_retry
 } wheel_pid_t;
 
+void wheel_pid_init(wheel_pid_t *pid);
 // Starts the loop over. Keeps the fault count, and a fault in progress.
 void wheel_pid_reset(wheel_pid_t *pid);
 bool wheel_pid_faulted(const wheel_pid_t *pid);
+// Lets a wheel that gave up try again. rover.c calls it once the commands have
+// stopped, so whoever is driving has to let go first.
+void wheel_pid_retry(wheel_pid_t *pid);
 // A dead, unplugged or reversed encoder would make the PI loop drive its
 // wheel at full duty. So when the duty stays at 0.9 or more for stall_s while
 // the wheel turns at under a quarter of the setpoint in its direction (or
 // backward), we brake that wheel for fault_hold_s, then try again. A wheel
 // that's blocked by an obstacle gets the same treatment, which also saves the
-// motor and the driver.
+// motor and the driver. After max_stalls in a row it gives up: pushing on at
+// full duty every couple of seconds would only heat the motor.
 //
 // One control step. Returns the duty from -1 to 1. *brake is true when the
 // wheel should be held by a short brake instead, which is whenever the

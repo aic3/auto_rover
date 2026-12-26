@@ -2,7 +2,7 @@
 
 Real-time tier: motor PWM and PID, encoders, IMU, battery monitor, bumper switches, RC receiver and the hardware e-stop. It talks to `twinrover_base` on the Pi with our own framed protocol over USB serial or Wi-Fi UDP ([docs/base-protocol.md](../docs/base-protocol.md), [ADR 0011](../docs/adr/0011-own-protocol-for-the-esp32-link.md)). The Pi applies the stale-command rule and the skid-steer math and sends wheel speeds.
 
-**Status, 2026-12-26:** version 0.2.0 builds with ESP-IDF v6.1.1 and passes its host tests, but it hasn't run on an ESP32 yet. Every pin, gain and count in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h) is proposed. Run the bench checks below before the wheels touch the ground. The ToF imagers come in iteration 3, and driving from the RC sticks comes later. For now the RC receiver only gives the e-stop.
+**Status, 2026-12-26:** version 0.3.0 builds with ESP-IDF v6.1.1 and passes its host tests, but it hasn't run on an ESP32 yet. Every pin, gain and count in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h) is proposed. Run the bench checks below before the wheels touch the ground. The ToF imagers come in iteration 3, and driving from the RC sticks comes later. For now the RC receiver only gives the e-stop.
 
 ## Layout (ESP-IDF)
 
@@ -11,7 +11,8 @@ firmware/
   main/                    Wiring only: reads the board config, starts components, runs the control and sensor tasks
   components/
     pi_link/               Frames to and from the Pi (protocol.c), over USB serial or UDP (pi_link.c)
-    rover/                 The 100 Hz control tick: safety, wheel PID and frames out, in pure C
+    rover/                 The 100 Hz control tick: safety, wheel PID and frames out, the low-voltage stop
+                           (battery_cutoff.c) and when to restart a sensor (sensor_watch.c), in pure C
     safety/                When the wheels may turn (safety.c), and the e-stop button's circuit (e_stop.c)
     motor_driver/          Wheel speed PID (wheel_pid.c) and the two TB6612FNG drivers (tb6612.c)
     encoder/               Wheel angle and speed from counts (wheel_speed.c), and the PCNT (encoder.c)
@@ -31,21 +32,24 @@ Each component splits into a pure C file, with no ESP-IDF, and a thin driver. Th
 
 | Task | Rate | Work |
 | --- | --- | --- |
-| `control`, core 1, highest priority but one | 100 Hz | Reads the encoders, the e-stop sense pin, the bumpers and the RC e-stop. `rover_tick` decides with `safety.c` whether the wheels may turn, runs each wheel's PID, and sends `WHEEL_STATE` at 50 Hz, `STATUS` at 20 Hz and on every change, and `FIRMWARE` at startup and every 5 s. Then it sets the motors |
-| `sensors`, core 1 | 500 Hz poll | Reads the BNO085 and sends an `IMU` frame with each game rotation vector, 100 Hz. Reads the INA219 and sends `BATTERY` at 2 Hz |
+| `control`, core 1, highest priority but one | 100 Hz | Reads the encoders, the e-stop sense pin, the bumpers and the RC e-stop. `rover_tick` decides with `safety.c` whether the wheels may turn, runs each wheel's PID, and sends `WHEEL_STATE` at 50 Hz, `STATUS` at 20 Hz and on every change, `HEALTH` at 1 Hz and on every change, and `FIRMWARE` at startup and every 5 s. Then it sets the motors |
+| `sensors`, core 1 | 500 Hz poll | Reads the BNO085 and sends an `IMU` frame with each game rotation vector, 100 Hz. Reads the INA219 and sends `BATTERY` at 2 Hz. Starts either one again if it didn't start or goes quiet |
 | `pi_link_rx` | as frames come | Decodes `WHEEL_CMD` frames and hands them to the control tick |
 | `rc_receiver` | as bytes come | Parses CRSF channels from the receiver |
 
 ### When the wheels stop
 
-The wheels brake (both motor inputs high, a short brake) and each PID starts over while any of these holds. `STATUS` and the log on the UART console say which.
+The wheels brake (both motor inputs high, a short brake) and each PID starts over while any of these holds. `HEALTH`, on `diagnostics` in ROS, and the log on the UART console say which.
 
 - **No good `WHEEL_CMD` for 0.5 s**, or none since startup. This is the profile's `drive.cmd_timeout_s`, proposed. The firmware can't read the profile, so `test_board.py` checks that `CMD_TIMEOUT_US` matches it. A command that isn't finite doesn't count.
 - **The e-stop button is pressed.** It acts on the next tick, within 10 ms, and a release must hold 50 ms. The button also cuts the drivers' STBY line in hardware, see the wiring below.
 - **The RC e-stop is on:** the e-stop channel, channel 5 by default, is at or below 1700 us, or the receiver has sent no channels for 250 ms. ExpressLRS stops sending channels when it loses the transmitter, so a lost link stops the rover.
 - **An e-stop has cleared, but the commands haven't paused.** The wheels stay stopped until no `WHEEL_CMD` has come for 1 s (proposed), counted from the release at the earliest. So a held stick, a stuck teleop client or an old Nav2 goal can't drive the rover off the moment you let the button up. To drive again, let go of the controls for a second, or send Nav2 a new goal: `goal_guard` on the Pi cancels the old one. A command of 0 doesn't count as the pause, because the collision monitor sends 0 for a source that still wants to move while you stand in front of the rover. This has a limit: the ESP32 only sees that no command arrived, so if Wi-Fi drops for 1 s or more after the release while a stick is still held, it takes that as the pause. Use the USB link on a rover that drives. A lost RC link is an e-stop too, so the same holds after a dropout.
 - **The control loop stops.** After 200 ms without a tick, the task watchdog's interrupt drops STBY, which turns every motor off, and then the chip resets. During the reset the STBY pin floats and the pull-down keeps STBY low.
-- **A wheel doesn't follow.** If a wheel's duty stays at 0.9 or more for 0.5 s while it turns at under a quarter of its setpoint, or backward, all four wheels brake for 2 s and then try again, and the console logs which wheel stalled. Braking only that one would drag it and pull the rover to one side. That catches an unplugged or reversed encoder, which would otherwise run the wheel at full duty, and a blocked wheel. Both times are proposed.
+- **A wheel doesn't follow.** If a wheel's duty stays at 0.9 or more for 0.5 s while it turns at under a quarter of its setpoint, or backward, all four wheels brake for 2 s and then try again, and the console logs which wheel stalled. Braking only that one would drag it and pull the rover to one side. That catches an unplugged or reversed encoder, which would otherwise run the wheel at full duty, and a blocked wheel. After three stalls in a row the wheels stay braked until the commands stop for 0.5 s, so a stuck rover doesn't cook its motors. Following the setpoint for 1 s ends the row. All of these are proposed.
+- **The pack is nearly empty.** Under 9.0 V for 5 s, 3.0 V a cell, the wheels stop until the pack is back above 9.9 V, in practice until you charge it. The profile's `cell_cutoff_v` and `cell_critical_v` set these, and `test_board.py` checks them. With no battery reading this can't act, and `HEALTH` says so.
+
+A sensor that didn't start, or that has gone quiet (0.5 s for the IMU, 2 s for the INA219), is started again. A start that fails, or that brings no reading, is tried again after 2 s. Before each new try the firmware clocks the I2C bus free, because a device that lost power halfway through a transfer can hold the data line low and silence the other sensor too.
 
 The bumpers don't stop the wheels here. They're reported in `STATUS`, and the Pi's twist_mux locks out every command source but teleop, so you can still back away.
 
@@ -87,7 +91,9 @@ Do these with the rover on a stand, wheels off the ground, before it drives.
 2. **Directions.** Send a slow forward command straight to the bridge: `ros2 topic pub --rate 20 /rover_1/cmd_vel geometry_msgs/msg/TwistStamped "{header: {frame_id: base_footprint}, twist: {linear: {x: 0.1}}}"`. The zero stamp counts as now. Every wheel should turn forward, and `joint_states` should show all four speeds near +2 rad/s. If a wheel turns backward, flip its `BOARD_MOTOR_INVERT`. If it turns forward but reads negative, flip its `BOARD_ENCODER_INVERT`.
 3. **Stop.** Stop publishing. The wheels should brake within about 0.5 s, and the console logs `wheels: wheel commands stopped`. Then start again and press the e-stop while they turn: they should stop at once. Leave the publisher running and release the button: the wheels must stay still, and the console logs `wheels: e-stop cleared, waiting for the wheel commands to stop`. Stop the publisher for 2 s and start it again, and they turn.
 4. **Counts per turn.** Turn on `CONFIG_TWINROVER_LOG_WHEELS`, mark a wheel, and turn it 10 times by hand. Put a tenth of the count change in `BOARD_ENCODER_COUNTS_PER_REV` and in the profile's `drive.encoder_counts_per_wheel_rev`.
-5. **IMU and battery.** `imu/data` should show about +9.8 m/s² on z with the rover level, and `battery` the pack voltage within 0.1 V of a meter.
+5. **IMU and battery.** `imu/data` should show about +9.8 m/s² on z with the rover level, and `battery` the pack voltage within 0.1 V of a meter. Unplug each sensor's cable for a few seconds and plug it in again: `diagnostics` names it, and its topic comes back.
+6. **A blocked wheel.** Hold one wheel with a gloved hand at a slow command. All four should brake, try again twice, and then stay stopped until you stop the command. Do this once, briefly, because it runs the motor at its stall current.
+7. **Low voltage.** Run the rover from a bench supply at 11 V instead of the pack, with a slow command. Turn it down to 8.8 V: after 5 s the wheels stop and `diagnostics` says `battery nearly empty`, also after you stop the command. Back at 11 V, the message clears after 5 s. Start the command again, and they turn.
 
 ## Tests
 

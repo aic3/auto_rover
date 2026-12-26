@@ -19,7 +19,7 @@
 # --base launches with base:=udp instead of joint_state_publisher, with a
 # fake ESP32 (twinrover_base.fake_esp32) sending frames to UDP port 8888. It
 # checks that base_bridge publishes joint_states, wheel/odom, battery,
-# imu/data, bumper, e_stop and firmware from them, that tilt_guard clears tilt_lock on
+# imu/data, bumper, e_stop, firmware and diagnostics from them, that tilt_guard clears tilt_lock on
 # the fake's level IMU, that commands with an old stamp are dropped and fresh
 # ones reach the fake ESP32 as WHEEL_CMD frames, and that bringup refuses
 # base:=udp with joint_state_publisher:=true.
@@ -185,6 +185,7 @@ if [ "$base" = true ]; then
     "/$namespace/bumper|publisher"
     "/$namespace/e_stop|publisher"
     "/$namespace/firmware|publisher"
+    "/$namespace/diagnostics|publisher"
     "/$namespace/cmd_vel|subscriber"
   )
 fi
@@ -298,13 +299,16 @@ if [ "$base" = true ]; then
   # effort, so ask for reliable too or the latched sample never comes.
   firmware="$(timeout -k 2 20 ros2 topic echo --once --qos-durability transient_local --qos-reliability reliable \
     "/$namespace/firmware" --field data 2>/dev/null || true)"
+  # The fake's HEALTH frames say its front left wheel stalled.
+  drive_status="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/diagnostics" 2>/dev/null || true)"
   near() { python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - float(sys.argv[2])) < 0.01 else 1)" "$(head -1 <<<"$1")" "$2" 2>/dev/null; }
   if ! near "$percentage" 0.6 || ! grep -q "front_left_wheel_joint" <<<"$joints" || ! near "$speed" 0.05 ||
      ! grep -qx "imu_link" <<<"$(head -1 <<<"$imu_frame")" || ! grep -qix "false" <<<"$(head -1 <<<"$e_stop")" ||
-     ! grep -qx "0.0.0 (fake) on fake_esp32" <<<"$(head -1 <<<"$firmware")"; then
+     ! grep -qx "0.0.0 (fake) on fake_esp32" <<<"$(head -1 <<<"$firmware")" ||
+     ! grep -q "message: front left stalled" <<<"$drive_status"; then
     echo "FAIL  $profile: base_bridge should publish battery at 0.6, the wheel joints, wheel/odom at 0.05 m/s," \
-      "imu/data in imu_link, e_stop false and the fake's firmware, got '${percentage}', '${joints}', '${speed}'," \
-      "'${imu_frame}', '${e_stop}' and '${firmware}'" >&2
+      "imu/data in imu_link, e_stop false, the fake's firmware and its stalled wheel on diagnostics, got '${percentage}', '${joints}', '${speed}'," \
+      "'${imu_frame}', '${e_stop}', '${firmware}' and '${drive_status}'" >&2
     echo "--- fake ESP32 ---" >&2; cat "$fake_log" >&2
     echo "--- launch log ---" >&2; cat "$log" >&2
     exit 1
