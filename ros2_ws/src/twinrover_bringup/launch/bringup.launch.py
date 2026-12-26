@@ -56,7 +56,7 @@ def _launch(context):
     )
 
     # From robot_localization 3.11 the EKF is a lifecycle node that starts
-    # unconfigured, and it has no bond for a lifecycle manager. lifecycle_up.sh
+    # unconfigured, and it has no bond for a lifecycle manager. lifecycle_up
     # steps it to active each time its process starts, as it does for the
     # collision monitor. ekf_node segfaulted in CI runs 47558729672 and
     # 47597077250, so it respawns, and odometry/filtered comes back on its own.

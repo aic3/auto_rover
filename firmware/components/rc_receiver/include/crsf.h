@@ -10,8 +10,8 @@
 // transmitter, so a link loss shows up as a timeout.
 //
 // A second switch turns driving from the sticks on. The sticks don't drive the
-// wheels from here: they go to the Pi in RC frames and come back as teleop
-// commands, so the collision monitor still watches them. Pure C, so the host
+// wheels from here: they go to the Pi in RC frames and come back as WHEEL_CMD
+// frames, so the collision monitor still watches them. Pure C, so the host
 // tests build it.
 #pragma once
 

@@ -67,7 +67,7 @@ menu "TwinRover"
         default 6
         help
             A two-position switch. While it's high, the sticks drive the
-            rover as teleop, ahead of Nav2, and centered sticks hold it still.
+            rover ahead of teleop and Nav2, and centered sticks hold it still.
 
     config TWINROVER_RC_FORWARD_CHANNEL
         int "RC forward stick channel"

@@ -32,6 +32,7 @@ topics:
   - firmware
   - diagnostics
   # Commands, from each source to the drive
+  - cmd_vel/rc
   - cmd_vel/teleop
   - cmd_vel/voice
   - cmd_vel/nav

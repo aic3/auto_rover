@@ -4,7 +4,7 @@
 /**/slam_toolbox:
   ros__parameters:
     # No lifecycle manager runs, so there's nothing to bond to.
-    # lifecycle_up.sh brings it up, like every lifecycle node we start.
+    # lifecycle_up brings it up, like every lifecycle node we start.
     use_lifecycle_manager: false
     solver_plugin: solver_plugins::CeresSolver
     ceres_linear_solver: SPARSE_NORMAL_CHOLESKY

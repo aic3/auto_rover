@@ -233,6 +233,14 @@ def test_skid_steer_refuses_a_bad_limit():
         drive.SkidSteer(0.202, 0.05, 0.6, 2.0, 0.0)
 
 
+def test_the_chassis_keeps_its_wheels_under_what_the_motors_reach():
+    # No-load at 9.9 V is about 0.56 m/s by our estimate (PR 175 review, F7).
+    from twinrover_description.profile import load_profile as load
+    chassis = PROFILES / "variants" / "chassis.yaml"
+    left, right = drive.SkidSteer.from_profile(load(chassis)).to_wheels(9.0, 9.0)
+    assert (left, right) == pytest.approx((0.299, 0.501))
+
+
 def test_the_sticks_scale_to_the_profiles_limits_and_a_bad_value_stops():
     steer = drive.SkidSteer.from_profile(shipped_profile())
     assert steer.from_sticks(1.0, -0.5) == pytest.approx((steer.max_speed, -0.5 * steer.max_yaw_rate))
@@ -290,6 +298,30 @@ def test_levels_go_down_at_once_and_come_back_with_hysteresis():
     steps = [(3.6, None), (3.49, battery.LOW), (3.52, None), (3.29, battery.CRITICAL), (3.33, None),
              (3.36, battery.LOW), (3.56, battery.OK), (3.2, battery.CRITICAL), (3.6, battery.OK), (math.nan, None)]
     assert [levels.update(v) for v, _ in steps] == [want for _, want in steps]
+
+
+def test_the_battery_lock_holds_when_the_load_comes_off():
+    # Nav2 stops, the pack recovers by 0.1 V a cell, and the lock has to stay (PR 175 review, F2).
+    pack = battery.Battery(model(), tau_s=0.0)
+    locks = []
+    for i, cell in enumerate((3.8, 3.4, 3.29, 3.39, 3.45, 3.54, 3.56, 3.4)):
+        pack.update(3 * cell, -2.0, float(i))
+        locks.append(pack.lock.on)
+    assert locks == [False, False, True, True, True, True, False, False]
+
+
+@pytest.mark.parametrize("cells, locks", [
+    ((3.45, 3.54, 3.56), [True, True, False]),       # LOW at the start: it may have been critical before a restart
+    ((math.nan, 3.45, 3.56), [False, True, False]),  # no reading isn't a first reading
+    ((3.8, 3.45), [False, False]),
+])
+def test_the_battery_lock_survives_a_restart(cells, locks):
+    pack = battery.Battery(model(), tau_s=0.0)
+    seen = []
+    for i, cell in enumerate(cells):
+        pack.update(3 * cell, -2.0, float(i))
+        seen.append(pack.lock.on)
+    assert seen == locks
 
 
 def test_a_reading_becomes_battery_state_fields():
@@ -401,6 +433,18 @@ def test_udp_keeps_its_esp32_until_it_goes_quiet():
         assert pi.accepts(other, 1.91)
         assert pi.answer(other, 1.91) is True and pi.peer == other
     finally:
+        pi.close()
+
+
+def test_the_fake_esp32s_sticks_arrive_the_right_way_round():
+    pi = link.UdpLink(port=0, host="127.0.0.1")
+    fake = fake_esp32.FakeEsp32(port=pi.address[1], sticks=(0.5, -0.25))
+    try:
+        fake.step(0.05)
+        base = link.Base()
+        assert [base.feed(f)[0] for f, _ in read_until(pi, 7)][-1] == ("rc", True, 0.5, -0.25)
+    finally:
+        fake.close()
         pi.close()
 
 
