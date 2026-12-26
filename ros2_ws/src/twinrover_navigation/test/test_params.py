@@ -277,6 +277,13 @@ def test_the_collision_monitor_skips_the_lifecycle_bond():
     assert config["/**/collision_monitor"]["ros__parameters"]["bond_heartbeat_period"] == 0.0
 
 
+def test_the_collision_monitor_never_goes_quiet_while_it_blocks_a_command():
+    # The ESP32 takes 1 s without commands after an e-stop as the controls being let go (PR 171 review, F1).
+    path = SHARE / "config" / "base" / "collision_monitor.yaml"
+    config = yaml.safe_load(path.read_text())["/**/collision_monitor"]["ros__parameters"]
+    assert config["stop_pub_timeout"] >= 1e6
+
+
 def test_a_taller_lidar_raises_the_obstacle_height(v1):
     v1["sensors"]["lidar"]["xyz"][2] = 0.6
     scan = value(params.navigation(v1), params.COSTMAPS[0], "obstacle_layer.scan")

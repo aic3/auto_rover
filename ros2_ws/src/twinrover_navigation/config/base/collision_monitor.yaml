@@ -18,7 +18,12 @@
     transform_tolerance: 0.2
     source_timeout: 1.0             # s; a scan older than this counts as no scan
     base_shift_correction: true
-    stop_pub_timeout: 2.0
+    # Keep sending the stop for as long as commands come in, not just for 2 s,
+    # Nav2's usual value. After an e-stop the ESP32 takes 1 s without commands
+    # as "the controls are let go" (firmware/components/safety/include/safety.h).
+    # If the monitor went quiet while a person stood in front of the rover, a
+    # stick still held forward would drive it off once they stepped away.
+    stop_pub_timeout: 1000000000.0  # s
     # Approach only, as upstream ships it. A static stop zone would also block
     # reversing away, so it could trap the rover against a wall. Near-field
     # stops come with the ToF imagers in iteration 3.

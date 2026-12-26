@@ -91,6 +91,15 @@ def test_the_wheels_stay_stopped_after_an_e_stop_until_the_commands_have_paused(
         assert speeds == pytest.approx([8.0] * 4, abs=0.5)
 
 
+def test_stops_from_the_collision_monitor_dont_count_as_letting_go(host_build):
+    # Someone releases the button and stands in front of the rover until 6 s. A stick is still held
+    # forward, so the collision monitor sends 0, then passes the 8 rad/s on once they step away.
+    inputs = (commands(8.0, 8.0, 0.0, 1.0) + commands(0.0, 0.0, 1.5, 6.0) + commands(8.0, 8.0, 6.0, 8.0)
+              + [(1.0, "e_stop 1"), (1.5, "e_stop 0")])
+    for t, (_, _, speeds, _) in wheels(run(host_build, 8.0, inputs), 1.2):
+        assert speeds == pytest.approx([0.0] * 4, abs=0.05)
+
+
 def test_a_lost_rc_link_stops_the_wheels_and_shows_in_status(host_build):
     events = run(host_build, 2.0, commands(6.0, 6.0, 0.0, 2.0) + [(1.0, "rc_stop 1")])
     assert ("status", False, True) in [e for t, e in events if t >= 1.0]

@@ -252,6 +252,15 @@ def test_a_stalled_goal_fails_the_gate():
     assert not result["passed"] and "clock_stalled" in result["reasons"][0]
 
 
+def test_a_goal_someone_else_canceled_ends_the_course():
+    # goal_guard cancels goals after an e-stop, and the next goal mustn't drive the rover off (PR 171 review, F4).
+    from twinrover_eval.gate_runner import ENDS_COURSE, undriven
+    assert set(ENDS_COURSE) == {"clock_reset", "canceled"}
+    course = {"goals": [{}, {}, {}, {}]}
+    assert [(g["index"], g["status"]) for g in undriven(course, 1, "canceled")] == [(2, "canceled"), (3, "canceled")]
+    assert undriven(course, 3, "canceled") == []
+
+
 def test_unreachable_log_fails_every_goal():
     from twinrover_eval.gate_runner import unreachable_log
     course = {"name": "clutter_s1", "goals": [{}] * 3}
