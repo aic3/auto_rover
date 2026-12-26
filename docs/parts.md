@@ -37,7 +37,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P21 | Shell latch, quarter-turn | ASA | 4 | E | rA | It 4 | Print upright |
 | P22 | Shell edge seal | TPU 95A | 1 | E | rA | It 7 | Flat strip pressed into the shell rim |
 | P23 | Light pipe | Translucent PETG | 1 | shell channel | rA | It 4 | Snap-in; replace if it yellows |
-| P24 | Service panel | ASA | 1 | J | rA | It 1 | Underside on the bed; no supports. Over the lid's service window: e-stop, kill switch, charging socket and cable slot. Print its `gauge` piece first and try the switches |
+| P24 | Service panel | ASA | 1 | J | rB | It 1 | Underside on the bed; no supports. Over the lid's service window: e-stop, kill switch, charging socket and cable slot. Print its `gauge` piece first and try the switches |
 | P25 | Raspberry Pi 5 mount | PETG | 1 | J | rA | It 2 | Underside on the bed; no supports. On top of the lid, ahead of the mast |
 | P26 | Wheel press, stand and pusher (workshop tool) | PLA | 1 | D | rA | It 1 | Stand on its foot, pusher on its cap; no supports. Pushes a P05 hub out of its P06 tire, toward the flange side, with the side ring off |
 

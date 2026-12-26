@@ -1,20 +1,23 @@
 # P24 service panel
 
-Revision **rA**, in PLA ([ADR 0009](../../../docs/adr/0009-pla-for-every-part-for-now.md)), not printed yet. One per rover. Joint J ([docs/parts.md](../../../docs/parts.md)), drawn in [cad/joints/joint_J.scad](../../joints/joint_J.scad).
+Revision **rB**, in PLA ([ADR 0009](../../../docs/adr/0009-pla-for-every-part-for-now.md)); the `gauge` piece is printed, the panel isn't yet. One per rover. Joint J ([docs/parts.md](../../../docs/parts.md)), drawn in [cad/joints/joint_J.scad](../../joints/joint_J.scad).
 
 Everything you touch from outside is in one place at the back of the lid, so you never open the rover to stop it, switch it off, charge it or flash it:
 
-- **E-stop.** The 22 mm XB2-BS542 button stands in a 22.5 mm hole. Its body hangs through the lid's service window into the free bay behind the pack, which is 47 mm deep. So the button stands only about 30 mm above the lid, below the lidar's scan. You press it straight down. A button on the rover's back would push a braked rover away before it latches.
-- **Kill switch.** The KCD4 rocker clips into a 28.5 × 22.2 mm cutout beside it.
+- **E-stop.** The 22 mm XB2-BS542 button stands in a 22.5 mm hole. Its body hangs through the lid's service window into the free bay behind the pack, which is 47 mm deep. So the button stands only about 30 mm above the lid, below the lidar's scan. Its base stands with the long side along the panel, because the window is only 34 mm wide the other way. You press it straight down. A button on the rover's back would push a braked rover away before it latches.
+- **Kill switch.** The KCD4 rocker clips into a 28.5 × 22.2 mm cutout beside it. We allow 37 × 32 mm for its frame with the clear cover on.
 - **Charging socket.** One of the 5.5 × 2.1 mm screw-terminal sockets lies in a cradle and faces backward. A cable tie holds it, and two stops take the push of the plug.
 - **Cable slot.** 30 × 8.5 mm. The socket's wires go in, and the ESP32's USB cable comes out. Later the lidar's cable and the Pi's 5 V supply use it too. A USB-C plug fits through, but a USB-A plug's grip doesn't, so put the cable's USB-C end through.
 
 ## Before you print the panel
 
-We don't have the switches' real sizes: no datasheet we could read gives them. So start with the two small pieces:
+We don't have the switches' real sizes: no datasheet we could read gives them. So start with this small piece:
 
-1. **`gauge`**, 42 × 62 × 3 mm, has the two switch holes. Try the e-stop and the rocker in it. If one doesn't fit, change `ESTOP_HOLE`, `ROCKER_CUT` or `ROCKER_PANEL`.
+1. **`gauge`**, 42 × 65 × 3 mm, has the two switch holes. Try the e-stop and the rocker in it. If one doesn't fit, change `ESTOP_HOLE`, `ROCKER_CUT` or `ROCKER_PANEL`.
 2. Measure how far each switch reaches below the gauge, and how wide it is there. The panel allows 46 mm and 32 × 44 mm for the e-stop, wires included, and 38 mm for the rocker. The file fails if your numbers don't fit the bay.
+3. Measure the kill switch's frame with its cover on. If it's more than 37 × 32 mm, change `ROCKER_BEZEL`.
+
+On 2026-12-26 the owner tried the XB2-BS542 and the kill switch in the printed gauge. Both go in, the kill switch's clips hold, and the e-stop's cap clears the cover when it's pressed all the way down. From the photos, the e-stop reaches about 40 mm below the gauge and the kill switch's frame is about 36 × 31 mm. Nothing is measured with a caliper yet. Try the e-stop you'll fit as well, because another make's body can differ.
 
 ## Fit it to the lid you have
 
@@ -40,9 +43,9 @@ Then push M3 nuts into the lid's pockets under those four grid holes, and fasten
 
 ```bash
 cd cad/parts/P24_service_panel/src
-openscad --hardwarnings -o P24_service_panel_rA_PLA.stl P24_service_panel.scad
-openscad --hardwarnings -D 'piece="gauge"' -o P24_gauge_rA_PLA.stl P24_service_panel.scad
-openscad --hardwarnings -D 'piece="template"' -o P24_template_rA_PLA.stl P24_service_panel.scad
+openscad --hardwarnings -o P24_service_panel_rB_PLA.stl P24_service_panel.scad
+openscad --hardwarnings -D 'piece="gauge"' -o P24_gauge_rB_PLA.stl P24_service_panel.scad
+openscad --hardwarnings -D 'piece="template"' -o P24_template_rB_PLA.stl P24_service_panel.scad
 ```
 
 ## Not measured yet
@@ -54,4 +57,5 @@ openscad --hardwarnings -D 'piece="template"' -o P24_template_rA_PLA.stl P24_ser
 
 ## Revisions
 
+- **rB** (2026-12-26): room for the kill switch's real frame, which would have covered the edge of rA's cable slot. The slot moves 1.35 mm and the socket 1.5 mm away from the kill switch, and both switches move 0.5 mm the other way. The `gauge` and `template` pieces have the same shape as rA's, so printed ones still work.
 - **rA** (2026-12-26): first version.

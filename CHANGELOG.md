@@ -23,6 +23,7 @@ All notable changes, newest first. Group entries by iteration; note contract ver
 
 ### Iteration 1 — Rolling chassis
 
+- **P24 service panel, rB,** drawn but not printed. The kill switch's frame is bigger than rA allowed, about 36 × 31 mm in photos, and would have covered the edge of the cable slot. The slot, the charging socket and the switches each move 1.5 mm or less. A printed `gauge` or `template` still works.
 - The BOM lists the digital caliper we bought on 2026-12-26, a NEIKO 01407A for $27.99. We need it first to measure the switches for P24.
 - New workshop tool: **P26 wheel press, rA** (`cad/parts/P26_wheel_press/`), a stand and a pusher that push a P05 hub out of its P06 tire. The hub's flange is wider than the tire's bore, so the hub leaves toward the flange side, with the side ring off. The README says to press it in a vise or clamp, or tap it lightly, since PLA cracks under hard blows. New tests check that the stand holds the tire, the hub drops through it, and the pusher passes through the tire onto the rim.
 - **P24 service panel, rA, and P02 lid, rB,** drawn but not printed. The e-stop, the kill switch, the charging socket and the ESP32's USB cable now have a place, at the back of the lid. The switches hang through a new 34 × 86 mm window in the lid into the free bay behind the pack. P24's `template` piece marks the window on a printed lid rA, and its `gauge` piece tries the switches first.
