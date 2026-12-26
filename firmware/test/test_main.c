@@ -426,6 +426,23 @@ static void test_the_battery_cutoff_waits_out_a_sag_and_holds_until_the_pack_rec
     CHECK(!battery_cutoff_update(&b, 0.0f, 91 * s) && !battery_cutoff_update(&b, 0.0f, 120 * s));
 }
 
+static void test_a_lost_reading_doesnt_restart_the_low_voltage_count(void)
+{
+    battery_cutoff_config_t c = {.stop_v = 9.0f, .resume_v = 9.9f, .min_plausible_v = 6.0f, .hold_us = 5000000};
+    battery_cutoff_t b;
+    battery_cutoff_init(&b, &c);
+    const int64_t s = 1000000;
+    for (int i = 0; i < 10; i++) {   // 2 Hz, one reading in three lost
+        CHECK(!battery_cutoff_update(&b, i % 3 == 2 ? NAN : 8.0f, i * s / 2));
+    }
+    CHECK(battery_cutoff_update(&b, 8.0f, 5 * s));
+    // Two low readings with nothing between them for longer than hold_us don't make a count.
+    battery_cutoff_init(&b, &c);
+    CHECK(!battery_cutoff_update(&b, 8.0f, 0));
+    CHECK(!battery_cutoff_update(&b, NAN, 3 * s) && !battery_cutoff_update(&b, 8.0f, 6 * s));
+    CHECK(!battery_cutoff_update(&b, 8.0f, 10 * s) && battery_cutoff_update(&b, 8.0f, 11 * s));
+}
+
 static void test_a_sensor_that_fails_to_start_or_goes_quiet_is_started_again(void)
 {
     sensor_watch_t w;
@@ -452,9 +469,11 @@ static void test_a_normal_power_up_doesnt_report_a_missing_sensor(void)
     sensor_watch_init(&w, 500000, 2000000);
     CHECK(sensor_watch_due(&w, 0));
     sensor_watch_started(&w, 300000, true);
-    CHECK(sensor_watch_healthy(&w) && !sensor_watch_due(&w, 800000));
-    // It started but never said anything.
-    CHECK(sensor_watch_due(&w, 800001) && !sensor_watch_healthy(&w));
+    CHECK(sensor_watch_healthy(&w) && !sensor_watch_due(&w, 2300000));
+    // It started but never said anything. It gets the same 2 s after every start.
+    CHECK(sensor_watch_due(&w, 2300001) && !sensor_watch_healthy(&w));
+    sensor_watch_started(&w, 2600001, true);
+    CHECK(!sensor_watch_due(&w, 4600001) && !sensor_watch_healthy(&w) && sensor_watch_due(&w, 4600002));
 }
 
 // --- encoders ---------------------------------------------------------------
@@ -913,6 +932,12 @@ static void test_an_empty_battery_stops_the_wheels_and_shows_in_health(void)
     CHECK(sent.counts[PROTO_HEALTH] >= before + 1);
     const uint8_t want[PROTO_HEALTH_SIZE] = {SAFETY_LOW_BATTERY, 0, 0, PROTO_HEALTH_NO_IMU, 0, 0, 2, 1};
     CHECK(memcmp(sent.last_health, want, sizeof want) == 0);
+    // It still says so once the commands have stopped, and an e-stop comes first.
+    run(&rover, &plant, &in, &out, &now, 200);
+    CHECK(out.reason == SAFETY_LOW_BATTERY && sent.last_health[0] == SAFETY_LOW_BATTERY && out.brake[0]);
+    in.e_stop_button = true;
+    run(&rover, &plant, &in, &out, &now, 1);
+    CHECK(out.reason == SAFETY_E_STOP_BUTTON);
 }
 
 static void test_the_sticks_go_to_the_pi_while_the_drive_switch_is_on(void)
@@ -987,6 +1012,7 @@ int main(void)
     test_a_wheel_that_doesnt_follow_full_duty_is_braked_then_tried_again();
     test_a_wheel_gives_up_after_a_row_of_stalls_until_its_told_to_retry();
     test_the_battery_cutoff_waits_out_a_sag_and_holds_until_the_pack_recovers();
+    test_a_lost_reading_doesnt_restart_the_low_voltage_count();
     test_a_sensor_that_fails_to_start_or_goes_quiet_is_started_again();
     test_a_normal_power_up_doesnt_report_a_missing_sensor();
     test_angle_wraps_and_speed_comes_from_counts();

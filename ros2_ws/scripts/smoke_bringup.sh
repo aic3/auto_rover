@@ -34,6 +34,7 @@ set -euo pipefail
 # can test them against a fake ros2.
 # shellcheck source=smoke_lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/smoke_lib.sh"
+need_fastdds_profile
 
 profile="${1:-twinrover_v1.yaml}"
 case "$profile" in
@@ -158,7 +159,7 @@ if [ "$navigation" = true ]; then
   # don't use one. behavior_server and slam_toolbox need no TF, so they reach
   # active, and slam_toolbox only then publishes the per-rover map. bt_navigator
   # can't: loading its tree needs the planner's is_path_valid service, which the
-  # planner only offers once active, so lifecycle_up.sh holds its activate until
+  # planner only offers once active, so lifecycle_up holds its activate until
   # the planner is active, and with no TF it stays inactive.
   slam_checks=(
     "/$namespace/slam_toolbox|active"
@@ -210,7 +211,7 @@ wait_for "${checks[@]}" || report
 echo "ok  $profile: ${#checks[@]} checks in $SECONDS s"
 
 # bt_navigator passes as configured whether it's waiting for the planner or
-# failing to load its tree, so the launch log says which. lifecycle_up.sh
+# failing to load its tree, so the launch log says which. lifecycle_up
 # should hold its activate until the planner is active, which with no TF is
 # never, and so it should never try to load the tree.
 if [ "$navigation" = true ]; then
@@ -338,6 +339,24 @@ if [ "$base" = true ]; then
   fi
   echo "ok  $profile: base_bridge publishes the fake ESP32's battery, wheels, odometry, IMU, e-stop and firmware," \
     "drops old commands, and sends it $(grep -c '^WHEEL_CMD ' "$fake_log") wheel commands"
+  # A second fake ESP32 holds the RC sticks half forward and a quarter to the
+  # right. The chassis allows 0.4 m/s and 1 rad/s, so that's 0.2 m/s and
+  # -0.25 rad/s, and 4.505 rad/s on the left wheels and 3.495 on the right. It
+  # has no lidar, so the collision monitor passes the command on.
+  stop_session "$fake_pid" || true
+  sleep 2   # base_bridge takes a new sender once the old one has been silent for 1 s
+  ( trap - INT
+    exec setsid python3 -m twinrover_base.fake_esp32 --port 8888 --seconds 900 --sticks 0.5 -0.25 >"$fake_log" 2>&1 ) &
+  fake_pid=$!
+  for _ in $(seq 20); do grep -q "left=4.50.* right=3.49" "$fake_log" && break; sleep 1; done
+  lock="$(timeout -k 2 20 ros2 topic echo --once "/$namespace/battery_lock" --field data 2>/dev/null || true)"
+  if ! grep -q "left=4.50.* right=3.49" "$fake_log" || ! grep -qix "false" <<<"$(head -1 <<<"$lock")"; then
+    echo "FAIL  $profile: the RC sticks should reach the wheels as 4.5 and 3.5 rad/s, and battery_lock be false, got '$lock'" >&2
+    echo "--- fake ESP32 ---" >&2; tail -20 "$fake_log" >&2
+    echo "--- launch log ---" >&2; cat "$log" >&2
+    exit 1
+  fi
+  echo "ok  $profile: the RC sticks reach the wheels, and the battery lock is off at 11.4 V"
   # Both would publish joint_states, so bringup must refuse the pair before
   # it starts anything.
   refused="$(timeout -k 2 60 ros2 launch twinrover_bringup bringup.launch.py profile:="$share/$profile" base:=udp \
@@ -350,7 +369,7 @@ if [ "$base" = true ]; then
   echo "ok  $profile: bringup refuses base:=udp with joint_state_publisher:=true"
 fi
 
-# lifecycle_up.sh brings the EKF and the collision monitor back after a
+# lifecycle_up brings the EKF and the collision monitor back after a
 # crash. Kill both at once and check that both are active again. Each pattern
 # ends at a space or the end of the command line, so a node whose name only
 # starts the same, such as a later ekf_filter_node_global, isn't killed.
@@ -364,18 +383,25 @@ for node in ekf_filter_node collision_monitor; do
 done
 sleep 3
 wait_for "/$namespace/ekf_filter_node|active" "/$namespace/collision_monitor|active" || report
-# twist_mux and robot_state_publisher have no lifecycle, so look for their topics.
+echo "ok  $profile: the EKF and the collision monitor came back $((SECONDS - killed)) s after a crash"
+# twist_mux and robot_state_publisher have no lifecycle to ask. Their topics
+# can stay listed for 20 s after a crash, so look for a new process instead.
 for process in lib/twist_mux/twist_mux robot_state_publisher; do
-  if ! pkill -KILL -f "$process.*__ns:=/$namespace( |\$)"; then
+  pattern="$process.*__ns:=/$namespace( |\$)"
+  old="$(pids_of "$pattern")"
+  if [ -z "$old" ] || ! pkill -KILL -f "$pattern"; then
     echo "FAIL  $profile: no $process process to kill" >&2
     ps -eo args >&2
     exit 1
   fi
+  if ! wait_for_new_process "$pattern" "$old" 20; then
+    echo "FAIL  $profile: $process didn't start again within 20 s of a crash" >&2
+    echo "--- launch log ---" >&2; cat "$log" >&2
+    exit 1
+  fi
 done
-sleep 4
 wait_for "/$namespace/cmd_vel/nav|subscriber" "/$namespace/cmd_vel_mux|publisher" "/$namespace/robot_description|publisher" || report
 echo "ok  $profile: twist_mux and robot_state_publisher came back after a crash"
-echo "ok  $profile: the EKF and the collision monitor came back $((SECONDS - killed)) s after a crash"
 # In CI gdb has now started the EKF twice, before and after the kill.
 if ! gdb_check; then
   echo "--- launch log ---" >&2; cat "$log" >&2
@@ -383,7 +409,7 @@ if ! gdb_check; then
 fi
 
 if [ "$navigation" = true ]; then
-  # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up.sh
+  # slam_toolbox can't bond to a lifecycle manager yet, so lifecycle_up
   # brings it back after a crash. Kill it once and check that it does.
   killed=$SECONDS
   if ! pkill -KILL -f async_slam_toolbox_node; then
@@ -395,7 +421,7 @@ if [ "$navigation" = true ]; then
   wait_for "${slam_checks[@]}" || report
   echo "ok  $profile: slam_toolbox came back $((SECONDS - killed)) s after a crash"
   # No lifecycle manager runs the Nav2 servers either. Kill behavior_server,
-  # which needs no TF to activate, and check that lifecycle_up.sh brings it
+  # which needs no TF to activate, and check that lifecycle_up brings it
   # back to active.
   killed=$SECONDS
   if ! pkill -KILL -f "__node:=behavior_server"; then

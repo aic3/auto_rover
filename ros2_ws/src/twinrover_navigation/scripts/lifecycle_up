@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Step one lifecycle node to active, retrying until it gets there:
+
+  lifecycle_up /rover_1/slam_toolbox [PID]
+  lifecycle_up /rover_1/bt_navigator PID /rover_1/planner_server /rover_1/controller_server ...
+
+The launch files run this each time the process of a lifecycle node starts:
+the EKF, slam_toolbox, the collision monitor and the Nav2 servers. The rules
+are in twinrover_navigation/lifecycle.py, so they can be tested without ROS.
+Here are only the service calls.
+
+It stops when process PID exits (its replacement gets its own run), or after
+120 s (LIFECYCLE_UP_TIMEOUT). Passes are 1 s apart (LIFECYCLE_UP_POLL_S).
+It ends PID itself when a node that waits for others can't activate although
+they're all active, so that the launch starts a new process. It then exits 1.
+
+This used to be a bash script that started a `ros2 lifecycle` process for
+each call. Each one had to load Python and find the whole ROS graph again
+within 5 s. With 7 of these scripts per rover on a busy machine most calls ran
+out of time, and starting the next ones kept the machine busy, so some nodes
+never came up (issue 116). One node that stays connected finds the graph once.
+"""
+
+import os
+import sys
+
+import rclpy
+from lifecycle_msgs.msg import Transition
+from lifecycle_msgs.srv import ChangeState, GetState
+from rclpy.executors import ExternalShutdownException
+
+from twinrover_navigation import lifecycle
+
+CALL_TIMEOUT_S = 5.0
+# bt_navigator looks for each server for 10 s before it refuses to activate, and it
+# answers nothing else meanwhile.
+TRANSITION_TIMEOUT_S = 15.0
+TRANSITIONS = {"configure": Transition.TRANSITION_CONFIGURE, "activate": Transition.TRANSITION_ACTIVATE}
+
+
+class Calls:
+    """get_state and change_state calls that give up by themselves."""
+
+    def __init__(self):
+        self.renew()
+
+    def renew(self):
+        """Connect with a new node, which discovers every other node again."""
+        if rclpy.ok():
+            rclpy.shutdown()
+        rclpy.init(args=[])
+        # A leading underscore hides it from `ros2 node list`.
+        self.node = rclpy.create_node(f"_lifecycle_up_{os.getpid()}", start_parameter_services=False, enable_rosout=False)
+        self.kept = {}
+
+    def call(self, srv_type, name, request, timeout_s=CALL_TIMEOUT_S):
+        """The response, or None and why there's none."""
+        if name not in self.kept:
+            self.kept[name] = self.node.create_client(srv_type, name)
+        client = self.kept[name]
+        if not client.wait_for_service(timeout_sec=CALL_TIMEOUT_S):
+            return None, "it isn't there yet"
+        future = client.call_async(request)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=timeout_s)
+        if not future.done():
+            client.remove_pending_request(future)
+            return None, f"no answer in {timeout_s:g} s"
+        return future.result(), ""
+
+    def get(self, name):
+        response, error = self.call(GetState, f"{name}/get_state", GetState.Request())
+        return (response.current_state.label if response else ""), error
+
+    def set(self, name, transition):
+        request = ChangeState.Request(transition=Transition(id=TRANSITIONS[transition]))
+        response, error = self.call(ChangeState, f"{name}/change_state", request, TRANSITION_TIMEOUT_S)
+        return error if response is None or response.success else lifecycle.REFUSED
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit("usage: lifecycle_up NODE [PID [NODE_THAT_COMES_FIRST...]]")
+    name, pid, after = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[3:]
+    poll_s, note = lifecycle.poll_from(os.environ.get("LIFECYCLE_UP_POLL_S", "1"))
+    if note:
+        print(f"{name}: {note}", flush=True)
+    try:
+        ok = lifecycle.bring_up(Calls(), name, after, alive=lifecycle.watch(int(pid)) if pid else None,
+                                stop=lifecycle.stopper(int(pid)) if pid else None,
+                                limit_s=float(os.environ.get("LIFECYCLE_UP_TIMEOUT", "120")), poll_s=poll_s)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        return 0   # the launch is stopping
+    except Exception:
+        # Ctrl-C can also end a call halfway, which rclpy reports in several ways.
+        if rclpy.ok():
+            raise
+        return 0
+    finally:
+        rclpy.try_shutdown()
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

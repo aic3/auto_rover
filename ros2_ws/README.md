@@ -106,4 +106,4 @@ Velocity commands are `geometry_msgs/TwistStamped` ([ADR 0007](../docs/adr/0007-
 ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r __ns:=/rover_1 -r cmd_vel:=cmd_vel/teleop -p stamped:=true -p frame_id:=base_footprint -p use_sim_time:=true
 ```
 
-twist_mux gives teleop the highest priority, and the collision monitor still stops the rover short of obstacles.
+twist_mux puts only the RC sticks ahead of teleop, and the collision monitor still stops the rover short of obstacles.

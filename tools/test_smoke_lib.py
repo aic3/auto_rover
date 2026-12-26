@@ -289,7 +289,7 @@ def test_crash_report_stops_at_the_respawned_process(tmp_path):
 # for a node that hangs while it shuts down, so it ignores INT and TERM. In
 # issue 116 a node like that outlived its launch and broke the next one.
 # $CHILD_GROUP set runs the child under `timeout`, which puts it in a process
-# group of its own, as lifecycle_up.sh's ros2 calls are. The child's output
+# group of its own, as the smoke test's ros2 calls are. The child's output
 # goes to /dev/null, so if it outlives the test script, the test fails on its
 # asserts instead of waiting for the child to close the output pipe.
 FAKE_LAUNCH = """
@@ -354,3 +354,52 @@ def test_stop_session_looks_again_after_its_last_wait(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "after SIGTERM" not in result.stdout
     assert result.stdout.strip().endswith("code 0")
+
+
+def test_the_fastdds_profile_has_to_be_there(tmp_path):
+    profile = tmp_path / "fastdds.xml"
+    profile.write_text("<dds/>")
+    ok = run(tmp_path, "need_fastdds_profile; echo went on", FASTDDS_DEFAULT_PROFILES_FILE=str(profile))
+    assert ok.returncode == 0 and "went on" in ok.stdout
+    for value in ("", str(tmp_path / "missing.xml")):
+        bad = run(tmp_path, "need_fastdds_profile; echo went on", FASTDDS_DEFAULT_PROFILES_FILE=value)
+        assert bad.returncode == 2 and "went on" not in bad.stdout
+        assert "Source install/setup.bash first" in bad.stderr
+
+
+@pytest.mark.parametrize("script", ["route_drive.sh", "fleet_drive.sh"])
+def test_a_drive_checks_the_profile_after_it_can_report(script):
+    # Unity waits for the "done" file that finish writes, so the check has to come after the trap (PR 174 review, F11).
+    text = (LIB.parent / script).read_text()
+    assert text.index("trap finish EXIT") < text.index("\nneed_fastdds_profile\n")
+
+
+# exec -a gives a sleep a name of its own to find. The name is built from two
+# parts, so the shell that runs the script doesn't match it.
+RESPAWN = """
+name="smoke-lib-{tag}"; pattern="^$name-node"
+start() {{ (exec -a "$name-node" sleep 20) >/dev/null 2>&1 & }}
+[ -z "$(pids_of "$pattern")" ]
+start; first=$!
+sleep 0.3
+old="$(pids_of "$pattern")"
+[ -n "$old" ]
+kill -KILL "$first"
+{after}
+code=0; wait_for_new_process "$pattern" "$old" {seconds} || code=$?
+kill $(pids_of "$pattern") 2>/dev/null || true
+echo "code $code"
+"""
+
+
+@pytest.mark.parametrize("after, seconds, code", [
+    # Nothing matches at the first look, 1 s after the KILL. pgrep's exit code
+    # there once ended the smoke test with no message (PR 175 review, F10).
+    ("(sleep 1.5; exec -a \"$name-node\" sleep 20) >/dev/null 2>&1 &", 5, 0),
+    (":", 2, 1),
+])
+def test_waiting_for_a_respawn_outlives_the_gap(tmp_path, after, seconds, code):
+    script = RESPAWN.format(tag=f"{os.getpid()}-{code}", after=after, seconds=seconds)
+    result = run(tmp_path, script)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == f"code {code}"

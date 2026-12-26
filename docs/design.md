@@ -154,6 +154,7 @@ Every rover is a common core plus a variant, set by its profile ([variants/](../
 | Herald | Bigger speaker, LED ring | Talks to people, relays status |
 
 - **Namespaces:** each rover's topics live under its profile namespace, e.g. `/scout/scan`; ROS namespaces suit one station supervising several robots ([Arm learning path](https://learn.arm.com/learning-paths/cross-platform/distributed-ros2-zenoh-lp2/5-isolate-multiple-robots/)).
+- **Fast DDS on one machine:** the default middleware between a rover's own nodes. We turn off its type exchange in [`fastdds.xml`](../ros2_ws/src/twinrover_bringup/config/fastdds.xml), because a lost answer there kept two nodes apart for good (issue 116). Source the workspace in every terminal, so its processes use the file too. Fast DDS then compares message types by name only, so rebuild every workspace after a message changes, or a node can read wrong values without an error.
 - **Middleware:** `rmw_zenoh` over Wi-Fi with a router per rover and one on the base station; Open-RMF's team routes multi-machine traffic through Zenoh because plain discovery proved unreliable ([discussion](https://discourse.openrobotics.org/t/creating-a-custom-rmf-adapter-package-for-interfacing-with-realworld-hardware-without-zenoh-bridge-652/44557)).
 - **Shared world:** one `map` frame; `/fleet/poses` lets each costmap see the others. A coordinator on the base station assigns tasks; Open-RMF can take over traffic later.
 - **Events:** `/fleet/events` for "found object", "need help", "blocked".
@@ -164,6 +165,7 @@ Every rover is a common core plus a variant, set by its profile ([variants/](../
 flowchart LR
   E[E-stop lock<br/>255] --> M
   L[Tilt, bumper and battery locks<br/>90, teleop still drives] --> M
+  R[RC sticks<br/>110] --> M
   T[Remote teleop<br/>100] --> M
   V[Voice<br/>80] --> M
   N[Nav2 / fleet task<br/>50] --> M
@@ -175,7 +177,7 @@ The configuration is [`twist_mux.yaml`](../ros2_ws/src/twinrover_bringup/config/
 
 ### Remote control
 
-The RC transmitter: a switch gives the sticks control, and `twinrover_base` publishes them on `cmd_vel/teleop`, so they need no Wi-Fi and the collision monitor still watches them. Also a gamepad (`joy` + `teleop_twist_joy`, with a dead-man button), web or Foxglove panel, Unity fleet console, and a `set_mode` service: autonomous, assisted, manual.
+The RC transmitter: a switch gives the sticks control, and `twinrover_base` publishes them on `cmd_vel/rc`, ahead of every other source. They reach a Pi on USB without Wi-Fi, and on a rover with a lidar the collision monitor still watches them. Also a gamepad (`joy` + `teleop_twist_joy`, with a dead-man button), web or Foxglove panel, Unity fleet console, and a `set_mode` service: autonomous, assisted, manual.
 
 ### Voice
 
