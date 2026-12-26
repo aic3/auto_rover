@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The Fast DDS settings for every ROS process in a terminal that sourced this
+  workspace. env-hooks/ points FASTDDS_DEFAULT_PROFILES_FILE here.
+
+  Fast DDS 3 asks a new publisher, subscriber or service for its type before it
+  connects to it. If that answer gets lost, or comes before Fast DDS has noted
+  who is waiting for it, it never asks again, and the two stay apart until one
+  of the processes restarts. On a busy computer that left bt_navigator without
+  the controller, and the fleet drive in CI failed (issue 116). ROS 2 compares
+  types by name and hash, so it doesn't need the exchange, and we turn it off.
+-->
+<dds xmlns="http://www.eprosima.com">
+  <profiles>
+    <participant profile_name="twinrover" is_default_profile="true">
+      <rtps>
+        <propertiesPolicy>
+          <properties>
+            <property>
+              <name>fastdds.type_propagation</name>
+              <value>disabled</value>
+            </property>
+          </properties>
+        </propertiesPolicy>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>

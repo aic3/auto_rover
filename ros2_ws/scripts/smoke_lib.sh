@@ -39,6 +39,14 @@ stop_session() {
   return 1
 }
 
+# Sourcing the workspace points Fast DDS at twinrover_bringup's fastdds.xml.
+# Without it nodes can miss each other at startup (issue 116).
+need_fastdds_profile() {
+  [ -f "${FASTDDS_DEFAULT_PROFILES_FILE:-}" ] && return
+  echo "FASTDDS_DEFAULT_PROFILES_FILE isn't set to a file. Source install/setup.bash first" >&2
+  exit 2
+}
+
 # Print what `ros2 "$@"` prints about one node. A daemon
 # whose cached graph misses the node answers "Node not found" until it catches
 # up, so on that answer we ask again with --no-daemon. stderr stays out of the

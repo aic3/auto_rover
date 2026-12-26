@@ -40,6 +40,7 @@
 set -euo pipefail
 # shellcheck source=smoke_lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/smoke_lib.sh"
+need_fastdds_profile
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage="usage: fleet_drive.sh COURSE MAP OUT_DIR"

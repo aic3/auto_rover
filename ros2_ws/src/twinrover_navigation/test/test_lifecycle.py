@@ -161,6 +161,31 @@ def test_starts_over_less_often_the_longer_a_node_is_silent():
     assert fake.run(after=(PLANNER,)) and fake.renewed < 40
 
 
+@pytest.mark.parametrize("silent", ["get_state", "change_state"])
+def test_a_long_wait_for_one_node_doesnt_slow_the_others_down(silent):
+    # The planner stays silent for 10 minutes. The new ROS node we end up with
+    # then misses bt_navigator, which has only limit_s left (PR 174 review, F8).
+    fake = Fake(bt_navigator="inactive")
+    fake.at = [(600, PLANNER, "active")]
+    get, renew, late = fake.get, fake.renew, []
+
+    def misses_it(name):
+        if silent == "get_state" and name == NODE and fake.now >= 600 and not late:
+            fake.now += 5
+            return "", "no answer in 5 s"
+        return get(name)
+
+    def finds_it():
+        renew()
+        if fake.now >= 600:
+            late.append(fake.now)
+            fake.lose = []
+    fake.get, fake.renew = misses_it, finds_it
+    if silent == "change_state":
+        fake.lose = ["request"] * 100
+    assert fake.run(after=(PLANNER,)) and len(late) == 1
+
+
 def test_never_restarts_a_node_that_waits_for_no_other():
     # The planner refuses while TF is late. A new process wouldn't change that.
     fake = Fake(lose=["refused"] * 100, bt_navigator="inactive")

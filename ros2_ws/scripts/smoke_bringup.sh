@@ -34,6 +34,7 @@ set -euo pipefail
 # can test them against a fake ros2.
 # shellcheck source=smoke_lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/smoke_lib.sh"
+need_fastdds_profile
 
 profile="${1:-twinrover_v1.yaml}"
 case "$profile" in

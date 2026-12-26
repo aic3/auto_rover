@@ -154,6 +154,7 @@ Every rover is a common core plus a variant, set by its profile ([variants/](../
 | Herald | Bigger speaker, LED ring | Talks to people, relays status |
 
 - **Namespaces:** each rover's topics live under its profile namespace, e.g. `/scout/scan`; ROS namespaces suit one station supervising several robots ([Arm learning path](https://learn.arm.com/learning-paths/cross-platform/distributed-ros2-zenoh-lp2/5-isolate-multiple-robots/)).
+- **Fast DDS on one machine:** the default middleware between a rover's own nodes. We turn off its type exchange in [`fastdds.xml`](../ros2_ws/src/twinrover_bringup/config/fastdds.xml), because a lost answer there kept two nodes apart for good (issue 116). Source the workspace in every terminal, so its processes use the file too.
 - **Middleware:** `rmw_zenoh` over Wi-Fi with a router per rover and one on the base station; Open-RMF's team routes multi-machine traffic through Zenoh because plain discovery proved unreliable ([discussion](https://discourse.openrobotics.org/t/creating-a-custom-rmf-adapter-package-for-interfacing-with-realworld-hardware-without-zenoh-bridge-652/44557)).
 - **Shared world:** one `map` frame; `/fleet/poses` lets each costmap see the others. A coordinator on the base station assigns tasks; Open-RMF can take over traffic later.
 - **Events:** `/fleet/events` for "found object", "need help", "blocked".

@@ -14,14 +14,14 @@ import signal
 import sys
 import time
 
-# How often a node may fail to activate, with every node it needs active, before
+# How often a node may refuse to activate, with every node it needs active, before
 # its process is restarted.
 ACTIVATE_TRIES = 2
 # A process gets this long to end after SIGTERM before SIGKILL.
 STOP_S = 10.0
 # After this many calls in a row to one node without an answer, we start over
 # with a new ROS node, in case ours never discovered that one. The number doubles
-# each time, up to MISSES_MAX, since a node that's waiting for TF doesn't answer
+# each time for that service, up to MISSES_MAX, since a node that's waiting for TF doesn't answer
 # either and that can take long.
 MISSES = 3
 MISSES_MAX = 24
@@ -86,8 +86,9 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
 
     With stop, a node that refuses to activate ACTIVATE_TRIES times although every
     node in after is active gets its process ended, and the launch starts a new
-    one. The two processes haven't discovered each other over DDS then, and
-    trying again in the same process doesn't help. In CI run 51904292086
+    one. The two processes haven't connected over DDS then, and trying again in
+    the same process doesn't help. The cause we know of is turned off in
+    twinrover_bringup/config/fastdds.xml, so this is for any other. In CI run 51904292086
     bt_navigator looked for the active controller's follow_path server 27 times
     in 300 s and never found it. A new process is discovered from scratch.
     Each new process gets its own run, and we don't limit how often that
@@ -99,7 +100,7 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
     """
     last_error = None
     failed = 0
-    needed = MISSES
+    needed = {}    # and how many of those it takes to start over
     misses = {}    # calls in a row without an answer, for each service
 
     def report(call, error):
@@ -122,13 +123,13 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
         return error
 
     def count(service, error):
-        nonlocal needed
         misses[service] = misses.get(service, 0) + 1 if error and error != REFUSED else 0
-        if misses[service] >= needed:
-            say(f"{node}: no answer from {service[1]} {needed} times in a row, so lifecycle_up connects again")
+        limit = needed.get(service, MISSES)
+        if misses[service] >= limit:
+            say(f"{node}: no answer from {service[1]} {limit} times in a row, so lifecycle_up connects again")
             calls.renew()
             misses.clear()
-            needed = min(2 * needed, MISSES_MAX)
+            needed[service] = min(2 * limit, MISSES_MAX)
 
     deadline = clock() + limit_s
     waiting = seen = ""
