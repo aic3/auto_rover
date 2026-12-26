@@ -16,6 +16,12 @@ repo="$(cd "$here/../.." && pwd)"
 dest="${DESTDIR:-}"
 user="${SUDO_USER:-$(id -un)}"
 
+# systemd and sed would misread a path with a space, & or % in it.
+if [[ ! "$repo" =~ ^[A-Za-z0-9/._+-]+$ ]]; then
+  echo "move the repo to a path with only letters, digits and / . _ + -: $repo" >&2
+  exit 1
+fi
+
 if [ -z "$dest" ]; then
   [ "$(id -u)" -eq 0 ] || { echo "run it with sudo" >&2; exit 1; }
   [ "$user" != root ] || { echo "run it with sudo from the user that built ros2_ws, not as root" >&2; exit 1; }
@@ -34,9 +40,13 @@ if [ -n "${BASE_STATION:-}" ]; then
   install -d "$dest/etc/chrony/sources.d"
   echo "server $BASE_STATION iburst prefer" > "$dest/etc/chrony/sources.d/twinrover.sources"
   echo "installed /etc/chrony/sources.d/twinrover.sources"
+  put chrony.conf /etc/chrony/conf.d/twinrover.conf
 fi
 put twinrover-poweroff.path /etc/systemd/system/twinrover-poweroff.path
 put twinrover-poweroff.service /etc/systemd/system/twinrover-poweroff.service
+put twinrover-clock.service /etc/systemd/system/twinrover-clock.service
+put tmpfiles.conf /etc/tmpfiles.d/twinrover.conf
+sed -i "s|@USER@|$user|" "$dest/etc/tmpfiles.d/twinrover.conf"
 put twinrover.service /etc/systemd/system/twinrover.service
 sed -i -e "s|@USER@|$user|" -e "s|@REPO@|$repo|" "$dest/etc/systemd/system/twinrover.service"
 if [ -e "$dest/etc/twinrover/twinrover.env" ]; then
@@ -50,6 +60,7 @@ fi
 usermod -aG dialout "$user"
 udevadm control --reload
 udevadm trigger --subsystem-match=tty
+systemd-tmpfiles --create /etc/tmpfiles.d/twinrover.conf
 systemctl daemon-reload
 systemctl restart chrony systemd-journald
 systemctl enable twinrover.service twinrover-poweroff.path

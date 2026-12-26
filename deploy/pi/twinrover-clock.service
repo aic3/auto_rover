@@ -1,0 +1,15 @@
+# Waits up to 20 s for a synced clock at power-up. The Pi has no clock battery,
+# so its time jumps once chrony hears from the network, and a jump makes ROS
+# drop commands and transforms. It runs once per boot, so a restart after a
+# crash doesn't wait, and the "-" lets the rover start with no network too.
+[Unit]
+Description=Wait for a synced clock before TwinRover starts
+After=chrony.service
+Wants=chrony.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# 10 tries, 2 s apart, until the clock is within 0.1 s.
+ExecStart=-/usr/bin/chronyc waitsync 10 0.1 0 2
+TimeoutStartSec=60

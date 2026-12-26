@@ -21,6 +21,10 @@ OVERVOLTAGE_MARGIN_V = 0.05
 # A level clears only once the cell is this far back above it, so it doesn't flap.
 HYSTERESIS_V = 0.05
 
+# No cell in use reads this low: the pack is switched off, as on bench power,
+# or the reading is wrong. The firmware's BOARD_PACK_MIN_V is the same limit.
+MIN_CELL_V = 2.0
+
 OK, LOW, CRITICAL = "ok", "low", "critical"
 
 
@@ -31,6 +35,7 @@ class BatteryModel:
         self.curve = [(float(v), float(p)) for v, p in battery["cell_curve"]]
         self.low_v = float(battery["cell_low_v"])
         self.critical_v = float(battery["cell_critical_v"])
+        self.cutoff_v = float(battery["cell_cutoff_v"])
 
     @classmethod
     def from_profile(cls, profile):
@@ -145,10 +150,17 @@ class Battery:
         self.smoother = Smoother(tau_s)
         self.levels = Levels(model.low_v, model.critical_v)
         self.lock = NavLock()
+        self.known = False   # whether the last reading was one of a pack that's switched on
+        self.empty = False   # the wheels have stopped for low voltage, or should have
+
+    def wheels_stopped(self):
+        """The ESP32 says it stopped the wheels for low voltage. It names the e-stop instead while that's on."""
+        self.empty = True
 
     def update(self, voltage, current, now_s):
         """(fields, level change or None)."""
-        raw_cell = voltage / self.model.cells if math.isfinite(voltage) else math.nan
+        self.known = math.isfinite(voltage) and voltage >= MIN_CELL_V * self.model.cells
+        raw_cell = voltage / self.model.cells if self.known else math.nan
         cell = self.smoother.update(raw_cell, now_s)
         percent = self.model.percent(cell)
         fields = {
@@ -161,7 +173,7 @@ class Battery:
             "power_supply_status": self.model.status(current),
             "power_supply_health": self.model.health(raw_cell, cell),
             "power_supply_technology": TECHNOLOGY_LION,
-            "present": True,
+            "present": self.known,
             # BatteryState asks for one NaN per cell when we know the count but not each voltage.
             "cell_voltage": [math.nan] * self.model.cells,
             "cell_temperature": [],
@@ -169,4 +181,9 @@ class Battery:
         }
         change = self.levels.update(cell)
         self.lock.update(cell, self.levels.level)
+        # The ESP32 lets the wheels turn again above cell_critical_v, so this ends there too.
+        if self.levels.level != CRITICAL:
+            self.empty = False
+        elif cell < self.model.cutoff_v:
+            self.empty = True
         return fields, change
