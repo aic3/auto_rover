@@ -53,7 +53,7 @@ The wheels brake (both motor inputs high, a short brake) and each PID starts ove
 - **A wheel doesn't follow.** If a wheel's duty stays at 0.9 or more for 0.5 s while it turns at under a quarter of its setpoint, or backward, all four wheels brake for 2 s and then try again, and the console logs which wheel stalled. Braking only that one would drag it and pull the rover to one side. That catches an unplugged or reversed encoder, which would otherwise run the wheel at full duty, and a blocked wheel. After three stalls in a row the wheels stay braked until the commands stop for 0.5 s, so a stuck rover doesn't cook its motors. Following the setpoint for 1 s ends the row. All of these are proposed.
 - **The pack is nearly empty.** Under 9.0 V for 5 s, 3.0 V a cell, the wheels stop until the pack is back above 9.9 V, in practice until you charge it. The profile's `cell_cutoff_v` and `cell_critical_v` set these, and `test_board.py` checks them. With no battery reading this can't act, and `HEALTH` says so.
 
-A sensor that didn't start, or that has gone quiet (0.5 s for the IMU, 2 s for the INA219), is started again every 2 s. Before each new try the firmware clocks the I2C bus free, because a device that lost power halfway through a transfer can hold the data line low and silence the other sensor too.
+A sensor that didn't start, or that has gone quiet (0.5 s for the IMU, 2 s for the INA219), is started again. A start that fails, or that brings no reading, is tried again after 2 s. Before each new try the firmware clocks the I2C bus free, because a device that lost power halfway through a transfer can hold the data line low and silence the other sensor too.
 
 The bumpers don't stop the wheels here. They're reported in `STATUS`, and the Pi's twist_mux locks out every command source but teleop, so you can still back away. Until they're wired in iteration 3, leave `CONFIG_TWINROVER_BUMPERS_FITTED` off. An unwired pin reads as pressed, which would lock Nav2 out.
 
@@ -98,6 +98,7 @@ Do these with the rover on a stand, wheels off the ground, before it drives.
 5. **IMU and battery.** `imu/data` should show about +9.8 m/s² on z with the rover level, and `battery` the pack voltage within 0.1 V of a meter. Unplug each sensor's cable for a few seconds and plug it in again: `diagnostics` names it, and its topic comes back.
 6. **Sticks.** Turn on channel 6. Pushing the right stick forward turns every wheel forward, and pushing it right turns the left wheels forward and the right ones back. Hold the stick forward, press the e-stop and release it: the wheels stay still until you've let the stick go for a second.
 7. **A blocked wheel.** Hold one wheel with a gloved hand at a slow command. All four should brake, try again twice, and then stay stopped until you stop the command. Do this once, briefly, because it runs the motor at its stall current.
+8. **Low voltage.** Run the rover from a bench supply at 11 V instead of the pack, with a slow command. Turn it down to 8.8 V: after 5 s the wheels stop and `diagnostics` says `battery nearly empty`, also after you stop the command. Back at 11 V, the message clears after 5 s. Start the command again, and they turn.
 
 ## Tests
 
