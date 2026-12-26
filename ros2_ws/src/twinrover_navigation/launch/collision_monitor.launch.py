@@ -45,7 +45,7 @@ def _launch(context):
     # time its process starts, respawns included. The manager sends each
     # transition once and waits for the reply, and a reply lost while DDS
     # discovery catches up left the monitor inactive with every command
-    # dropped. lifecycle_up retries with a 5 s timeout until it's active.
+    # dropped. lifecycle_up retries each one, with a timeout, until it's active.
     actions = warnings + [monitor, self_managed(monitor, namespace, "collision_monitor")]
     tilt_files = config_layers(get_package_share_directory(PACKAGE), "tilt_guard.yaml", profile["environment"])
     actions.append(Node(package=PACKAGE, executable="tilt_guard", name="tilt_guard", namespace=namespace,

@@ -1,7 +1,9 @@
 """Tests for twinrover_navigation/lifecycle.py, with stand-in nodes and a clock that only moves when asked. No ROS."""
 
 import os
+import signal
 import subprocess
+import sys
 
 import pytest
 
@@ -109,6 +111,34 @@ def test_says_which_transition_the_node_refused(capsys):
     assert streams.out.count("configure failed: the node refused it") == 1
     assert streams.out.count("activate failed: the node refused it") == 1
     assert "last state: inactive" in streams.err
+
+
+def test_restarts_a_node_that_cant_find_the_active_nodes_it_needs(capsys):
+    # bt_navigator never discovers the controller's follow_path server, as in CI run 51904292086.
+    fake = Fake(lose=["refused"] * 100, bt_navigator="inactive", controller_server="active")
+    stops = []
+    assert not fake.run(after=(CONTROLLER,), stop=lambda: stops.append(len(fake.sets)), limit_s=5)
+    assert stops[:2] == [2, 4]
+    assert f"{NODE}: failed to activate 2 times" in capsys.readouterr().out
+
+
+def test_never_restarts_a_node_that_waits_for_no_other():
+    # The planner refuses while TF is late. A new process wouldn't change that.
+    fake = Fake(lose=["refused"] * 100, bt_navigator="inactive")
+    assert not fake.run(stop=lambda: pytest.fail("restarted"), limit_s=30)
+
+
+def test_ends_a_process_that_ignores_sigterm_the_second_time():
+    script = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('up', flush=True); time.sleep(60)"
+    process = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True)
+    process.stdout.readline()
+    stop = lifecycle.stopper(process.pid)
+    stop()
+    with pytest.raises(subprocess.TimeoutExpired):
+        process.wait(timeout=0.5)
+    stop()
+    assert process.wait(timeout=5) == -signal.SIGKILL
+    stop()    # it's gone, which is fine
 
 
 def test_counts_an_activate_that_finishes_after_the_deadline():

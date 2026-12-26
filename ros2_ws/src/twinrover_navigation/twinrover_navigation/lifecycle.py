@@ -10,8 +10,13 @@ reply can get lost while discovery catches up.
 """
 
 import os
+import signal
 import sys
 import time
+
+# How often a node may fail to activate, with every node it needs active, before
+# its process is restarted.
+ACTIVATE_TRIES = 2
 
 
 def poll_from(text):
@@ -39,11 +44,23 @@ def watch(pid):
     return alive
 
 
+def stopper(pid):
+    """A function that ends process pid: SIGTERM the first time, SIGKILL after that."""
+    signals = [signal.SIGTERM]
+
+    def stop():
+        try:
+            os.kill(pid, signals.pop() if signals else signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    return stop
+
+
 def say(line):
     print(line, flush=True)
 
 
-def bring_up(calls, node, after=(), alive=None, limit_s=120.0, poll_s=1.0, clock=time.monotonic, sleep=time.sleep):
+def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s=1.0, clock=time.monotonic, sleep=time.sleep):
     """Step node to active. True once it is, or once its process is gone.
 
     calls.get(name) returns (state, error) and calls.set(name, transition) an
@@ -57,8 +74,16 @@ def bring_up(calls, node, after=(), alive=None, limit_s=120.0, poll_s=1.0, clock
     131). Time spent waiting for them doesn't count toward limit_s, so TF can
     come as late as it likes, for example when the sim starts minutes after
     bringup.
+
+    With stop, a node that fails to activate ACTIVATE_TRIES times although every
+    node in after is active gets its process ended, and the launch starts a new
+    one. The two processes haven't discovered each other over DDS then, and
+    trying again in the same process doesn't help: in CI run 51904292086
+    bt_navigator looked for the active controller's follow_path server 27 times
+    in 300 s and never found it. A new process is discovered from scratch.
     """
     last_error = None
+    failed = 0
 
     def report(call, error):
         # Say why a call failed, once each time the call or its reason changes.
@@ -101,9 +126,15 @@ def bring_up(calls, node, after=(), alive=None, limit_s=120.0, poll_s=1.0, clock
                 waiting = ""
                 deadline = clock() + limit_s
             report("activate", calls.set(node, "activate"))
-            if get(node) == "active":
+            state = get(node)
+            if state == "active":
                 say(f"{node} is active")
                 return True
+            failed += state == "inactive"
+            if stop and after and failed >= ACTIVATE_TRIES:
+                say(f"{node}: failed to activate {failed} times with every node it needs active, so its process is restarted")
+                stop()
+                failed = 0
         sleep(poll_s)
     # A transition sent on the last pass can finish after the deadline.
     state = get(node)

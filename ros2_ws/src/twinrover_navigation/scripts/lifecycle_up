@@ -11,6 +11,8 @@ Here are only the service calls.
 
 It stops when process PID exits (its replacement gets its own run), or after
 120 s (LIFECYCLE_UP_TIMEOUT). Passes are 1 s apart (LIFECYCLE_UP_POLL_S).
+It ends PID itself when a node that waits for others can't activate although
+they're all active, so that the launch starts a new process.
 
 This used to be a bash script that started a `ros2 lifecycle` process for
 each call. Each one had to load Python and find the whole ROS graph again
@@ -30,17 +32,20 @@ from rclpy.executors import ExternalShutdownException
 from twinrover_navigation import lifecycle
 
 CALL_TIMEOUT_S = 5.0
+# bt_navigator looks for each server for 10 s before it refuses to activate, and it
+# answers nothing else meanwhile.
+TRANSITION_TIMEOUT_S = 15.0
 TRANSITIONS = {"configure": Transition.TRANSITION_CONFIGURE, "activate": Transition.TRANSITION_ACTIVATE}
 
 
 class Calls:
-    """get_state and change_state calls that give up after CALL_TIMEOUT_S."""
+    """get_state and change_state calls that give up by themselves."""
 
     def __init__(self, node):
         self.node = node
         self.kept = {}
 
-    def call(self, srv_type, name, request):
+    def call(self, srv_type, name, request, timeout_s=CALL_TIMEOUT_S):
         """The response, or None and why there's none."""
         if name not in self.kept:
             self.kept[name] = self.node.create_client(srv_type, name)
@@ -48,10 +53,10 @@ class Calls:
         if not client.wait_for_service(timeout_sec=CALL_TIMEOUT_S):
             return None, "it isn't there yet"
         future = client.call_async(request)
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=CALL_TIMEOUT_S)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=timeout_s)
         if not future.done():
             client.remove_pending_request(future)
-            return None, f"no answer in {CALL_TIMEOUT_S:g} s"
+            return None, f"no answer in {timeout_s:g} s"
         return future.result(), ""
 
     def get(self, name):
@@ -60,7 +65,7 @@ class Calls:
 
     def set(self, name, transition):
         request = ChangeState.Request(transition=Transition(id=TRANSITIONS[transition]))
-        response, error = self.call(ChangeState, f"{name}/change_state", request)
+        response, error = self.call(ChangeState, f"{name}/change_state", request, TRANSITION_TIMEOUT_S)
         return error if response is None or response.success else "the node refused it"
 
 
@@ -76,6 +81,7 @@ def main():
         # A leading underscore hides it from `ros2 node list`.
         node = rclpy.create_node(f"_lifecycle_up_{os.getpid()}", start_parameter_services=False, enable_rosout=False)
         ok = lifecycle.bring_up(Calls(node), name, after, alive=lifecycle.watch(int(pid)) if pid else None,
+                                stop=lifecycle.stopper(int(pid)) if pid else None,
                                 limit_s=float(os.environ.get("LIFECYCLE_UP_TIMEOUT", "120")), poll_s=poll_s)
     except (KeyboardInterrupt, ExternalShutdownException):
         return 0   # the launch is stopping
