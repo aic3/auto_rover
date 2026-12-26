@@ -7,6 +7,10 @@ void safety_init(safety_t *safety, const safety_config_t *config)
 {
     memset(safety, 0, sizeof *safety);
     safety->config = *config;
+    // With less, a command from before the quiet spell could still be fresh when it ends.
+    if (safety->config.rearm_quiet_us <= config->cmd_timeout_us) {
+        safety->config.rearm_quiet_us = config->cmd_timeout_us + 1;
+    }
 }
 
 void safety_command(safety_t *safety, int64_t now_us)
@@ -34,8 +38,12 @@ safety_reason_t safety_check(safety_t *safety, int64_t now_us, bool button_press
             safety->cleared = true;
             safety->e_stop_cleared_us = now_us;
         }
-        if (!safety->have_command || safety->last_command_us <= safety->e_stop_cleared_us) {
-            return SAFETY_WAIT_FOR_COMMAND;
+        int64_t quiet_since = safety->e_stop_cleared_us;
+        if (safety->have_command && safety->last_command_us > quiet_since) {
+            quiet_since = safety->last_command_us;
+        }
+        if (now_us - quiet_since < safety->config.rearm_quiet_us) {
+            return SAFETY_WAIT_FOR_QUIET;
         }
         safety->stopped_by_e_stop = false;
     }
@@ -61,7 +69,7 @@ const char *safety_reason_name(safety_reason_t reason)
     case SAFETY_STALE_COMMAND: return "wheel commands stopped";
     case SAFETY_E_STOP_BUTTON: return "e-stop button";
     case SAFETY_E_STOP_RC: return "RC e-stop or RC link lost";
-    case SAFETY_WAIT_FOR_COMMAND: return "e-stop cleared, waiting for a new wheel command";
+    case SAFETY_WAIT_FOR_QUIET: return "e-stop cleared, waiting for the wheel commands to stop";
     }
     return "?";
 }

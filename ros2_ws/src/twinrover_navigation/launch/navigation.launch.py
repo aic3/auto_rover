@@ -13,6 +13,7 @@ shares one map frame (ADR 0010).
 Bringup includes this with navigation:=true. It needs the description, the EKF
 and a scan, so run it alongside bringup, not on its own. Nav2 publishes to
 cmd_vel/nav, which twist_mux and the collision monitor pass on to cmd_vel.
+goal_guard cancels every goal when the e-stop trips.
 """
 
 from ament_index_python.packages import get_package_share_directory
@@ -56,6 +57,9 @@ def _launch(context):
         node = Node(package=package, executable=executable, name=name, namespace=namespace,
                     parameters=[param_file], remappings=launch_args.remaps(*remappings), respawn=True, respawn_delay=2.0)
         nodes += [node, self_managed(node, namespace, name, AFTER.get(name, ()))]
+    # Cancels every goal while e_stop is true, so an old goal can't move the rover once the e-stop clears.
+    nodes.append(Node(package=PACKAGE, executable="goal_guard", name="goal_guard", namespace=namespace,
+                      remappings=launch_args.remaps(), respawn=True, respawn_delay=2.0))
     # Checked before anything starts, so a missing map stops the launch with its name.
     saved = params.localization(LaunchConfiguration("map").perform(context),
                                 LaunchConfiguration("map_pose").perform(context))

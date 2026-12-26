@@ -37,7 +37,7 @@ With `map:=`, slam_toolbox runs in localization mode and doesn't change the save
 | `twinrover_bringup` | Launch files; config layered as `base/` then `env/<environment>/` | Iteration 0 |
 | `twinrover_interfaces` | Custom messages (only where no standard message fits) | Iteration 0 |
 | `twinrover_eval` | Seeded test courses, the gate runner and gate scoring ([README](src/twinrover_eval/README.md)) | Iteration 0 |
-| `twinrover_navigation` | The collision monitor (`cmd_vel_mux` in, `cmd_vel` out), slam_toolbox and Nav2 (out on `cmd_vel/nav`). The footprint, scan topic and speed caps come from the profile | Iteration 0 |
+| `twinrover_navigation` | The collision monitor (`cmd_vel_mux` in, `cmd_vel` out), slam_toolbox and Nav2 (out on `cmd_vel/nav`). `goal_guard` cancels Nav2's goals when the e-stop trips. The footprint, scan topic and speed caps come from the profile | Iteration 0 |
 | `twinrover_base` | `base_bridge`, the Pi's end of the ESP32 link over serial or UDP ([ADR 0011](../docs/adr/0011-own-protocol-for-the-esp32-link.md)): `joint_states` and `battery` from the ESP32's frames, and `cmd_vel` to wheel speeds ([README](src/twinrover_base/README.md)) | Iteration 1 |
 | `twinrover_fleet` | Each rover's `fleet_member` (its pose on `/fleet/poses`, the other rovers on `fleet/peers` for its costmaps, and "blocked" on `/fleet/events`), and the base station's `fleet_coordinator` ([README](src/twinrover_fleet/README.md)) | Iteration 6 |
 

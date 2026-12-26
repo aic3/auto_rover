@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.8.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.9.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -68,4 +68,4 @@ Both are reliable and volatile, with a depth of 10, so a node that starts late g
 | Name | Type | Purpose | Since |
 | --- | --- | --- | --- |
 | `set_mode` | TBD (iteration 4) | autonomous, assisted, manual | planned |
-| `navigate_to_pose` | nav2_msgs/action/NavigateToPose | Goals from Nav2 clients, voice, fleet | 1.0 |
+| `navigate_to_pose` | nav2_msgs/action/NavigateToPose | Goals from Nav2 clients, voice, fleet. While `e_stop` is true, and once as it clears, `goal_guard` cancels every goal, so send a new one after an e-stop | 1.0, canceled on an e-stop from 2.9 |

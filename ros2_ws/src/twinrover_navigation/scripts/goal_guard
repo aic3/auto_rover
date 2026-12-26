@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""goal_guard: cancel every Nav2 goal when the e-stop trips.
+
+    ros2 run twinrover_navigation goal_guard --ros-args -r __ns:=/rover_1
+
+twist_mux blocks Nav2's commands while e_stop is true, but Nav2 doesn't know
+that. It keeps its goal, and would carry on with it once someone lets the
+button up. The ESP32 won't turn the wheels until the commands have stopped
+for a second (firmware/components/safety/include/safety.h), and this node is
+what stops Nav2's. While e_stop is true, and once more when it clears, it
+asks bt_navigator to cancel every goal, so a goal sent during the stop is
+canceled too. Send a new goal to drive again.
+
+It asks twice a second instead of once, because a single request or its
+reply can get lost, as with the lifecycle services (lifecycle_up.sh).
+"""
+
+import rclpy
+from action_msgs.srv import CancelGoal
+from rclpy.node import Node
+from std_msgs.msg import Bool
+
+PERIOD_S = 0.5
+# bt_navigator serves both. An all-zero goal id and stamp mean every goal.
+ACTIONS = ("navigate_to_pose", "navigate_through_poses")
+
+
+class GoalGuard(Node):
+    def __init__(self):
+        super().__init__("goal_guard")
+        # Not self.clients, which rclpy's Node uses.
+        self.cancels = [self.create_client(CancelGoal, f"{action}/_action/cancel_goal") for action in ACTIONS]
+        self.waiting = {}
+        self.stopped = False
+        self.create_subscription(Bool, "e_stop", self.on_e_stop, 10)
+        self.create_timer(PERIOD_S, self.tick)
+
+    def on_e_stop(self, msg):
+        changed, self.stopped = msg.data != self.stopped, msg.data
+        if changed:
+            self.cancel_all()
+
+    def tick(self):
+        if self.stopped:
+            self.cancel_all()
+
+    def cancel_all(self):
+        for client in self.cancels:
+            # Forget a request that got no reply, so they don't pile up.
+            old = self.waiting.pop(client, None)
+            if old is not None and not old.done():
+                client.remove_pending_request(old)
+            if client.service_is_ready():   # if it isn't, Nav2 isn't up and has no goals
+                self.waiting[client] = client.call_async(CancelGoal.Request())
+                self.waiting[client].add_done_callback(self.on_reply)
+
+    def on_reply(self, future):
+        if future.cancelled() or future.exception() is not None:
+            return
+        count = len(future.result().goals_canceling)
+        if count:
+            self.get_logger().warning(f"e-stop: canceled {count} Nav2 goal(s). Send a new goal to drive again")
+
+
+def main():
+    rclpy.init()
+    node = GoalGuard()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

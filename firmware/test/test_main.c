@@ -173,11 +173,12 @@ static void test_the_splitter_finds_frames_across_pushes_and_recovers_from_overf
 
 // --- safety -----------------------------------------------------------------
 
+static const safety_config_t SAFETY = {.cmd_timeout_us = 500000, .release_hold_us = 50000, .rearm_quiet_us = 1000000};
+
 static void test_safety_waits_for_a_command_and_times_out(void)
 {
-    safety_config_t config = {.cmd_timeout_us = 500000, .release_hold_us = 50000};
     safety_t s;
-    safety_init(&s, &config);
+    safety_init(&s, &SAFETY);
     CHECK(safety_check(&s, 0, false, false) == SAFETY_NO_COMMAND);
     safety_command(&s, 1000);
     CHECK(safety_check(&s, 2000, false, false) == SAFETY_DRIVE);
@@ -187,35 +188,89 @@ static void test_safety_waits_for_a_command_and_times_out(void)
     CHECK(safety_check(&s, 600000, false, false) == SAFETY_DRIVE);
 }
 
-static void test_the_button_stops_at_once_and_needs_a_new_command_after(void)
+static void test_the_button_stops_at_once_and_a_bounce_doesnt_release_it(void)
 {
-    safety_config_t config = {.cmd_timeout_us = 500000, .release_hold_us = 50000};
     safety_t s;
-    safety_init(&s, &config);
+    safety_init(&s, &SAFETY);
     safety_command(&s, 0);
     CHECK(safety_check(&s, 10000, true, false) == SAFETY_E_STOP_BUTTON && safety_button(&s));
     // Bounce: released for less than the hold.
     CHECK(safety_check(&s, 20000, false, false) == SAFETY_E_STOP_BUTTON);
     CHECK(safety_check(&s, 30000, true, false) == SAFETY_E_STOP_BUTTON);
     CHECK(safety_check(&s, 70000, false, false) == SAFETY_E_STOP_BUTTON);
-    CHECK(safety_check(&s, 80000, false, false) == SAFETY_WAIT_FOR_COMMAND && !safety_button(&s));
-    // A command from before the release doesn't count, and one after it does.
-    safety_command(&s, 75000);
-    CHECK(safety_check(&s, 90000, false, false) == SAFETY_WAIT_FOR_COMMAND);
-    safety_command(&s, 95000);
-    CHECK(safety_check(&s, 100000, false, false) == SAFETY_DRIVE);
+    CHECK(safety_check(&s, 80000, false, false) == SAFETY_WAIT_FOR_QUIET && !safety_button(&s));
 }
 
-static void test_the_rc_e_stop_stops_and_needs_a_new_command_after(void)
+// Commands every 50 ms from before the stop until until_us, checked every 10 ms.
+static safety_reason_t keep_commanding(safety_t *s, int64_t *now, int64_t until_us, bool button, bool rc_stop)
 {
-    safety_config_t config = {.cmd_timeout_us = 500000, .release_hold_us = 50000};
+    safety_reason_t reason = SAFETY_NO_COMMAND;
+    for (; *now < until_us; *now += 10000) {
+        if (*now % 50000 == 0) {
+            safety_command(s, *now);
+        }
+        reason = safety_check(s, *now, button, rc_stop);
+        if (*now > 0 && (button || rc_stop)) {
+            CHECK(reason != SAFETY_DRIVE);
+        }
+    }
+    return reason;
+}
+
+static void test_a_source_that_kept_sending_doesnt_restart_the_wheels_after_an_e_stop(void)
+{
+    for (int rc = 0; rc < 2; rc++) {
+        safety_t s;
+        safety_init(&s, &SAFETY);
+        int64_t now = 0;
+        CHECK(keep_commanding(&s, &now, 1000000, false, false) == SAFETY_DRIVE);
+        CHECK(keep_commanding(&s, &now, 2000000, !rc, rc) == (rc ? SAFETY_E_STOP_RC : SAFETY_E_STOP_BUTTON));
+        // Ten seconds after the release, still sending: still stopped.
+        for (; now < 12000000; now += 10000) {
+            if (now % 50000 == 0) {
+                safety_command(&s, now);
+            }
+            CHECK(safety_check(&s, now, false, false) != SAFETY_DRIVE);
+        }
+        // The last command was at 11.95 s. The wheels are free at 12.95 s, and need a new command.
+        CHECK(safety_check(&s, 12940000, false, false) == SAFETY_WAIT_FOR_QUIET);
+        CHECK(safety_check(&s, 12950000, false, false) == SAFETY_STALE_COMMAND);
+        safety_command(&s, 13000000);
+        CHECK(safety_check(&s, 13000000, false, false) == SAFETY_DRIVE);
+    }
+}
+
+static void test_the_quiet_after_an_e_stop_counts_from_the_release(void)
+{
+    // Nothing was driving during a long stop. A command right after the release still waits.
+    safety_t s;
+    safety_init(&s, &SAFETY);
+    CHECK(safety_check(&s, 0, false, true) == SAFETY_E_STOP_RC);
+    CHECK(safety_check(&s, 60000000, false, true) == SAFETY_E_STOP_RC);
+    CHECK(safety_check(&s, 60010000, false, false) == SAFETY_WAIT_FOR_QUIET);
+    CHECK(safety_check(&s, 61000000, false, false) == SAFETY_WAIT_FOR_QUIET);
+    CHECK(safety_check(&s, 61010000, false, false) == SAFETY_NO_COMMAND);
+    // A second stop during the wait starts it over.
+    CHECK(safety_check(&s, 62000000, false, true) == SAFETY_E_STOP_RC);
+    CHECK(safety_check(&s, 62010000, false, false) == SAFETY_WAIT_FOR_QUIET);
+    CHECK(safety_check(&s, 62500000, false, true) == SAFETY_E_STOP_RC);
+    CHECK(safety_check(&s, 62510000, false, false) == SAFETY_WAIT_FOR_QUIET);
+    CHECK(safety_check(&s, 63500000, false, false) == SAFETY_WAIT_FOR_QUIET);
+    CHECK(safety_check(&s, 63510000, false, false) == SAFETY_NO_COMMAND);
+}
+
+static void test_the_quiet_is_never_shorter_than_the_command_timeout(void)
+{
+    safety_config_t config = SAFETY;
+    config.rearm_quiet_us = 100000;
     safety_t s;
     safety_init(&s, &config);
-    safety_command(&s, 0);
-    CHECK(safety_check(&s, 10000, false, true) == SAFETY_E_STOP_RC && !safety_button(&s));
-    CHECK(safety_check(&s, 20000, false, false) == SAFETY_WAIT_FOR_COMMAND);
-    safety_command(&s, 30000);
-    CHECK(safety_check(&s, 40000, false, false) == SAFETY_DRIVE);
+    CHECK(safety_check(&s, 0, false, true) == SAFETY_E_STOP_RC);
+    CHECK(safety_check(&s, 10000, false, false) == SAFETY_WAIT_FOR_QUIET);
+    safety_command(&s, 20000);
+    for (int64_t now = 20000; now < 2000000; now += 10000) {
+        CHECK(safety_check(&s, now, false, false) != SAFETY_DRIVE);
+    }
 }
 
 // --- wheel PID --------------------------------------------------------------
@@ -633,7 +688,16 @@ static void test_the_e_stop_button_brakes_within_a_tick(void)
     }
     in.e_stop_button = false;
     run(&rover, &plant, &in, &out, &now, 6);
-    CHECK(out.reason == SAFETY_WAIT_FOR_COMMAND && !(out.flags & PROTO_STATUS_E_STOP_BUTTON));
+    CHECK(out.reason == SAFETY_WAIT_FOR_QUIET && !(out.flags & PROTO_STATUS_E_STOP_BUTTON));
+    // The same source is still asking, so nothing moves.
+    for (int i = 0; i < 40; i++) {
+        rover_command(&rover, 8.0f, 8.0f, now);
+        run(&rover, &plant, &in, &out, &now, 5);
+        CHECK(out.reason == SAFETY_WAIT_FOR_QUIET && out.brake[0]);
+    }
+    // It lets go for a second, and then a new command drives.
+    run(&rover, &plant, &in, &out, &now, 101);
+    CHECK(out.reason == SAFETY_STALE_COMMAND);
     rover_command(&rover, 8.0f, 8.0f, now);
     run(&rover, &plant, &in, &out, &now, 1);
     CHECK(out.reason == SAFETY_DRIVE);
@@ -691,8 +755,10 @@ int main(void)
     test_the_firmware_body_pads_and_cuts_its_text();
     test_the_splitter_finds_frames_across_pushes_and_recovers_from_overflow();
     test_safety_waits_for_a_command_and_times_out();
-    test_the_button_stops_at_once_and_needs_a_new_command_after();
-    test_the_rc_e_stop_stops_and_needs_a_new_command_after();
+    test_the_button_stops_at_once_and_a_bounce_doesnt_release_it();
+    test_a_source_that_kept_sending_doesnt_restart_the_wheels_after_an_e_stop();
+    test_the_quiet_after_an_e_stop_counts_from_the_release();
+    test_the_quiet_is_never_shorter_than_the_command_timeout();
     test_the_pid_brakes_at_zero_and_ramps_the_setpoint();
     test_the_pid_cuts_commands_to_the_limit_and_refuses_nan();
     test_the_feedforward_follows_the_battery();
