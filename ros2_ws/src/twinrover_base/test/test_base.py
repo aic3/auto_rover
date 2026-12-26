@@ -676,27 +676,62 @@ def test_the_fixed_device_name_wins_when_its_there(tmp_path, monkeypatch):
 
 # --- shutdown ---------------------------------------------------------------------
 
-def test_the_shutdown_waits_and_starts_over_when_the_pack_recovers():
-    timer = shutdown.ShutdownTimer(critical_s=300, empty_s=30)
-    assert not timer.update(0, critical=True)
-    assert not timer.update(299, critical=True)
-    assert not timer.update(299.5, critical=False)
-    assert not timer.update(300, critical=True)
-    assert not timer.update(599.9)
-    assert timer.update(600)
+def shutdown_after(pack, volts, start=0, timer=None, until=2000):
+    """The seconds until the timer asks for a shutdown, at 2 readings a second like the ESP32, or None."""
+    timer = timer or shutdown.ShutdownTimer(critical_s=300, empty_s=30)
+    for half in range(2 * start, 2 * until):
+        now = half / 2
+        pack.update(volts(now), -1.0, now)
+        if pack.known and timer.update(now, pack.levels.level == battery.CRITICAL, pack.empty):
+            return now
+    return None
 
 
-def test_an_empty_pack_shuts_down_sooner():
-    timer = shutdown.ShutdownTimer(critical_s=300, empty_s=30)
-    assert not timer.update(10, critical=True)
-    assert not timer.update(20, empty=True)
-    assert not timer.update(49, critical=True, empty=True)
-    assert timer.update(50, empty=True)
+def test_a_critical_pack_shuts_down_after_5_minutes():
+    assert shutdown_after(battery.Battery(model(), tau_s=0.0), lambda t: 9.6) == 300
+
+
+def test_the_shutdown_starts_over_when_the_pack_recovers():
+    assert shutdown_after(battery.Battery(model(), tau_s=0.0), lambda t: 10.8 if t == 200 else 9.6) == 500.5
+
+
+def test_a_pack_too_empty_to_drive_shuts_down_sooner_also_with_the_e_stop_on():
+    # No HEALTH here: while the e-stop is on it names that, not the low voltage (PR 176 review, F4).
+    # The load comes off at 10 s and the pack recovers a little, as it does once the wheels stop.
+    assert shutdown_after(battery.Battery(model(), tau_s=0.0), lambda t: 8.9 if t < 10 else 9.4) == 30
+
+
+def test_the_esp32s_low_voltage_stop_counts_too():
+    pack = battery.Battery(model(), tau_s=0.0)
+    pack.update(9.6, -1.0, 0.0)
+    pack.wheels_stopped()
+    assert shutdown_after(pack, lambda t: 9.6) == 30
+
+
+@pytest.mark.parametrize("volts", [0.0, 0.8, 5.9, math.nan])
+def test_a_pi_on_bench_power_with_the_pack_off_stays_on(volts):
+    # The ESP32 and the INA219 run from USB then and read about 0 V (PR 176 review, F1).
+    pack = battery.Battery(model())
+    assert shutdown_after(pack, lambda t: volts) is None
+    assert not pack.lock.on and not pack.update(volts, 0.0, 9999.0)[0]["present"]
+
+
+def test_the_lowest_believable_voltage_matches_the_firmwares():
+    header = (REPO / "firmware" / "boards" / "twinrover_v1_rA.h").read_text(encoding="utf-8")
+    assert float(re.search(r"#define BOARD_PACK_MIN_V +([0-9.]+)f", header).group(1)) == battery.MIN_CELL_V * model().cells
+
+
+def test_an_old_critical_reading_does_not_shut_down():
+    # The readings stop for 10 min, for example because the cable is out, and then come back (F3).
+    pack, timer = battery.Battery(model(), tau_s=0.0), shutdown.ShutdownTimer(critical_s=300, empty_s=30)
+    assert shutdown_after(pack, lambda t: 9.6, timer=timer, until=100) is None
+    assert shutdown_after(pack, lambda t: 9.6, timer=timer, start=700) == 1000
 
 
 def test_a_shutdown_is_only_asked_for_on_a_machine_set_up_for_it(tmp_path):
     assert not shutdown.request(tmp_path / "missing" / "poweroff")
     assert shutdown.request(tmp_path / "poweroff")
     assert (tmp_path / "poweroff").exists()
+    assert not shutdown.request(tmp_path / "poweroff" / "not-a-folder")
     path = yaml.safe_load((PACKAGE / "config" / "base.yaml").read_text())["/**/base_bridge"]["ros__parameters"]["shutdown_file"]
     assert f"PathExists={path}\n" in (REPO / "deploy" / "pi" / "twinrover-poweroff.path").read_text(encoding="utf-8")

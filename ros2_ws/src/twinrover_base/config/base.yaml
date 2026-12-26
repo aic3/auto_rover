@@ -11,5 +11,5 @@
     battery_filter_s: 10.0     # time constant of the battery voltage smoothing, proposed
     poll_hz: 100.0             # how often we read the link
     shutdown_critical_s: 300.0 # ask for a shutdown once the pack is critical this long, proposed
-    shutdown_empty_s: 30.0     # or once the ESP32 has stopped the wheels for low voltage this long, proposed
+    shutdown_empty_s: 30.0     # or once it's been too low for the ESP32 to drive the wheels this long, proposed
     shutdown_file: /run/twinrover/poweroff   # deploy/pi/twinrover-poweroff.path watches it. Empty never asks

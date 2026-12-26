@@ -48,6 +48,42 @@ def test_running_setup_again_keeps_the_settings(installed):
     assert env.read_text() == "TWINROVER_PROFILE=twinrover_v1.yaml\n"
     chrony = (installed / "etc/chrony/sources.d/twinrover.sources").read_text()
     assert chrony == "server 192.0.2.1 iburst prefer\n"
+    # Without this, Ubuntu's NTS servers keep chrony from trusting the base station (PR 176 review, F2).
+    conf = (installed / "etc/chrony/conf.d/twinrover.conf").read_text()
+    assert re.search(r"^authselectmode ignore$", conf, flags=re.M)
+
+
+def test_only_a_base_station_changes_which_time_sources_count(installed):
+    assert not (installed / "etc/chrony").exists()
+
+
+def test_the_rover_waits_for_the_clock_once_and_starts_without_it(installed):
+    units = installed / "etc/systemd/system"
+    clock = (units / "twinrover-clock.service").read_text()
+    assert re.search(r"^ExecStart=-/usr/bin/chronyc waitsync 10 0\.1 0 2$", clock, flags=re.M)
+    assert "\nRemainAfterExit=yes\n" in clock
+    service = (units / "twinrover.service").read_text()
+    assert "\nWants=twinrover-clock.service\n" in service and re.search(r"^After=.*twinrover-clock\.service", service, flags=re.M)
+
+
+def test_the_shutdown_folder_belongs_to_the_rovers_user_and_old_logs_go(installed):
+    lines = (installed / "etc/tmpfiles.d/twinrover.conf").read_text().splitlines()
+    rules = [line.split() for line in lines if not line.startswith("#")]
+    assert rules == [["d", "/run/twinrover", "0755", "pilot", "-", "-"], ["e", "/var/log/twinrover", "-", "-", "-", "3d"]]
+    service = (installed / "etc/systemd/system/twinrover.service").read_text()
+    assert "\nLogsDirectory=twinrover\n" in service and "\nEnvironment=ROS_LOG_DIR=/var/log/twinrover\n" in service
+    # systemd would delete /run/twinrover on every stop.
+    assert "RuntimeDirectory" not in service
+
+
+@pytest.mark.parametrize("name", ["my rover", "a&b", "50%"])
+def test_setup_refuses_a_path_systemd_would_misread(tmp_path, name):
+    copy = tmp_path / name / "deploy" / "pi"
+    shutil.copytree(PI, copy)
+    out = subprocess.run([str(copy / "setup.sh")], capture_output=True, text=True,
+                         env={**os.environ, "DESTDIR": str(tmp_path / "out"), "SUDO_USER": "pilot"})
+    assert out.returncode == 1 and "move the repo" in out.stderr
+    assert not (tmp_path / "out").exists()
 
 
 def test_the_default_profile_exists():
@@ -86,9 +122,3 @@ def test_start_sh_passes_the_settings_to_bringup(tmp_path):
     assert out.stdout.split() == ["launch", "twinrover_bringup", "bringup.launch.py", "base:=serial",
                                   "profile:=variants/scout.yaml", "navigation:=true", "record:=true"]
     assert run().returncode != 0   # no profile
-    # A clock that never syncs delays the start, but doesn't stop it.
-    (tmp_path / "chronyc").write_text("#!/bin/sh\nexit 1\n")
-    (tmp_path / "chronyc").chmod(0o755)
-    out = subprocess.run(["bash", str(script)], capture_output=True, text=True,
-                         env={"PATH": f"{tmp_path}:{os.environ['PATH']}", "TWINROVER_PROFILE": "twinrover_v1.yaml"})
-    assert out.returncode == 0 and "isn't synced" in out.stderr and out.stdout.startswith("launch")
