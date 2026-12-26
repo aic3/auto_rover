@@ -50,7 +50,7 @@ class Fake:
         self.sets.append((self.now, name, transition))
         fault = self.lose.pop(0) if self.lose else ""
         if fault == "refused":
-            return "the node refused it"
+            return lifecycle.REFUSED
         if fault == "late":
             self.at.append((self.now + 1.5, name, NEXT[transition]))
             return ""
@@ -132,7 +132,7 @@ def test_restarts_a_node_that_cant_find_the_active_nodes_it_needs(ends_after, st
     assert len(fake.sets) == lifecycle.ACTIVATE_TRIES and len(stopped) == stops
     if stops == 2:
         assert stopped[1] - stopped[0] == pytest.approx(lifecycle.STOP_S, abs=1)
-    assert f"{NODE} failed to activate 2 times" in capsys.readouterr().err
+    assert f"{NODE} refused to activate 2 times" in capsys.readouterr().err
 
 
 def test_starts_over_with_a_new_ros_node_when_nothing_answers():
@@ -145,6 +145,20 @@ def test_starts_over_with_a_new_ros_node_when_nothing_answers():
         fake.states[CONTROLLER] = "active"
     fake.renew = finds_it
     assert fake.run(after=(CONTROLLER,)) and fake.renewed == 1
+
+
+def test_starts_over_when_only_the_transitions_get_no_answer():
+    # Our node found get_state but not change_state. That's no reason to end bt_navigator.
+    fake = Fake(lose=["request"] * lifecycle.MISSES, bt_navigator="inactive", controller_server="active")
+    assert fake.run(after=(CONTROLLER,), alive=lambda: True, stop=lambda: pytest.fail("restarted"))
+    assert fake.renewed == 1
+
+
+def test_starts_over_less_often_the_longer_a_node_is_silent():
+    # The planner answers nothing for an hour while it waits for TF.
+    fake = Fake(bt_navigator="inactive")
+    fake.at = [(3600, PLANNER, "active")]
+    assert fake.run(after=(PLANNER,)) and fake.renewed < 40
 
 
 def test_never_restarts_a_node_that_waits_for_no_other():

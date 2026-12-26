@@ -20,8 +20,12 @@ ACTIVATE_TRIES = 2
 # A process gets this long to end after SIGTERM before SIGKILL.
 STOP_S = 10.0
 # After this many calls in a row to one node without an answer, we start over
-# with a new ROS node, in case ours never discovered that one.
+# with a new ROS node, in case ours never discovered that one. The number doubles
+# each time, up to MISSES_MAX, since a node that's waiting for TF doesn't answer
+# either and that can take long.
 MISSES = 3
+MISSES_MAX = 24
+REFUSED = "the node refused it"
 
 
 def poll_from(text):
@@ -80,22 +84,23 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
     come as late as it likes, for example when the sim starts minutes after
     bringup.
 
-    With stop, a node that fails to activate ACTIVATE_TRIES times although every
+    With stop, a node that refuses to activate ACTIVATE_TRIES times although every
     node in after is active gets its process ended, and the launch starts a new
     one. The two processes haven't discovered each other over DDS then, and
     trying again in the same process doesn't help. In CI run 51904292086
     bt_navigator looked for the active controller's follow_path server 27 times
     in 300 s and never found it. A new process is discovered from scratch.
     Each new process gets its own run, and we don't limit how often that
-    happens: a rover whose bt_navigator is down can't drive anyway, and each
-    restart is logged as an error.
+    happens: a rover whose bt_navigator is down can't drive itself anyway, and
+    each restart is logged as an error.
 
     calls.renew() replaces our own ROS node, for the same reason: a busy node
     and one we never discovered both look like calls without an answer.
     """
     last_error = None
     failed = 0
-    misses = {}    # calls in a row without an answer, for each node
+    needed = MISSES
+    misses = {}    # calls in a row without an answer, for each service
 
     def report(call, error):
         # Say why a call failed, once each time the call or its reason changes.
@@ -107,11 +112,23 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
     def get(name):
         state, error = calls.get(name)
         report(f"get_state of {name}", error)
-        misses[name] = misses.get(name, 0) + 1 if error else 0
-        if misses[name] >= MISSES:
+        count(("get_state", name), error)
+        return state
+
+    def change(transition):
+        error = calls.set(node, transition)
+        report(transition, error)
+        count(("change_state", node), error)
+        return error
+
+    def count(service, error):
+        nonlocal needed
+        misses[service] = misses.get(service, 0) + 1 if error and error != REFUSED else 0
+        if misses[service] >= needed:
+            say(f"{node}: no answer from {service[1]} {needed} times in a row, so lifecycle_up connects again")
             calls.renew()
             misses.clear()
-        return state
+            needed = min(2 * needed, MISSES_MAX)
 
     deadline = clock() + limit_s
     waiting = seen = ""
@@ -128,7 +145,7 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
             say(f"{node} is {state}")
             seen = state
         if state == "unconfigured":
-            report("configure", calls.set(node, "configure"))
+            change("configure")
         elif state == "inactive":
             pending = next((other for other in after if get(other) != "active"), "")
             if pending:
@@ -141,14 +158,14 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
             if waiting:   # the limit counts from when the last one turned active
                 waiting = ""
                 deadline = clock() + limit_s
-            report("activate", calls.set(node, "activate"))
+            error = change("activate")
             state = get(node)
             if state == "active":
                 say(f"{node} is active")
                 return True
-            failed += state == "inactive"
+            failed += error == REFUSED
             if stop and after and failed >= ACTIVATE_TRIES:
-                print(f"{node} failed to activate {failed} times with every node it needs active, so its process is restarted",
+                print(f"{node} refused to activate {failed} times with every node it needs active, so its process is restarted",
                       file=sys.stderr, flush=True)
                 stop()
                 end = clock() + STOP_S

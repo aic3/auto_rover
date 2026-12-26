@@ -74,7 +74,7 @@ class Calls:
     def set(self, name, transition):
         request = ChangeState.Request(transition=Transition(id=TRANSITIONS[transition]))
         response, error = self.call(ChangeState, f"{name}/change_state", request, TRANSITION_TIMEOUT_S)
-        return error if response is None or response.success else "the node refused it"
+        return error if response is None or response.success else lifecycle.REFUSED
 
 
 def main():

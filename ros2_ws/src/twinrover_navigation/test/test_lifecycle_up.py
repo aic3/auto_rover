@@ -69,9 +69,9 @@ def test_brings_a_node_up_that_starts_late_and_refuses_once(executor):
 
 
 def test_still_works_after_it_starts_over_with_a_new_node(executor):
-    # Three calls without an answer take about 18 s. Then it connects again.
+    # Three calls without an answer take about 18 s. Then it connects again and says so.
     process = start(f"{NAMESPACE}/later", str(os.getpid()))
-    time.sleep(20)
+    assert any("connects again" in line for line in process.stdout)
     executor.add_node(Server("later"))
     out, _ = process.communicate(timeout=60)
     assert process.returncode == 0 and f"{NAMESPACE}/later is active" in out, out
