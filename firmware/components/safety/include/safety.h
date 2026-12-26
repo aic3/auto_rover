@@ -7,8 +7,12 @@
 // - the RC e-stop is on, or the RC link is lost (rc_receiver decides),
 // - no good WHEEL_CMD has come for cmd_timeout_us (drive.cmd_timeout_s,
 //   proposed 0.5 s in docs/base-protocol.md), or none has come yet,
-// - an e-stop cleared and no WHEEL_CMD has come since, so the rover never
-//   drives off on a command from before the stop.
+// - an e-stop cleared and the commands haven't gone quiet for rearm_quiet_us
+//   since. A source that kept sending through the stop, such as a held stick
+//   or a Nav2 goal, can't drive the rover off the moment someone lets the
+//   button up. We don't take a command of 0 as the all-clear, because the
+//   collision monitor sends 0 for a source that still wants to move while
+//   something, such as the person at the button, stands in front of it.
 //
 // The button also cuts the motor drivers' standby line in hardware
 // (firmware/README.md), so it stops the motors even if this code hangs.
@@ -21,6 +25,8 @@
 typedef struct {
     uint32_t cmd_timeout_us;
     uint32_t release_hold_us;   // a released button must stay released this long
+    uint32_t rearm_quiet_us;    // no WHEEL_CMD for this long after an e-stop before one counts again.
+                                // Must be more than cmd_timeout_us, and safety_init raises it if it isn't
 } safety_config_t;
 
 typedef enum {
@@ -29,7 +35,7 @@ typedef enum {
     SAFETY_STALE_COMMAND,       // the last WHEEL_CMD is older than cmd_timeout_us
     SAFETY_E_STOP_BUTTON,
     SAFETY_E_STOP_RC,
-    SAFETY_WAIT_FOR_COMMAND,    // an e-stop cleared, waiting for a WHEEL_CMD after it
+    SAFETY_WAIT_FOR_QUIET,      // an e-stop cleared, waiting for the commands to stop
 } safety_reason_t;
 
 typedef struct {
@@ -38,7 +44,7 @@ typedef struct {
     int64_t last_command_us;
     bool button;                // the button as reported: pressed, or released for less than release_hold_us
     int64_t button_released_us;
-    bool stopped_by_e_stop;
+    bool stopped_by_e_stop;     // until the commands have gone quiet after it
     bool cleared;               // the e-stop has cleared since it stopped us, at e_stop_cleared_us
     int64_t e_stop_cleared_us;
 } safety_t;

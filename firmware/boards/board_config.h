@@ -13,6 +13,7 @@
 #define CONTROL_PERIOD_US 10000             // 100 Hz, docs/design.md asks for 100 Hz or more
 #define CMD_TIMEOUT_US 500000               // the profile's drive.cmd_timeout_s, proposed 0.5 s
 #define E_STOP_RELEASE_HOLD_US 50000
+#define E_STOP_REARM_QUIET_US 1000000       // no commands for this long after an e-stop before the wheels may turn, proposed
 #define BUMPER_HOLD_US 20000
 #define WHEEL_STATE_PERIOD_US 20000         // 50 Hz
 #define STATUS_PERIOD_US 50000              // 20 Hz, the bumper's rate_hz
@@ -28,7 +29,8 @@ static inline rover_config_t board_rover_config(const char *commit, const unsign
     rover_config_t config = {
         .counts_per_rev = BOARD_ENCODER_COUNTS_PER_REV,
         .encoder_invert = BOARD_ENCODER_INVERT,
-        .safety = {.cmd_timeout_us = CMD_TIMEOUT_US, .release_hold_us = E_STOP_RELEASE_HOLD_US},
+        .safety = {.cmd_timeout_us = CMD_TIMEOUT_US, .release_hold_us = E_STOP_RELEASE_HOLD_US,
+                   .rearm_quiet_us = E_STOP_REARM_QUIET_US},
         .pid = {
             .kp = BOARD_PID_KP,
             .ki = BOARD_PID_KI,

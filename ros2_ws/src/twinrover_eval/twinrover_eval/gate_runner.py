@@ -25,7 +25,8 @@ Before the first goal, the runner waits up to CLOCK_STALL_S of wall time for
 the clock to start (the first /clock message). If the clock stops (the sim
 paused or crashed) for CLOCK_STALL_S of wall time, the goal ends as
 clock_stalled rather than waiting forever. If it goes backward (the sim was
-reset), the goal and every goal after it end as clock_reset.
+reset), the goal and every goal after it end as clock_reset. If something else
+cancels a goal, as goal_guard does after an e-stop, the rest end as canceled.
 Score a set of runs with `python3 -m twinrover_eval.gate`.
 
 A goal that doesn't succeed gets more on its log line (issue 129): Nav2's
@@ -49,6 +50,11 @@ import time
 from twinrover_eval import course as crs
 from twinrover_eval import gate as gt
 
+# After one of these, the rest of the course isn't driven. After a clock reset
+# the course no longer matches the sim. We never cancel a goal that then ends
+# as canceled here, so someone else did, such as goal_guard after an e-stop,
+# and the next goal would drive the rover off with nobody asking.
+ENDS_COURSE = ("clock_reset", "canceled")
 STATUS_NAMES = {4: "succeeded", 5: "canceled", 6: "aborted"}   # action_msgs/GoalStatus
 DEFAULT_PROFILE = "twinrover_v1.yaml"
 SEND_TIMEOUT_S = 10.0       # for Nav2 to accept or reject a goal
@@ -229,6 +235,11 @@ def new_log(course):
     return {"format": gt.RUN_FORMAT, "course": course["name"], "goals": [], "collisions": 0}
 
 
+def undriven(course, index, status):
+    """The entries for the goals after `index`, when `status` ended the course there."""
+    return [goal_entry(i, status) for i in range(index + 1, len(course["goals"]))]
+
+
 def unreachable_log(course, status="no_server"):
     log = new_log(course)
     log["goals"] = [goal_entry(i, status) for i in range(len(course["goals"]))]
@@ -347,9 +358,8 @@ def run_course(course, limits, namespace, server_timeout_s=60.0):
                     truth_map = (t["x"], t["y"], t["yaw"])
                 line += error + estimate_note(feedback["pose"], (x, y, yaw_of(q)), truth_map) + motion_note
             node.get_logger().info(line)
-            if status == "clock_reset":
-                # The course no longer matches the sim, so the rest measure nothing.
-                log["goals"] += [goal_entry(i, "clock_reset") for i in range(index + 1, len(course["goals"]))]
+            if status in ENDS_COURSE:
+                log["goals"] += undriven(course, index, status)
                 break
         log["collisions"] = bumper.count
         log["ground_truth_frame"] = truth["frame"]

@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""goal_guard: cancel every Nav2 goal when the e-stop trips.
+
+    ros2 run twinrover_navigation goal_guard --ros-args -r __ns:=/rover_1
+
+twist_mux blocks Nav2's commands while e_stop is true, but Nav2 doesn't know
+that. It keeps its goal, and would carry on with it once someone lets the
+button up. The ESP32 won't turn the wheels until the commands have stopped
+for a second (firmware/components/safety/include/safety.h), and this node is
+what stops Nav2's. While e_stop is true, and for hold_s after it clears or
+after the last goal it canceled, it asks bt_navigator to cancel every goal.
+So a goal sent during the stop, or too soon after it for the wheels to turn,
+is canceled too. Then it logs that you can send a new goal.
+
+It asks twice a second instead of once, because a single request or its
+reply can get lost, as with the lifecycle services (lifecycle_up.sh).
+"""
+
+import time
+
+import rclpy
+from action_msgs.srv import CancelGoal
+from rclpy.node import Node
+from std_msgs.msg import Bool
+
+PERIOD_S = 0.5
+# Longer than the ESP32's 1 s without commands (E_STOP_REARM_QUIET_US), with room for the last command to arrive.
+HOLD_S = 1.5
+
+
+class GoalGuard(Node):
+    def __init__(self):
+        super().__init__("goal_guard")
+        self.hold_s = float(self.declare_parameter("hold_s", HOLD_S).value)
+        # An all-zero goal id and stamp, as in an empty request, mean every goal.
+        self.cancel = self.create_client(CancelGoal, "navigate_to_pose/_action/cancel_goal")
+        self.waiting = None
+        self.stopped = False
+        self.cleared_at = None
+        self.create_subscription(Bool, "e_stop", self.on_e_stop, 10)
+        self.create_timer(PERIOD_S, self.tick)
+
+    def on_e_stop(self, msg):
+        if msg.data == self.stopped:
+            return
+        self.stopped = msg.data
+        # Wall time, so a sim clock that stops can't hold the guard on.
+        self.cleared_at = None if msg.data else time.monotonic()
+        self.cancel_all()
+
+    def tick(self):
+        if not self.stopped and self.cleared_at is None:
+            return
+        # Done once hold_s has passed and the last request found nothing to cancel (on_reply).
+        answered = self.waiting is not None and self.waiting.done() or not self.cancel.service_is_ready()
+        if self.cleared_at is not None and answered and time.monotonic() - self.cleared_at >= self.hold_s:
+            self.cleared_at = None
+            self.get_logger().info("the e-stop is clear. Send a new goal to drive again")
+            return
+        self.cancel_all()
+
+    def cancel_all(self):
+        # Forget a request that got no reply, so they don't pile up.
+        if self.waiting is not None and not self.waiting.done():
+            self.cancel.remove_pending_request(self.waiting)
+        self.waiting = None
+        if self.cancel.service_is_ready():   # if it isn't, Nav2 isn't up and has no goals
+            self.waiting = self.cancel.call_async(CancelGoal.Request())
+            self.waiting.add_done_callback(self.on_reply)
+
+    def on_reply(self, future):
+        if future.cancelled() or future.exception() is not None:
+            return
+        count = len(future.result().goals_canceling)
+        if count:
+            self.get_logger().warning(f"e-stop: canceled {count} Nav2 goal(s)")
+            if not self.stopped:
+                # Its commands have only stopped now, so the ESP32's 1 s starts here.
+                self.cleared_at = time.monotonic()
+
+
+def main():
+    rclpy.init()
+    node = GoalGuard()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

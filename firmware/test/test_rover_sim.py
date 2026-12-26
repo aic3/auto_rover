@@ -75,18 +75,29 @@ def test_the_frame_rates_match_the_protocol_doc(host_build):
     assert events[0][1] == ("firmware", "0.1.0 (sim) on twinrover_v1_rA")
 
 
-def test_the_e_stop_stops_the_wheels_until_a_new_command_after_it(host_build):
-    inputs = commands(8.0, 8.0, 0.0, 4.0) + [(1.0, "e_stop 1"), (1.5, "e_stop 0")]
-    events = run(host_build, 4.0, inputs)
+def test_the_wheels_stay_stopped_after_an_e_stop_until_the_commands_have_paused(host_build):
+    # Something keeps asking for 8 rad/s right through the stop, until 4 s, and asks again from 5.5 s.
+    inputs = commands(8.0, 8.0, 0.0, 4.0) + commands(8.0, 8.0, 5.5, 7.0) + [(1.0, "e_stop 1"), (1.5, "e_stop 0")]
+    events = run(host_build, 7.0, inputs)
     status = [(t, e) for t, e in events if e[0] == "status"]
     # STATUS reports it in the tick it's pressed, and the wheels brake to a stop.
     assert [e for t, e in status if 1.0 <= t < 1.01] == [("status", False, True)]
-    for t, (_, _, speeds, _) in wheels(events, 1.2, 1.5):
-        assert speeds == pytest.approx([0.0] * 4, abs=0.05)
-    # Released at 1.5 s, held 50 ms, then the next command at 1.6 s starts them again.
+    # The button reads released from 1.55 s, but the wheels don't move while the old commands go on,
+    # nor in the 1 s without commands after them.
     assert all(not e[2] for t, e in status if t >= 1.56)
-    for t, (_, _, speeds, _) in wheels(events, 2.5, 4.0):
+    for t, (_, _, speeds, _) in wheels(events, 1.2, 5.5):
+        assert speeds == pytest.approx([0.0] * 4, abs=0.05)
+    for t, (_, _, speeds, _) in wheels(events, 6.3, 7.0):
         assert speeds == pytest.approx([8.0] * 4, abs=0.5)
+
+
+def test_stops_from_the_collision_monitor_dont_count_as_letting_go(host_build):
+    # Someone releases the button and stands in front of the rover until 6 s. A stick is still held
+    # forward, so the collision monitor sends 0, then passes the 8 rad/s on once they step away.
+    inputs = (commands(8.0, 8.0, 0.0, 1.0) + commands(0.0, 0.0, 1.5, 6.0) + commands(8.0, 8.0, 6.0, 8.0)
+              + [(1.0, "e_stop 1"), (1.5, "e_stop 0")])
+    for t, (_, _, speeds, _) in wheels(run(host_build, 8.0, inputs), 1.2):
+        assert speeds == pytest.approx([0.0] * 4, abs=0.05)
 
 
 def test_a_lost_rc_link_stops_the_wheels_and_shows_in_status(host_build):
