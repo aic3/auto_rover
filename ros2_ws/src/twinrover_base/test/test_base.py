@@ -10,7 +10,7 @@ import time
 import pytest
 import yaml
 
-from twinrover_base import battery, drive, fake_esp32, health, imu, link, odometry, protocol
+from twinrover_base import battery, drive, fake_esp32, health, imu, link, odometry, protocol, shutdown
 
 PACKAGE = pathlib.Path(__file__).resolve().parent.parent
 SRC = PACKAGE.parent
@@ -610,7 +610,7 @@ def test_the_config_names_the_node_for_any_namespace_and_a_known_transport():
     config = yaml.safe_load((PACKAGE / "config" / "base.yaml").read_text(encoding="utf-8"))
     params = config["/**/base_bridge"]["ros__parameters"]
     assert params["transport"] in link.TRANSPORTS
-    assert (params["device"], params["baud"], params["port"]) == (link.DEFAULT_DEVICE, link.DEFAULT_BAUD, link.DEFAULT_PORT)
+    assert (params["device"], params["baud"], params["port"]) == ("", link.DEFAULT_BAUD, link.DEFAULT_PORT)
     assert params["cmd_max_age_s"] == drive.DEFAULT_MAX_AGE_S
 
 
@@ -619,3 +619,40 @@ def test_the_bridge_reads_every_parameter_in_the_config():
     script = (PACKAGE / "scripts" / "base_bridge").read_text(encoding="utf-8")
     declared = set(re.findall(r'value\("(\w+)"', script))
     assert set(config["/**/base_bridge"]["ros__parameters"]) <= declared
+
+
+def test_the_fixed_device_name_wins_when_its_there(tmp_path, monkeypatch):
+    monkeypatch.setattr(link, "FIXED_DEVICE", str(tmp_path / "twinrover-esp32"))
+    assert link.find_device() == link.DEFAULT_DEVICE
+    (tmp_path / "twinrover-esp32").touch()
+    assert link.find_device() == str(tmp_path / "twinrover-esp32")
+    rules = (REPO / "deploy" / "pi" / "99-twinrover.rules").read_text(encoding="utf-8")
+    assert 'SYMLINK+="twinrover-esp32"' in rules
+
+
+# --- shutdown ---------------------------------------------------------------------
+
+def test_the_shutdown_waits_and_starts_over_when_the_pack_recovers():
+    timer = shutdown.ShutdownTimer(critical_s=300, empty_s=30)
+    assert not timer.update(0, critical=True)
+    assert not timer.update(299, critical=True)
+    assert not timer.update(299.5, critical=False)
+    assert not timer.update(300, critical=True)
+    assert not timer.update(599.9)
+    assert timer.update(600)
+
+
+def test_an_empty_pack_shuts_down_sooner():
+    timer = shutdown.ShutdownTimer(critical_s=300, empty_s=30)
+    assert not timer.update(10, critical=True)
+    assert not timer.update(20, empty=True)
+    assert not timer.update(49, critical=True, empty=True)
+    assert timer.update(50, empty=True)
+
+
+def test_a_shutdown_is_only_asked_for_on_a_machine_set_up_for_it(tmp_path):
+    assert not shutdown.request(tmp_path / "missing" / "poweroff")
+    assert shutdown.request(tmp_path / "poweroff")
+    assert (tmp_path / "poweroff").exists()
+    path = yaml.safe_load((PACKAGE / "config" / "base.yaml").read_text())["/**/base_bridge"]["ros__parameters"]["shutdown_file"]
+    assert f"PathExists={path}\n" in (REPO / "deploy" / "pi" / "twinrover-poweroff.path").read_text(encoding="utf-8")

@@ -2,6 +2,7 @@
 
     link = open_link("udp", port=8888)       # the ESP32 sends to the Pi's port 8888
     link = open_link("serial", device="/dev/ttyACM0", baud=921600)
+    link = open_link("serial")               # find_device()
 
 UDP binds the port and talks to the first address that sends it a good
 frame, so the ESP32's address needn't be configured. It keeps that address
@@ -11,14 +12,21 @@ over a live link. Serial needs pyserial, which we
 import only when you ask for serial.
 """
 
+import os
 import socket
 
 from twinrover_base import protocol
 
 TRANSPORTS = ("serial", "udp")
-DEFAULT_DEVICE = "/dev/ttyACM0"   # the ESP32-S3's USB serial on the Pi
+FIXED_DEVICE = "/dev/twinrover-esp32"   # the name deploy/pi's udev rule gives it
+DEFAULT_DEVICE = "/dev/ttyACM0"   # the ESP32-S3's USB serial on a machine without that rule
 DEFAULT_BAUD = 921600
 DEFAULT_PORT = 8888
+
+
+def find_device():
+    """The ESP32's serial device: the fixed name if this machine has it, /dev/ttyACM0 if not."""
+    return FIXED_DEVICE if os.path.exists(FIXED_DEVICE) else DEFAULT_DEVICE
 
 
 class UdpLink:
@@ -67,10 +75,10 @@ class UdpLink:
 
 
 class SerialLink:
-    def __init__(self, device=DEFAULT_DEVICE, baud=DEFAULT_BAUD):
+    def __init__(self, device="", baud=DEFAULT_BAUD):
         import serial   # python3-serial, only needed for this transport
 
-        self.port = serial.Serial(device, baud, timeout=0, write_timeout=0)
+        self.port = serial.Serial(device or find_device(), baud, timeout=0, write_timeout=0)
         self.splitter = protocol.Splitter()
 
     def read(self):
@@ -91,7 +99,7 @@ class SerialLink:
         self.port.close()
 
 
-def open_link(transport, device=DEFAULT_DEVICE, baud=DEFAULT_BAUD, port=DEFAULT_PORT, hold_s=1.0):
+def open_link(transport, device="", baud=DEFAULT_BAUD, port=DEFAULT_PORT, hold_s=1.0):
     if transport == "udp":
         return UdpLink(port, hold_s=hold_s)
     if transport == "serial":

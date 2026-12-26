@@ -1,0 +1,23 @@
+# Starts bringup on power-up. setup.sh fills in @USER@ and @REPO@.
+[Unit]
+Description=TwinRover bringup
+# Not network-online.target: the rover has to start, and stop safely, with no Wi-Fi.
+After=network.target chrony.service
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+SupplementaryGroups=dialout
+EnvironmentFile=/etc/twinrover/twinrover.env
+# base_bridge touches a file here to ask for a shutdown (twinrover-poweroff.path).
+RuntimeDirectory=twinrover
+ExecStart=@REPO@/deploy/pi/start.sh
+# launch stops its nodes cleanly on SIGINT, and base_bridge then stops the wheels.
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=20
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

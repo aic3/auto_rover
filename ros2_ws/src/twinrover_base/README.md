@@ -12,13 +12,13 @@ Bringup starts it with `base:=`. Leave out `joint_state_publisher:=true`, since 
 
 ```bash
 ros2 launch twinrover_bringup bringup.launch.py base:=udp      # the ESP32 on Wi-Fi sends to port 8888
-ros2 launch twinrover_bringup bringup.launch.py base:=serial   # the ESP32 on USB, /dev/ttyACM0
+ros2 launch twinrover_bringup bringup.launch.py base:=serial   # the ESP32 on USB
 ros2 launch twinrover_base base.launch.py transport:=serial device:=/dev/ttyUSB0   # on its own, with another device
 ```
 
 In iteration 1 the chassis has no Pi yet, so the ESP32 sends over Wi-Fi to the PC that runs bringup, with the `variants/chassis.yaml` profile. Point the firmware at that PC's address. The PC talks to the first address that sends it a good frame and keeps it until that address has been silent for `link_timeout_s` (1 s), so it needs no address for the ESP32, and a second sender can't take over while the ESP32 is live. It logs frames it ignored from another sender. The serial user needs to be in the `dialout` group to open the port.
 
-The settings are in `config/base.yaml`: the transport, device, baud rate and port, the stale-command limit `cmd_max_age_s` (0.3 s, proposed in ADR 0007), how long a silent link waits before a warning (1 s), and the battery smoothing (10 s). All of them are proposed until the rover drives.
+The settings are in `config/base.yaml`: the transport, device, baud rate and port (an empty device means `/dev/twinrover-esp32` where [deploy/pi](../../../deploy/pi/README.md) set that name up, and `/dev/ttyACM0` elsewhere), the stale-command limit `cmd_max_age_s` (0.3 s, proposed in ADR 0007), how long a silent link waits before a warning (1 s), and the battery smoothing (10 s). All of them are proposed until the rover drives.
 
 ## What it does with each message
 
@@ -27,6 +27,7 @@ The settings are in `config/base.yaml`: the transport, device, baud rate and por
 - **IMU.** `IMU` becomes `imu/data` in the profile's `imu_link`, with the covariances from the IMU's `*_std` params, on sensor-data QoS as in the sim. tilt_guard and the EKF read it. A frame with no usable orientation is dropped with a warning.
 - **Bumper and e-stop.** `STATUS` becomes `bumper` and `e_stop`. twist_mux's e-stop lock blocks every command while `e_stop` is true. The ESP32 stops the motors on its own when the e-stop trips, and this only reports it. After the e-stop clears, the ESP32 ignores commands until none has come for 1 s, so let go of the controls before you drive again.
 - **Battery.** `BATTERY` carries the INA219's pack voltage and current. We smooth the voltage over 10 s, divide it by `power.battery.cells`, and look up the charge on `power.battery.cell_curve`. `battery` then has the voltage, the current, the charge as `percentage` (0 to 1), charging or discharging from the sign of the current, and the health: overvoltage above the curve's top plus 0.05 V, dead below its bottom. The node logs a warning when a cell drops below `cell_low_v` (3.50 V) and an error below `cell_critical_v` (3.30 V). Below the critical level `battery_lock` is true, and twist_mux then lets only teleop drive. Coming back up takes 0.05 V more, so it doesn't flap. The voltage sags while the motors pull current, so the charge reads low on a drive. The curve and both levels are proposed until iteration 1 measures the pack.
+- **Shutdown.** Once the pack has been critical for 5 min, or the ESP32 has stopped the wheels for low voltage for 30 s, the node touches `/run/twinrover/poweroff`, and [deploy/pi](../../../deploy/pi/README.md) shuts the Pi down before the pack's protection board cuts its power. A machine without that folder, such as a PC, only logs it. Both times are proposed.
 - **RC sticks.** `RC` becomes `cmd_vel/teleop`, scaled to the profile's `max_speed` and `max_yaw_rate`. The frames only come while the transmitter's drive switch is on.
 - **Health.** `HEALTH` becomes `diagnostics`: why the wheels are stopped, which wheels stalled or gave up, and which sensors give no readings. Look here first when the rover doesn't move. Each change is logged too.
 - **Firmware.** `FIRMWARE` becomes one line on `firmware`, such as `0.1.0 (1a2b3c4d) on twinrover_v1_rA`, latched so a recording that starts later still gets it. The ESP32 sends it every 5 s, and we publish and log it only when it changes. The firmware itself is in [firmware/](../../../firmware/README.md).

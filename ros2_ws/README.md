@@ -12,6 +12,8 @@ ros2 launch twinrover_bringup bringup.launch.py joint_state_publisher:=true
 
 On the rover, add `base:=udp` (the ESP32 on Wi-Fi) or `base:=serial` (on USB) to start the link to the ESP32, and leave out `joint_state_publisher:=true`, since the ESP32 then publishes the wheels. Add `navigation:=true` to also start slam_toolbox and Nav2. It needs a profile with a lidar and a scan from the sim or the LD19. Add `use_sim_time:=true` when you run against the Unity sim or a replay, so every node follows `/clock`.
 
+To have the rover's Pi start all this by itself on power-up, run [deploy/pi/setup.sh](../deploy/pi/README.md) on it once.
+
 ### Sharing one map
 
 The rovers of a fleet localize in one saved map, so their `map` frames are the same place ([ADR 0010](../docs/adr/0010-one-saved-map-for-the-fleet.md)). First let one rover map the site: run bringup with `navigation:=true` and drive it everywhere the fleet will go. While it still runs, save its map, on the machine where that rover's slam_toolbox runs, since that's where the files are written:

@@ -1,0 +1,6 @@
+[Unit]
+Description=Shut down because TwinRover's battery is empty
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl poweroff
