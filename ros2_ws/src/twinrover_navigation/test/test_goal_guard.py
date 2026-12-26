@@ -107,7 +107,7 @@ def test_an_e_stop_cancels_the_goal_and_any_goal_sent_during_it(nav):
     # One sent right after the release would keep the ESP32's wheels locked, so it's canceled as well.
     nav.e_stop.publish(Bool(data=False))
     assert canceled(nav.send())
-    time.sleep(2.5)
+    time.sleep(3.5)   # hold_s from the last goal it canceled, plus a pass of its timer
     after = nav.send()
     time.sleep(1.5)
     assert after.status == GoalStatus.STATUS_EXECUTING

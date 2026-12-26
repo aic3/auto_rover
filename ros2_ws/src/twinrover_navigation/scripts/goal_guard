@@ -7,10 +7,10 @@ twist_mux blocks Nav2's commands while e_stop is true, but Nav2 doesn't know
 that. It keeps its goal, and would carry on with it once someone lets the
 button up. The ESP32 won't turn the wheels until the commands have stopped
 for a second (firmware/components/safety/include/safety.h), and this node is
-what stops Nav2's. While e_stop is true, and for hold_s after it clears, it
-asks bt_navigator to cancel every goal. So a goal sent during the stop, or
-too soon after it for the wheels to turn, is canceled too. Then it logs that
-you can send a new goal.
+what stops Nav2's. While e_stop is true, and for hold_s after it clears or
+after the last goal it canceled, it asks bt_navigator to cancel every goal.
+So a goal sent during the stop, or too soon after it for the wheels to turn,
+is canceled too. Then it logs that you can send a new goal.
 
 It asks twice a second instead of once, because a single request or its
 reply can get lost, as with the lifecycle services (lifecycle_up.sh).
@@ -51,10 +51,13 @@ class GoalGuard(Node):
     def tick(self):
         if not self.stopped and self.cleared_at is None:
             return
-        self.cancel_all()
-        if self.cleared_at is not None and time.monotonic() - self.cleared_at >= self.hold_s:
+        # Done once hold_s has passed and the last request found nothing to cancel (on_reply).
+        answered = self.waiting is not None and self.waiting.done() or not self.cancel.service_is_ready()
+        if self.cleared_at is not None and answered and time.monotonic() - self.cleared_at >= self.hold_s:
             self.cleared_at = None
             self.get_logger().info("the e-stop is clear. Send a new goal to drive again")
+            return
+        self.cancel_all()
 
     def cancel_all(self):
         # Forget a request that got no reply, so they don't pile up.
@@ -71,6 +74,9 @@ class GoalGuard(Node):
         count = len(future.result().goals_canceling)
         if count:
             self.get_logger().warning(f"e-stop: canceled {count} Nav2 goal(s)")
+            if not self.stopped:
+                # Its commands have only stopped now, so the ESP32's 1 s starts here.
+                self.cleared_at = time.monotonic()
 
 
 def main():

@@ -68,4 +68,4 @@ Both are reliable and volatile, with a depth of 10, so a node that starts late g
 | Name | Type | Purpose | Since |
 | --- | --- | --- | --- |
 | `set_mode` | TBD (iteration 4) | autonomous, assisted, manual | planned |
-| `navigate_to_pose` | nav2_msgs/action/NavigateToPose | Goals from Nav2 clients, voice, fleet. While `e_stop` is true, and for 1.5 s after it clears, `goal_guard` cancels every goal, so send a new one after that. A client that sends a series of goals must stop when one is canceled that it didn't cancel itself | 1.0, canceled on an e-stop from 2.9 |
+| `navigate_to_pose` | nav2_msgs/action/NavigateToPose | Goals from Nav2 clients, voice, fleet. While `e_stop` is true, and for about 2 s after it clears, or after the last goal it canceled in that time, `goal_guard` cancels every goal. Send a new one after that. A client that sends a series of goals must stop when one is canceled that it didn't cancel itself | 1.0, canceled on an e-stop from 2.9 |
