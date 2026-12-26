@@ -80,13 +80,16 @@ void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
     }
 
     out->reason = safety_check(&rover->safety, now, in->e_stop_button, in->rc_stop);
-    if (battery_cutoff_update(&rover->battery, in->battery_voltage, now) && out->reason == SAFETY_DRIVE) {
-        out->reason = SAFETY_LOW_BATTERY;
-    }
-    if (out->reason == SAFETY_STALE_COMMAND || out->reason == SAFETY_NO_COMMAND) {
+    bool no_command = out->reason == SAFETY_STALE_COMMAND || out->reason == SAFETY_NO_COMMAND;
+    if (no_command) {
         for (int i = 0; i < ROVER_WHEELS; i++) {
             wheel_pid_retry(&rover->pid[i]);
         }
+    }
+    // Keep saying the pack is empty after the commands stop, because someone
+    // who comes to look at the stopped rover needs to know.
+    if (battery_cutoff_update(&rover->battery, in->battery_voltage, now) && (no_command || out->reason == SAFETY_DRIVE)) {
+        out->reason = SAFETY_LOW_BATTERY;
     }
     out->stalled = 0;
     out->gave_up = 0;

@@ -12,7 +12,8 @@ void sensor_watch_init(sensor_watch_t *watch, uint32_t silent_us, uint32_t retry
 
 bool sensor_watch_due(sensor_watch_t *watch, int64_t now_us)
 {
-    if (watch->running && now_us - watch->last_good_us > watch->silent_us) {
+    uint32_t limit_us = watch->heard ? watch->silent_us : watch->retry_us;
+    if (watch->running && now_us - watch->last_good_us > limit_us) {
         watch->running = false;
         watch->heard = false;
         watch->next_start_us = now_us;
