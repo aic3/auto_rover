@@ -79,6 +79,7 @@ CRADLE_WALL = 1.6;
 CRADLE_H = 8;
 JACK_TIE_X = -66;
 TIE = [5, 2];
+TIE_INSET = 0.4;             // how far the tie's slots cut into the cradle's walls
 
 module window2d(grow = 0) {
     translate([WINDOW_X[0] + 3, WINDOW_Y[0] + 3])
@@ -99,7 +100,8 @@ assert(ESTOP_AT[1] - ESTOP_HEAD_D / 2 >= rect(ROCKER_AT, ROCKER_CUT)[3] + 2, "th
 assert(in_panel(rect(ROCKER_AT, ROCKER_BEZEL)), "the kill switch's bezel hangs over the panel's edge");
 assert(rect(ROCKER_AT, ROCKER_BEZEL)[2] >= rect(SLOT_AT, SLOT)[3] + 1, "the kill switch's bezel covers the cable slot");
 assert(JACK_Y + JACK[1] / 2 + CRADLE_WALL <= rect(SLOT_AT, SLOT)[2], "the socket's cradle covers the cable slot");
-assert(rect(SLOT_AT, SLOT)[2] - (JACK_Y + JACK[1] / 2 + CRADLE_WALL + TIE[1] - 0.4) >= 0.99, "less than 1 mm of panel between the cable slot and the socket's tie");
+assert(rect(SLOT_AT, SLOT)[2] - (JACK_Y + JACK[1] / 2 + CRADLE_WALL + TIE[1] - TIE_INSET) >= 0.99,   // 1 mm, less rounding
+       "less than 1 mm of panel between the cable slot and the socket's tie");
 assert(max(ESTOP_BODY[2], ROCKER_BODY[2]) <= tub[2] - TUB_FLOOR + lid_thickness, "a switch's body reaches the tub's floor");
 // The rear motors end where the floor notches do.
 _MOTOR_END_Y = WALL_OUT_Z + tub[1] / 2 - FLOOR_NOTCH_END_Z;     // 37
@@ -150,10 +152,10 @@ module panel() {
             for (s = [-1, 1]) translate([s * (SLOT[0] - SLOT[1]) / 2, 0]) circle(d = SLOT[1]);
         for (m = MOUNTS) translate([m[0], m[1], -1]) cylinder(d = M3_CLEAR + hole_offset, h = PANEL_T + 2);
         // The socket's tie: up through a slot outside each wall, in a groove under the panel.
-        for (s = [-1, 1]) translate([JACK_TIE_X - TIE[0] / 2, JACK_Y + s * (JACK[1] / 2 + CRADLE_WALL + TIE[1] / 2 - 0.4) - TIE[1] / 2, -1])
+        for (s = [-1, 1]) translate([JACK_TIE_X - TIE[0] / 2, JACK_Y + s * (JACK[1] / 2 + CRADLE_WALL + TIE[1] / 2 - TIE_INSET) - TIE[1] / 2, -1])
             cube([TIE[0], TIE[1], PANEL_T + 2]);
-        translate([JACK_TIE_X - TIE[0] / 2, JACK_Y - JACK[1] / 2 - CRADLE_WALL - TIE[1] + 0.4, -1])
-            cube([TIE[0], JACK[1] + 2 * CRADLE_WALL + 2 * TIE[1] - 0.8, 1 + 1.4]);
+        translate([JACK_TIE_X - TIE[0] / 2, JACK_Y - JACK[1] / 2 - CRADLE_WALL - TIE[1] + TIE_INSET, -1])
+            cube([TIE[0], JACK[1] + 2 * CRADLE_WALL + 2 * TIE[1] - 2 * TIE_INSET, 1 + 1.4]);
     }
 }
 

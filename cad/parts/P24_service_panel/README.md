@@ -15,7 +15,7 @@ We don't have the switches' real sizes: no datasheet we could read gives them. S
 
 1. **`gauge`**, 42 × 65 × 3 mm, has the two switch holes. Try the e-stop and the rocker in it. If one doesn't fit, change `ESTOP_HOLE`, `ROCKER_CUT` or `ROCKER_PANEL`.
 2. Measure how far each switch reaches below the gauge, and how wide it is there. The panel allows 46 mm and 32 × 44 mm for the e-stop, wires included, and 38 mm for the rocker. The file fails if your numbers don't fit the bay.
-3. Measure the kill switch's frame with its cover on. If it's more than 37 × 32 mm, change `ROCKER_BEZEL`.
+3. Measure the kill switch's frame with its cover on. If it's more than 37 × 32 mm, change `ROCKER_BEZEL`. The panel has almost no spare room along its length. If the frame's short side is over 32 mm, put the e-stop's measured size in `ESTOP_BODY` first, then move `ESTOP_AT` and `ROCKER_AT` away from the cable slot by the same amount. With a 43 mm e-stop body, for example, moving both 0.5 mm makes room for a 33 mm frame.
 
 On 2026-12-26 the owner tried the XB2-BS542 and the kill switch in the printed gauge. Both go in, the kill switch's clips hold, and the e-stop's cap clears the cover when it's pressed all the way down. From the photos, the e-stop reaches about 40 mm below the gauge and the kill switch's frame is about 36 × 31 mm. Nothing is measured with a caliper yet. Try the e-stop you'll fit as well, because another make's body can differ.
 
