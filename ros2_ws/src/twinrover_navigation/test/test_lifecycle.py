@@ -24,6 +24,7 @@ class Fake:
         self.states = {NODE: "unconfigured", **{f"/rover_1/{name}": state for name, state in states.items()}}
         self.lose = list(lose)
         self.sets = []
+        self.renewed = 0
         self.at = []            # (time, node, state): states that change by themselves
 
     def clock(self):
@@ -31,6 +32,9 @@ class Fake:
 
     def sleep(self, seconds):
         self.now += seconds
+
+    def renew(self):
+        self.renewed += 1
 
     def get(self, name):
         for change in [c for c in self.at if c[0] <= self.now]:
@@ -113,13 +117,34 @@ def test_says_which_transition_the_node_refused(capsys):
     assert "last state: inactive" in streams.err
 
 
-def test_restarts_a_node_that_cant_find_the_active_nodes_it_needs(capsys):
-    # bt_navigator never discovers the controller's follow_path server, as in CI run 51904292086.
+@pytest.mark.parametrize("ends_after, stops", [(1, 1), (None, 2)])
+def test_restarts_a_node_that_cant_find_the_active_nodes_it_needs(ends_after, stops, capsys):
+    # bt_navigator never discovers the controller's follow_path server, as in
+    # CI run 51904292086. The second process hangs on SIGTERM, so it needs a
+    # SIGKILL 10 s later (PR 174 review, F1).
     fake = Fake(lose=["refused"] * 100, bt_navigator="inactive", controller_server="active")
-    stops = []
-    assert not fake.run(after=(CONTROLLER,), stop=lambda: stops.append(len(fake.sets)), limit_s=5)
-    assert stops[:2] == [2, 4]
-    assert f"{NODE}: failed to activate 2 times" in capsys.readouterr().out
+    stopped = []
+
+    def alive():
+        return not stopped or len(stopped) < 2 and (ends_after is None or fake.now < stopped[0] + ends_after)
+    alive.pid = 7
+    assert not fake.run(after=(CONTROLLER,), alive=alive, stop=lambda: stopped.append(fake.now))
+    assert len(fake.sets) == lifecycle.ACTIVATE_TRIES and len(stopped) == stops
+    if stops == 2:
+        assert stopped[1] - stopped[0] == pytest.approx(lifecycle.STOP_S, abs=1)
+    assert f"{NODE} failed to activate 2 times" in capsys.readouterr().err
+
+
+def test_starts_over_with_a_new_ros_node_when_nothing_answers():
+    # Our own node never discovered the controller, which is active all along (PR 174 review, F2).
+    fake = Fake(bt_navigator="inactive")
+    renew = fake.renew
+
+    def finds_it():
+        renew()
+        fake.states[CONTROLLER] = "active"
+    fake.renew = finds_it
+    assert fake.run(after=(CONTROLLER,)) and fake.renewed == 1
 
 
 def test_never_restarts_a_node_that_waits_for_no_other():

@@ -17,6 +17,11 @@ import time
 # How often a node may fail to activate, with every node it needs active, before
 # its process is restarted.
 ACTIVATE_TRIES = 2
+# A process gets this long to end after SIGTERM before SIGKILL.
+STOP_S = 10.0
+# After this many calls in a row to one node without an answer, we start over
+# with a new ROS node, in case ours never discovered that one.
+MISSES = 3
 
 
 def poll_from(text):
@@ -78,12 +83,19 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
     With stop, a node that fails to activate ACTIVATE_TRIES times although every
     node in after is active gets its process ended, and the launch starts a new
     one. The two processes haven't discovered each other over DDS then, and
-    trying again in the same process doesn't help: in CI run 51904292086
+    trying again in the same process doesn't help. In CI run 51904292086
     bt_navigator looked for the active controller's follow_path server 27 times
     in 300 s and never found it. A new process is discovered from scratch.
+    Each new process gets its own run, and we don't limit how often that
+    happens: a rover whose bt_navigator is down can't drive anyway, and each
+    restart is logged as an error.
+
+    calls.renew() replaces our own ROS node, for the same reason: a busy node
+    and one we never discovered both look like calls without an answer.
     """
     last_error = None
     failed = 0
+    misses = {}    # calls in a row without an answer, for each node
 
     def report(call, error):
         # Say why a call failed, once each time the call or its reason changes.
@@ -95,6 +107,10 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
     def get(name):
         state, error = calls.get(name)
         report(f"get_state of {name}", error)
+        misses[name] = misses.get(name, 0) + 1 if error else 0
+        if misses[name] >= MISSES:
+            calls.renew()
+            misses.clear()
         return state
 
     deadline = clock() + limit_s
@@ -132,9 +148,15 @@ def bring_up(calls, node, after=(), alive=None, stop=None, limit_s=120.0, poll_s
                 return True
             failed += state == "inactive"
             if stop and after and failed >= ACTIVATE_TRIES:
-                say(f"{node}: failed to activate {failed} times with every node it needs active, so its process is restarted")
+                print(f"{node} failed to activate {failed} times with every node it needs active, so its process is restarted",
+                      file=sys.stderr, flush=True)
                 stop()
-                failed = 0
+                end = clock() + STOP_S
+                while alive() and clock() < end:
+                    sleep(0.5)
+                if alive():
+                    stop()
+                return False
         sleep(poll_s)
     # A transition sent on the last pass can finish after the deadline.
     state = get(node)

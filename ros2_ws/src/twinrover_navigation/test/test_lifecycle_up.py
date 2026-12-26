@@ -68,6 +68,15 @@ def test_brings_a_node_up_that_starts_late_and_refuses_once(executor):
     assert f"{NAMESPACE}/late is active" in out
 
 
+def test_still_works_after_it_starts_over_with_a_new_node(executor):
+    # Three calls without an answer take about 18 s. Then it connects again.
+    process = start(f"{NAMESPACE}/later", str(os.getpid()))
+    time.sleep(20)
+    executor.add_node(Server("later"))
+    out, _ = process.communicate(timeout=60)
+    assert process.returncode == 0 and f"{NAMESPACE}/later is active" in out, out
+
+
 def test_activates_after_the_nodes_that_come_first(executor):
     first, second = Server("first"), Server("second")
     executor.add_node(second)
@@ -84,7 +93,8 @@ def test_activates_after_the_nodes_that_come_first(executor):
 
 def test_stops_quietly_when_the_launch_does(executor):
     process = start(f"{NAMESPACE}/nobody")
-    time.sleep(3)
+    # Its first line comes once it's connected. Ctrl-C while Python still loads rclpy prints a traceback.
+    assert "get_state of" in process.stdout.readline()
     process.send_signal(signal.SIGINT)
     out, _ = process.communicate(timeout=20)
     assert process.returncode == 0 and "Traceback" not in out, out
