@@ -227,7 +227,8 @@ class BaseBridge(Node):
         if level == battery.CRITICAL:
             self.get_logger().error(f"battery critical: {voltage:.2f} V, about {100 * msg.percentage:.0f}%. Only teleop and the RC sticks can drive until it's charged")
         elif level == battery.LOW:
-            self.get_logger().warning(f"battery low: {voltage:.2f} V, about {100 * msg.percentage:.0f}%")
+            self.get_logger().warning(f"battery low: {voltage:.2f} V, about {100 * msg.percentage:.0f}%"
+                                      + (". Only teleop and the RC sticks can drive until it's charged" if self.battery.lock.on else ""))
         elif level == battery.OK:
             self.get_logger().info(f"battery back above its low level: {voltage:.2f} V")
 

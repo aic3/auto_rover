@@ -5,7 +5,7 @@
 | What | How |
 | --- | --- |
 | **Starts on power-up** | `twinrover.service` runs bringup as your user, with the settings in `/etc/twinrover/twinrover.env`. It starts again 5 s after a crash |
-| **Fixed USB names** | udev rules name the ESP32 `/dev/twinrover-esp32` and the LD19's adapter `/dev/twinrover-lidar`, whatever order they're plugged in |
+| **Fixed USB names** | udev rules name the ESP32 `/dev/twinrover-esp32` and the lidar's adapter `/dev/twinrover-lidar`, whatever order they're plugged in |
 | **Clean shutdown** | A press on the Pi's power button shuts it down, which is Ubuntu Server's default. So does an empty battery, through `twinrover-poweroff.path` |
 | **Clock** | chrony follows the network's time, and the service waits up to 20 s for it at power-up. Commands from another machine are dropped if its clock is more than 0.1 s ahead or 0.3 s behind ([ADR 0007](../../docs/adr/0007-stamped-velocity-commands.md)) |
 
@@ -15,7 +15,7 @@ Build the workspace first ([ros2_ws/README.md](../../ros2_ws/README.md)). Then, 
 
 ```bash
 sudo deploy/pi/setup.sh
-sudo nano /etc/twinrover/twinrover.env    # the profile, and navigation:=true once the LD19 is fitted
+sudo nano /etc/twinrover/twinrover.env    # the profile, and navigation:=true once the lidar is fitted
 sudo reboot
 ```
 

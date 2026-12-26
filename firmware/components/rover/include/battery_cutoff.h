@@ -1,9 +1,10 @@
 // Stops the wheels when the pack is nearly empty, before its own protection
-// board cuts everything off at once or a cell gets damaged. The Pi only warns
-// about a low pack (twinrover_base), so this is what stops the rover. The
-// voltage sags under load, so it must stay below stop_v for hold_us, and a
-// stopped pack recovers a little, so it must come back above resume_v before
-// the wheels turn again. Pure C, so the host tests build it.
+// board cuts everything off at once or a cell gets damaged. On a low pack the
+// Pi locks Nav2 out and later shuts itself down (twinrover_base), but it lets
+// a person keep driving, so this is what stops the rover. The voltage sags
+// under load, so it must stay below stop_v for hold_us, and a stopped pack
+// recovers a little, so it must come back above resume_v before the wheels
+// turn again. Pure C, so the host tests build it.
 #pragma once
 
 #include <stdbool.h>

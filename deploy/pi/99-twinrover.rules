@@ -1,5 +1,5 @@
 # Fixed names for the rover's USB devices, and access without root. See README.md.
 # The ESP32-S3's own USB port (USB Serial/JTAG), which carries the frames.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", SYMLINK+="twinrover-esp32", GROUP="dialout", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"
-# The LD19 kit's USB adapter, a CP2102. The kit isn't here yet, so check its IDs with lsusb.
+# The lidar's USB adapter. The LD19 kit and the RPLIDAR A1M8 both list a CP2102. Neither is tried yet, so check the IDs with lsusb.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="twinrover-lidar", GROUP="dialout", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"
