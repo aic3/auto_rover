@@ -28,7 +28,6 @@
 set -euo pipefail
 # shellcheck source=smoke_lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/smoke_lib.sh"
-need_fastdds_profile
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 course="${1:?usage: route_drive.sh COURSE OUT_DIR}"
@@ -74,6 +73,7 @@ finish() {
   exit "$status"
 }
 trap finish EXIT
+need_fastdds_profile
 
 # A course belongs to the gate whose folder holds it, such as
 # courses/iteration7/yard_s1.json. Course names are unique across gates.

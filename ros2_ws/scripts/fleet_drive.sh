@@ -40,7 +40,6 @@
 set -euo pipefail
 # shellcheck source=smoke_lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/smoke_lib.sh"
-need_fastdds_profile
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage="usage: fleet_drive.sh COURSE MAP OUT_DIR"
@@ -86,6 +85,7 @@ finish() {
   exit "$status"
 }
 trap finish EXIT
+need_fastdds_profile
 
 eval_share="$(ros2 pkg prefix twinrover_eval)/share/twinrover_eval"
 course_file="$(find "$eval_share/courses" -mindepth 2 -maxdepth 2 -name "$course.json" | head -n 1)"

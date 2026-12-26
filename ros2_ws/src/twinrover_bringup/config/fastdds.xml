@@ -7,8 +7,13 @@
   connects to it. If that answer gets lost, or comes before Fast DDS has noted
   who is waiting for it, it never asks again, and the two stay apart until one
   of the processes restarts. On a busy computer that left bt_navigator without
-  the controller, and the fleet drive in CI failed (issue 116). ROS 2 compares
-  types by name and hash, so it doesn't need the exchange, and we turn it off.
+  the controller, and the fleet drive in CI failed (issue 116). ROS 2 nodes are
+  built with their message types, so they don't need the exchange, and we turn
+  it off.
+
+  The price: Fast DDS then compares types by name only. If two workspaces were
+  built from different versions of one message, a node can read wrong values
+  without an error. Rebuild every workspace after a message changes.
 -->
 <dds xmlns="http://www.eprosima.com">
   <profiles>
