@@ -76,6 +76,11 @@ def test_the_shutdown_folder_belongs_to_the_rovers_user_and_old_logs_go(installe
     assert "RuntimeDirectory" not in service
 
 
+def test_an_empty_battery_does_not_wait_for_apt(installed):
+    text = (installed / "etc/systemd/system/twinrover-poweroff.service").read_text()
+    assert "\nExecStart=/usr/bin/systemctl poweroff --check-inhibitors=no\n" in text
+
+
 @pytest.mark.parametrize("name", ["my rover", "a&b", "50%"])
 def test_setup_refuses_a_path_systemd_would_misread(tmp_path, name):
     copy = tmp_path / name / "deploy" / "pi"

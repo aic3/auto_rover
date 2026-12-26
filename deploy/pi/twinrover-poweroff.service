@@ -3,4 +3,5 @@ Description=Shut down because TwinRover's battery is empty
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/systemctl poweroff
+# apt blocks a shutdown while it installs packages, but an empty pack won't wait.
+ExecStart=/usr/bin/systemctl poweroff --check-inhibitors=no

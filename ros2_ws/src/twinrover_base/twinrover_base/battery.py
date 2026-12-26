@@ -169,7 +169,7 @@ class Battery:
             "charge": math.nan,
             "capacity": math.nan,
             "design_capacity": self.model.capacity_ah,
-            "percentage": percent / 100.0 if math.isfinite(percent) else math.nan,
+            "percentage": percent / 100.0 if self.known and math.isfinite(percent) else math.nan,
             "power_supply_status": self.model.status(current),
             "power_supply_health": self.model.health(raw_cell, cell),
             "power_supply_technology": TECHNOLOGY_LION,
@@ -182,7 +182,8 @@ class Battery:
         change = self.levels.update(cell)
         self.lock.update(cell, self.levels.level)
         # The ESP32 lets the wheels turn again above cell_critical_v, so this ends there too.
-        if self.levels.level != CRITICAL:
+        # The level itself stays critical for HYSTERESIS_V more.
+        if cell > self.model.critical_v:
             self.empty = False
         elif cell < self.model.cutoff_v:
             self.empty = True
