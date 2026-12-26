@@ -1,0 +1,9 @@
+# Shuts the Pi down when base_bridge asks for it, so the ROS user needs no root rights.
+[Unit]
+Description=Watch for TwinRover's shutdown request
+
+[Path]
+PathExists=/run/twinrover/poweroff
+
+[Install]
+WantedBy=multi-user.target

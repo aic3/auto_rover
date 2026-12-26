@@ -60,6 +60,7 @@ ros2_ws/src/
   twinrover_interfaces/   Custom messages (only where no standard one fits)
 cad/                      Parametric CAD per part ID and revision        — from iteration 1
 firmware/                 ESP32-S3, one component per device             — from iteration 1
+deploy/pi/                Setup for the rover's Pi: start on power-up, shutdown, clock, USB names
 unity/                    Unity 6 project + reusable sim package         — from iteration 0
 training/                 ML-Agents configs, experiments, ONNX exports   — from iteration 5
 .github/                  CI (profile + URDF checks), PR and issue templates

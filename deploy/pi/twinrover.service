@@ -1,0 +1,25 @@
+# Starts bringup on power-up. setup.sh fills in @USER@ and @REPO@.
+[Unit]
+Description=TwinRover bringup
+# Not network-online.target: the rover has to start, and stop safely, with no Wi-Fi.
+Wants=twinrover-clock.service
+After=network.target twinrover-clock.service
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+SupplementaryGroups=dialout
+EnvironmentFile=/etc/twinrover/twinrover.env
+# ROS writes a log file for each node start. twinrover's tmpfiles.d file deletes old ones.
+LogsDirectory=twinrover
+Environment=ROS_LOG_DIR=/var/log/twinrover
+ExecStart=@REPO@/deploy/pi/start.sh
+# launch stops its nodes cleanly on SIGINT, and base_bridge then stops the wheels.
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=20
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

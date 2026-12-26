@@ -15,6 +15,7 @@ config/base.yaml.
 """
 
 import math
+import time
 
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
@@ -26,7 +27,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import BatteryState, Imu, JointState
 from std_msgs.msg import Bool, String
 
-from twinrover_base import battery, drive, health, imu, link, odometry, protocol
+from twinrover_base import battery, drive, health, imu, link, odometry, protocol, shutdown
 from twinrover_description.profile import launch_profile
 
 # At most one of each warning per this many seconds.
@@ -43,9 +44,12 @@ class BaseBridge(Node):
         self.link_timeout_s = float(value("link_timeout_s", 1.0))
         self.steer = drive.SkidSteer.from_profile(profile)
         self.battery = battery.Battery(battery.BatteryModel.from_profile(profile), float(value("battery_filter_s", 10.0)))
-        self.link = link.open_link(self.transport, value("device", link.DEFAULT_DEVICE), int(value("baud", link.DEFAULT_BAUD)),
+        self.link = link.open_link(self.transport, value("device", ""), int(value("baud", link.DEFAULT_BAUD)),
                                    int(value("port", link.DEFAULT_PORT)), hold_s=self.link_timeout_s)
         self.base = link.Base()
+        self.shutdown_file = value("shutdown_file", "")
+        self.shutdown = shutdown.ShutdownTimer(float(value("shutdown_critical_s", 300.0)), float(value("shutdown_empty_s", 30.0)))
+        self.shutdown_asked = False
         self.odometry = odometry.WheelOdometry.from_profile(profile)
         self.imu_spec = imu.ImuSpec.from_profile(profile)
         self.joints = self.create_publisher(JointState, "joint_states", 10)
@@ -127,6 +131,8 @@ class BaseBridge(Node):
                 self.publish_firmware(event[1])
             elif event[0] == "health":
                 self.publish_health(health.statuses(*event[1:]))
+                if event[1] == protocol.LOW_BATTERY:
+                    self.battery.wheels_stopped()
             elif event[0] == "rc":
                 self.publish_sticks(stamp, *event[1:])
         self.watch(now_s)
@@ -157,6 +163,19 @@ class BaseBridge(Node):
                 elif before is not None and before[0] != health.OK:
                     log.info(f"{name}: {message}")
         self.diagnostics.publish(msg)
+
+    def check_shutdown(self, now_s):
+        # No reading, or one near 0 V, isn't an empty pack: the Pi may run on bench power with the pack switched off.
+        if not self.battery.known:
+            return
+        critical = self.battery.levels.level == battery.CRITICAL
+        if not self.shutdown.update(now_s, critical, self.battery.empty) or self.shutdown_asked or not self.shutdown_file:
+            return
+        self.shutdown_asked = True
+        if shutdown.request(self.shutdown_file):
+            self.get_logger().error("the battery is empty: shutting the Pi down. Switch the rover off and charge it")
+        else:
+            self.get_logger().error(f"the battery is empty, and there's nothing to ask for a shutdown at {self.shutdown_file}")
 
     def publish_sticks(self, stamp, on, forward, turn):
         # Through twist_mux, ahead of every other source, and the collision monitor, not straight to the wheels.
@@ -209,6 +228,7 @@ class BaseBridge(Node):
         self.battery_pub.publish(msg)
         # twist_mux's battery lock: Nav2 stops until the pack is charged, and a person can still drive the rover home.
         self.battery_lock.publish(Bool(data=self.battery.lock.on))
+        self.check_shutdown(time.monotonic())
         if level == battery.CRITICAL:
             self.get_logger().error(f"battery critical: {voltage:.2f} V, about {100 * msg.percentage:.0f}%. Only teleop and the RC sticks can drive until it's charged")
         elif level == battery.LOW:

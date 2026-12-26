@@ -10,7 +10,7 @@ import time
 import pytest
 import yaml
 
-from twinrover_base import battery, drive, fake_esp32, health, imu, link, odometry, protocol
+from twinrover_base import battery, drive, fake_esp32, health, imu, link, odometry, protocol, shutdown
 
 PACKAGE = pathlib.Path(__file__).resolve().parent.parent
 SRC = PACKAGE.parent
@@ -654,7 +654,7 @@ def test_the_config_names_the_node_for_any_namespace_and_a_known_transport():
     config = yaml.safe_load((PACKAGE / "config" / "base.yaml").read_text(encoding="utf-8"))
     params = config["/**/base_bridge"]["ros__parameters"]
     assert params["transport"] in link.TRANSPORTS
-    assert (params["device"], params["baud"], params["port"]) == (link.DEFAULT_DEVICE, link.DEFAULT_BAUD, link.DEFAULT_PORT)
+    assert (params["device"], params["baud"], params["port"]) == ("", link.DEFAULT_BAUD, link.DEFAULT_PORT)
     assert params["cmd_max_age_s"] == drive.DEFAULT_MAX_AGE_S
 
 
@@ -663,3 +663,82 @@ def test_the_bridge_reads_every_parameter_in_the_config():
     script = (PACKAGE / "scripts" / "base_bridge").read_text(encoding="utf-8")
     declared = set(re.findall(r'value\("(\w+)"', script))
     assert set(config["/**/base_bridge"]["ros__parameters"]) <= declared
+
+
+def test_the_fixed_device_name_wins_when_its_there(tmp_path, monkeypatch):
+    monkeypatch.setattr(link, "FIXED_DEVICE", str(tmp_path / "twinrover-esp32"))
+    assert link.find_device() == link.DEFAULT_DEVICE
+    (tmp_path / "twinrover-esp32").touch()
+    assert link.find_device() == str(tmp_path / "twinrover-esp32")
+    rules = (REPO / "deploy" / "pi" / "99-twinrover.rules").read_text(encoding="utf-8")
+    assert 'SYMLINK+="twinrover-esp32"' in rules
+
+
+# --- shutdown ---------------------------------------------------------------------
+
+def shutdown_after(pack, volts, start=0, timer=None, until=2000):
+    """The seconds until the timer asks for a shutdown, at 2 readings a second like the ESP32, or None."""
+    timer = timer or shutdown.ShutdownTimer(critical_s=300, empty_s=30)
+    for half in range(2 * start, 2 * until):
+        now = half / 2
+        pack.update(volts(now), -1.0, now)
+        if pack.known and timer.update(now, pack.levels.level == battery.CRITICAL, pack.empty):
+            return now
+    return None
+
+
+def test_a_critical_pack_shuts_down_after_5_minutes():
+    assert shutdown_after(battery.Battery(model(), tau_s=0.0), lambda t: 9.6) == 300
+
+
+def test_the_shutdown_starts_over_when_the_pack_recovers():
+    assert shutdown_after(battery.Battery(model(), tau_s=0.0), lambda t: 10.8 if t == 200 else 9.6) == 500.5
+
+
+def test_a_pack_too_empty_to_drive_shuts_down_sooner_also_with_the_e_stop_on():
+    # No HEALTH here: while the e-stop is on it names that, not the low voltage (PR 176 review, F4).
+    # The load comes off at 10 s and the pack recovers a little, as it does once the wheels stop.
+    assert shutdown_after(battery.Battery(model(), tau_s=0.0), lambda t: 8.9 if t < 10 else 9.4) == 30
+
+
+def test_a_pack_the_esp32_drives_on_again_gets_the_full_5_minutes():
+    # 10.0 V is above the firmware's 9.9 V, but still critical by our hysteresis (PR 176 review, F10).
+    assert shutdown_after(battery.Battery(model(), tau_s=0.0), lambda t: 8.9 if t < 10 else 10.0) == 300
+
+
+def test_the_esp32s_low_voltage_stop_counts_too():
+    pack = battery.Battery(model(), tau_s=0.0)
+    pack.update(9.6, -1.0, 0.0)
+    pack.wheels_stopped()
+    assert shutdown_after(pack, lambda t: 9.6) == 30
+
+
+@pytest.mark.parametrize("volts", [0.0, 0.8, 5.9, math.nan])
+def test_a_pi_on_bench_power_with_the_pack_off_stays_on(volts):
+    # The ESP32 and the INA219 run from USB then and read about 0 V (PR 176 review, F1).
+    pack = battery.Battery(model())
+    assert shutdown_after(pack, lambda t: volts) is None
+    pack.update(11.1, 0.0, 9998.0)   # a charge from before the pack was switched off doesn't stay
+    assert math.isnan(pack.update(volts, 0.0, 9998.5)[0]["percentage"])
+    assert not pack.lock.on and not pack.update(volts, 0.0, 9999.0)[0]["present"]
+
+
+def test_the_lowest_believable_voltage_matches_the_firmwares():
+    header = (REPO / "firmware" / "boards" / "twinrover_v1_rA.h").read_text(encoding="utf-8")
+    assert float(re.search(r"#define BOARD_PACK_MIN_V +([0-9.]+)f", header).group(1)) == battery.MIN_CELL_V * model().cells
+
+
+def test_an_old_critical_reading_does_not_shut_down():
+    # The readings stop for 10 min, for example because the cable is out, and then come back (F3).
+    pack, timer = battery.Battery(model(), tau_s=0.0), shutdown.ShutdownTimer(critical_s=300, empty_s=30)
+    assert shutdown_after(pack, lambda t: 9.6, timer=timer, until=100) is None
+    assert shutdown_after(pack, lambda t: 9.6, timer=timer, start=700) == 1000
+
+
+def test_a_shutdown_is_only_asked_for_on_a_machine_set_up_for_it(tmp_path):
+    assert not shutdown.request(tmp_path / "missing" / "poweroff")
+    assert shutdown.request(tmp_path / "poweroff")
+    assert (tmp_path / "poweroff").exists()
+    assert not shutdown.request(tmp_path / "poweroff" / "not-a-folder")
+    path = yaml.safe_load((PACKAGE / "config" / "base.yaml").read_text())["/**/base_bridge"]["ros__parameters"]["shutdown_file"]
+    assert f"PathExists={path}\n" in (REPO / "deploy" / "pi" / "twinrover-poweroff.path").read_text(encoding="utf-8")
