@@ -93,7 +93,7 @@ Do these with the rover on a stand, wheels off the ground, before it drives.
 4. **Counts per turn.** Turn on `CONFIG_TWINROVER_LOG_WHEELS`, mark a wheel, and turn it 10 times by hand. Put a tenth of the count change in `BOARD_ENCODER_COUNTS_PER_REV` and in the profile's `drive.encoder_counts_per_wheel_rev`.
 5. **IMU and battery.** `imu/data` should show about +9.8 m/s² on z with the rover level, and `battery` the pack voltage within 0.1 V of a meter. Unplug each sensor's cable for a few seconds and plug it in again: `diagnostics` names it, and its topic comes back.
 6. **A blocked wheel.** Hold one wheel with a gloved hand at a slow command. All four should brake, try again twice, and then stay stopped until you stop the command. Do this once, briefly, because it runs the motor at its stall current.
-7. **Low voltage.** Run the rover from a bench supply at 11 V instead of the pack, with a slow command. Turn it down to 8.8 V: after 5 s the wheels stop and `diagnostics` says `battery nearly empty`, also after you stop the command. Back at 11 V, they turn again after 5 s.
+7. **Low voltage.** Run the rover from a bench supply at 11 V instead of the pack, with a slow command. Turn it down to 8.8 V: after 5 s the wheels stop and `diagnostics` says `battery nearly empty`, also after you stop the command. Back at 11 V, the message clears after 5 s. Start the command again, and they turn.
 
 ## Tests
 
