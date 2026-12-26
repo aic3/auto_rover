@@ -62,6 +62,24 @@ static void send_health(rover_t *rover, const uint8_t body[PROTO_HEALTH_SIZE], i
     rover->next_health_us = now + rover->config.health_period_us;
 }
 
+// The sticks go to the Pi, which turns them into teleop commands. While the
+// wheels wait for the commands to stop, centered sticks count as letting go,
+// so we send nothing: a stream of zeros would keep the wheels waiting.
+static void send_rc(rover_t *rover, const rover_inputs_t *in, const rover_outputs_t *out)
+{
+    bool centered = in->rc_forward == 0.0f && in->rc_turn == 0.0f;
+    bool waiting = out->reason == SAFETY_WAIT_FOR_QUIET || out->gave_up;
+    bool turned_off = rover->rc_was_on && !in->rc_drive;
+    rover->rc_was_on = in->rc_drive;
+    if (!turned_off && (!in->rc_drive || in->now_us < rover->next_rc_us || (waiting && centered))) {
+        return;
+    }
+    uint8_t body[PROTO_RC_SIZE];
+    rover->send(PROTO_RC, body, proto_rc_body(body, in->rc_drive, in->rc_drive ? in->rc_forward : 0.0f,
+                                              in->rc_drive ? in->rc_turn : 0.0f), rover->context);
+    rover->next_rc_us = in->now_us + rover->config.rc_period_us;
+}
+
 void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
 {
     const rover_config_t *c = &rover->config;
@@ -153,6 +171,8 @@ void rover_tick(rover_t *rover, const rover_inputs_t *in, rover_outputs_t *out)
         rover->last_flags = flags;
         rover->next_status_us = now + c->status_period_us;
     }
+
+    send_rc(rover, in, out);
 
     unsigned stalls = 0;
     for (int i = 0; i < ROVER_WHEELS; i++) {

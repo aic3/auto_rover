@@ -49,6 +49,12 @@ class SkidSteer:
         g, d = profile["geometry"], profile["drive"]
         return cls(g["track"], g["wheel_radius"], d["max_speed"], d["max_yaw_rate"], d["max_wheel_speed"])
 
+    def from_sticks(self, forward, turn):
+        """(linear, angular) for the transmitter's sticks, each -1 to 1, or a stop if either isn't a number."""
+        if not (math.isfinite(forward) and math.isfinite(turn)):
+            return 0.0, 0.0
+        return max(-1.0, min(1.0, forward)) * self.max_speed, max(-1.0, min(1.0, turn)) * self.max_yaw_rate
+
     def to_wheels(self, linear, angular):
         """(left, right) rim speeds in m/s. A NaN or infinite part stops the rover.
 

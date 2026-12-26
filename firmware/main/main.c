@@ -82,6 +82,24 @@ static bool rc_e_stop(int64_t now_us)
 #endif
 }
 
+static crsf_sticks_t rc_sticks(int64_t now_us)
+{
+#if CONFIG_TWINROVER_RC_REQUIRED
+    return rc_receiver_sticks(now_us);
+#else
+    return (crsf_sticks_t){0};
+#endif
+}
+
+static bool bumper(int side)
+{
+#if CONFIG_TWINROVER_BUMPERS_FITTED
+    return bumper_pressed(side);
+#else
+    return false;   // an unwired pin reads high, which would be a press
+#endif
+}
+
 static void control_task(void *arg)
 {
     ESP_ERROR_CHECK(esp_task_wdt_add(NULL));
@@ -94,12 +112,16 @@ static void control_task(void *arg)
         rover_inputs_t in = {
             .now_us = esp_timer_get_time(),
             .e_stop_button = e_stop_pressed(),
-            .bumper = {bumper_pressed(0), bumper_pressed(1)},
+            .bumper = {bumper(0), bumper(1)},
             .battery_voltage = battery_voltage,
             .missing = missing_sensors,
             .sensor_restarts = sensor_restarts,
         };
         in.rc_stop = rc_e_stop(in.now_us);
+        crsf_sticks_t sticks = rc_sticks(in.now_us);
+        in.rc_drive = sticks.on;
+        in.rc_forward = sticks.forward;
+        in.rc_turn = sticks.turn;
         for (int i = 0; i < ROVER_WHEELS; i++) {
             in.counts[i] = encoder_count(i);
         }
@@ -231,8 +253,12 @@ void app_main(void)
     const int encoder_a[ENCODER_WHEELS] = BOARD_ENCODER_A;
     const int encoder_b[ENCODER_WHEELS] = BOARD_ENCODER_B;
     ESP_ERROR_CHECK(encoder_init(encoder_a, encoder_b));
+#if CONFIG_TWINROVER_BUMPERS_FITTED
     const int bumpers[2] = BOARD_BUMPER_PINS;
     ESP_ERROR_CHECK(bumper_init(bumpers, BOARD_BUMPER_PRESSED_LEVEL));
+#else
+    ESP_LOGW(TAG, "no bumpers (CONFIG_TWINROVER_BUMPERS_FITTED): they always read released");
+#endif
 #if CONFIG_TWINROVER_RC_REQUIRED
     const rc_receiver_config_t rc = {
         .uart = BOARD_RC_UART,
@@ -240,6 +266,14 @@ void app_main(void)
         .e_stop_channel = CONFIG_TWINROVER_RC_E_STOP_CHANNEL,
         .run_above_us = RC_RUN_ABOVE_US,
         .timeout_us = RC_TIMEOUT_US,
+        .sticks = {
+            .drive_channel = CONFIG_TWINROVER_RC_DRIVE_CHANNEL,
+            .forward_channel = CONFIG_TWINROVER_RC_FORWARD_CHANNEL,
+            .turn_channel = CONFIG_TWINROVER_RC_TURN_CHANNEL,
+            .on_above_us = RC_RUN_ABOVE_US,
+            .deadband = RC_STICK_DEADBAND,
+            .timeout_us = RC_TIMEOUT_US,
+        },
     };
     ESP_ERROR_CHECK(rc_receiver_start(&rc));
 #else

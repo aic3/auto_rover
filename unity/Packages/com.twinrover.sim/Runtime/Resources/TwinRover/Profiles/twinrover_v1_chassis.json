@@ -31,7 +31,7 @@
     "type": "skid_steer",
     "motors": 4,
     "encoder_counts_per_wheel_rev": null,
-    "max_speed": 0.6,
+    "max_speed": 0.4,
     "max_yaw_rate": 2.0,
     "max_wheel_speed": 0.65,
     "cmd_timeout_s": 0.5

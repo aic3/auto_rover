@@ -1,6 +1,6 @@
 # ROS 2 contract
 
-**Version 2.10.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
+**Version 2.11.** The topics, frames and units that the rover, the Unity sim and replays all share. Nav2, the policy and every tool depend only on this. Treat it like an API.
 
 ## Rules
 
@@ -31,12 +31,13 @@
 | `imu/data` | sensor_msgs/Imu | ESP32 (BNO085), published by `twinrover_base` | Unity IMU twin | 1.0. From 2.3 the orientation is required, because `tilt_guard` reads roll and pitch from it. Source named in 2.7 |
 | `wheel/odom` | nav_msgs/Odometry | ESP32 encoders, integrated by `twinrover_base` | Unity wheel joints | 1.0, source named in 2.7 |
 | `joint_states` | sensor_msgs/JointState | ESP32, published by `twinrover_base` ([ADR 0011](adr/0011-own-protocol-for-the-esp32-link.md)) | Unity | 1.0, source named in 2.6 |
-| `bumper` | std_msgs/Bool | ESP32, published by `twinrover_base` | Unity colliders | 1.0, source named in 2.7 |
+| `bumper` | std_msgs/Bool | ESP32, published by `twinrover_base`. While it's true, twist_mux's bumper lock blocks voice, Nav2 and the policy, not teleop | Unity colliders | 1.0, source named in 2.7, lock added in 2.11 |
 | `battery` | sensor_msgs/BatteryState | ESP32 (INA219), published by `twinrover_base`, which adds the charge from the profile's `power.battery` | Unity battery model | 1.0, source named in 2.6 |
 | `e_stop` | std_msgs/Bool | ESP32 (hardware + RC), published by `twinrover_base` | Unity console | 1.0, source named in 2.7 |
 | `firmware` | std_msgs/String | The ESP32 firmware's version, commit and board, from its `FIRMWARE` frame, published by `twinrover_base`. Latched (transient local), so a recording that starts later still gets it | None: the sim has no firmware | 2.8 |
 | `diagnostics` | diagnostic_msgs/DiagnosticArray | Why the wheels are stopped, stalled wheels and missing sensors, from the ESP32's `HEALTH` frame, published by `twinrover_base` at 1 Hz and on each change. Under the rover's namespace, not the global `/diagnostics` | None: the sim has no firmware | 2.10 |
-| `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/TwistStamped | Command sources | Same | 2.0 |
+| `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/TwistStamped | Command sources. `twinrover_base` publishes the RC transmitter's sticks on `cmd_vel/teleop` while its drive switch is on | Same, without the transmitter | 2.0, the sticks from 2.11 |
+| `battery_lock` | std_msgs/Bool | `twinrover_base`: true while the pack's smoothed cell voltage is under `cell_critical_v`. twist_mux's battery lock then blocks voice, Nav2 and the policy, not teleop | None: the sim's battery doesn't run down | 2.11 |
 | `cmd_vel_mux` | geometry_msgs/TwistStamped | twist_mux output | Same | 2.0 |
 | `tilt_lock` | std_msgs/Bool | `tilt_guard` from `imu/data`: true while the rover leans past its limit or the IMU is silent. twist_mux's tilt lock then blocks voice, Nav2 and the policy, not teleop | Same | 2.3 |
 | `cmd_vel` | geometry_msgs/TwistStamped | Collision monitor → `twinrover_base` → ESP32 | Collision monitor → Unity drive | 2.0, `twinrover_base` named in 2.6 |

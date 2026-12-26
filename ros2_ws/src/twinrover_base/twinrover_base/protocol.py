@@ -22,6 +22,7 @@ IMU = 0x03           # f32 quaternion x, y, z, w, then 3 x f32 angular velocity 
 STATUS = 0x04        # u8 flags, STATUS_* below
 FIRMWARE = 0x05      # u8 major, minor, patch, then 12 bytes commit and 16 bytes board, ASCII padded with zeros
 HEALTH = 0x06        # u8 reason (REASONS), u8 stalled wheels, u8 wheels that gave up, u8 missing sensors, u16 stalls, u16 sensor restarts
+RC = 0x07            # u8 on, f32 forward, f32 turn (-1 to 1, forward and left positive): the transmitter's sticks
 # Pi to ESP32.
 WHEEL_CMD = 0x81     # f32 left, f32 right wheel speed (rad/s, forward positive)
 
@@ -59,6 +60,7 @@ BODIES = {
     STATUS: struct.Struct("<B"),
     FIRMWARE: struct.Struct("<3B12s16s"),
     HEALTH: struct.Struct("<4B2H"),
+    RC: struct.Struct("<B2f"),
     WHEEL_CMD: struct.Struct("<2f"),
 }
 HEADER = struct.Struct("<BBH")

@@ -39,6 +39,7 @@ topics:
   - cmd_vel_mux
   - cmd_vel
   - tilt_lock
+  - battery_lock
   # State estimate, map and TF
   - odometry/filtered
   - map

@@ -60,6 +60,7 @@ int main(int argc, char **argv)
         sample("STATUS", PROTO_STATUS, 0, body, proto_status_body(body, PROTO_STATUS_BUMPER_LEFT | PROTO_STATUS_E_STOP_RC));
         sample("FIRMWARE", PROTO_FIRMWARE, 300, body, proto_firmware_body(body, 0, 1, 2, "1a2b3c4d+", "twinrover_v1_rA"));
         sample("HEALTH", PROTO_HEALTH, 12, body, proto_health_body(body, SAFETY_STALLED, 0x5, 0x4, PROTO_HEALTH_NO_BATTERY, 700, 3));
+        sample("RC", PROTO_RC, 13, body, proto_rc_body(body, true, 0.5f, -0.25f));
         return 0;
     }
     if (argc == 2 && strcmp(argv[1], "reasons") == 0) {

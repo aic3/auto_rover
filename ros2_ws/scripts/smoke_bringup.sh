@@ -146,6 +146,9 @@ checks=(
   # below sends. The value is checked below.
   "/$namespace/tilt_lock|publisher"
   "/$namespace/tilt_lock|subscriber"
+  # twist_mux's other locks.
+  "/$namespace/bumper|subscriber"
+  "/$namespace/battery_lock|subscriber"
 )
 if [ "$navigation" = true ]; then
   # The controller and planner servers' lifecycle services block while their
@@ -186,6 +189,7 @@ if [ "$base" = true ]; then
     "/$namespace/e_stop|publisher"
     "/$namespace/firmware|publisher"
     "/$namespace/diagnostics|publisher"
+    "/$namespace/battery_lock|publisher"
     "/$namespace/cmd_vel|subscriber"
   )
 fi
@@ -360,6 +364,17 @@ for node in ekf_filter_node collision_monitor; do
 done
 sleep 3
 wait_for "/$namespace/ekf_filter_node|active" "/$namespace/collision_monitor|active" || report
+# twist_mux and robot_state_publisher have no lifecycle, so look for their topics.
+for process in lib/twist_mux/twist_mux robot_state_publisher; do
+  if ! pkill -KILL -f "$process.*__ns:=/$namespace( |\$)"; then
+    echo "FAIL  $profile: no $process process to kill" >&2
+    ps -eo args >&2
+    exit 1
+  fi
+done
+sleep 4
+wait_for "/$namespace/cmd_vel/nav|subscriber" "/$namespace/cmd_vel_mux|publisher" "/$namespace/robot_description|publisher" || report
+echo "ok  $profile: twist_mux and robot_state_publisher came back after a crash"
 echo "ok  $profile: the EKF and the collision monitor came back $((SECONDS - killed)) s after a crash"
 # In CI gdb has now started the EKF twice, before and after the kill.
 if ! gdb_check; then

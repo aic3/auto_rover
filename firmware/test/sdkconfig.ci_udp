@@ -1,4 +1,4 @@
-# CI's second firmware build: the Wi-Fi link and no RC e-stop, so every
+# CI's second firmware build: the Wi-Fi link no RC e-stop and bumpers fitted, so every
 # branch of main.c compiles. Not for a rover: the network is made up.
 CONFIG_TWINROVER_LINK_UDP=y
 CONFIG_TWINROVER_WIFI_SSID="ci-network"
@@ -6,3 +6,4 @@ CONFIG_TWINROVER_WIFI_PASSWORD="ci-password"
 CONFIG_TWINROVER_PI_ADDRESS="192.168.1.50"
 CONFIG_TWINROVER_RC_REQUIRED=n
 CONFIG_TWINROVER_LOG_WHEELS=y
+CONFIG_TWINROVER_BUMPERS_FITTED=y

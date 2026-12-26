@@ -2,7 +2,7 @@
 # device and port can also be set with base.launch.py's arguments.
 /**/base_bridge:
   ros__parameters:
-    transport: udp             # udp (Wi-Fi) or serial (USB)
+    transport: serial          # serial (USB, for a rover that drives) or udp (Wi-Fi, for the bench)
     device: /dev/ttyACM0       # serial: the ESP32-S3's USB port on the Pi
     baud: 921600               # serial
     port: 8888                 # udp: the Pi listens here and answers the ESP32's address

@@ -122,7 +122,7 @@ def test_a_restarted_sender_isnt_counted_as_lost_frames():
 def test_the_doc_lists_every_type_with_its_code():
     text = (REPO / "docs" / "base-protocol.md").read_text(encoding="utf-8")
     rows = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text.split("## STATUS flags")[0], flags=re.M))
-    assert rows == {f"0x{getattr(protocol, name):02X}": name for name in ("WHEEL_STATE", "BATTERY", "IMU", "STATUS", "FIRMWARE", "HEALTH", "WHEEL_CMD")}
+    assert rows == {f"0x{getattr(protocol, name):02X}": name for name in ("WHEEL_STATE", "BATTERY", "IMU", "STATUS", "FIRMWARE", "HEALTH", "RC", "WHEEL_CMD")}
     flags = dict(re.findall(r"^\| (0x[0-9A-F]{2}) \| `(\w+)` \|", text.split("## STATUS flags")[1], flags=re.M))
     assert flags == {f"0x{getattr(protocol, name):02X}": name for name in ("BUMPER_LEFT", "BUMPER_RIGHT", "E_STOP_BUTTON", "E_STOP_RC")}
     assert f"**Version {protocol.VERSION}.**" in text
@@ -231,6 +231,13 @@ def test_skid_steer_reads_the_profile():
 def test_skid_steer_refuses_a_bad_limit():
     with pytest.raises(ValueError, match="max_wheel_speed"):
         drive.SkidSteer(0.202, 0.05, 0.6, 2.0, 0.0)
+
+
+def test_the_sticks_scale_to_the_profiles_limits_and_a_bad_value_stops():
+    steer = drive.SkidSteer.from_profile(shipped_profile())
+    assert steer.from_sticks(1.0, -0.5) == pytest.approx((steer.max_speed, -0.5 * steer.max_yaw_rate))
+    assert steer.from_sticks(-7.0, 7.0) == pytest.approx((-steer.max_speed, steer.max_yaw_rate))
+    assert steer.from_sticks(math.nan, 0.5) == (0.0, 0.0)
 
 
 # --- battery ---------------------------------------------------------------------

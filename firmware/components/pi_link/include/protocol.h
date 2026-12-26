@@ -24,6 +24,7 @@
 #define PROTO_STATUS      0x04   // u8 flags, PROTO_STATUS_* below
 #define PROTO_FIRMWARE    0x05   // u8 major, minor, patch, 12 bytes commit, 16 bytes board, ASCII padded with 0
 #define PROTO_HEALTH      0x06   // u8 reason, u8 stalled wheels, u8 wheels that gave up, u8 missing sensors, u16 stalls, u16 sensor restarts
+#define PROTO_RC          0x07   // u8 on, f32 forward, f32 turn (-1 to 1, forward and left positive)
 // Pi to ESP32.
 #define PROTO_WHEEL_CMD   0x81   // f32 left, f32 right wheel speed (rad/s, forward positive)
 
@@ -52,6 +53,7 @@
 #define PROTO_STATUS_SIZE 1
 #define PROTO_FIRMWARE_SIZE 31
 #define PROTO_HEALTH_SIZE 8
+#define PROTO_RC_SIZE 9
 #define PROTO_FIRMWARE_COMMIT_LEN 12
 #define PROTO_FIRMWARE_BOARD_LEN 16
 #define PROTO_WHEEL_CMD_SIZE 8
@@ -98,6 +100,7 @@ size_t proto_firmware_body(uint8_t *out, uint8_t major, uint8_t minor, uint8_t p
 // reason is a safety_reason_t. stalled and gave_up have bit i set for wheel i, in WHEEL_STATE's order.
 size_t proto_health_body(uint8_t *out, uint8_t reason, uint8_t stalled, uint8_t gave_up, uint8_t missing, uint16_t stalls,
                          uint16_t sensor_restarts);
+size_t proto_rc_body(uint8_t *out, bool on, float forward, float turn);
 // False if the body isn't a WHEEL_CMD body.
 bool proto_wheel_cmd_parse(const uint8_t *body, size_t len, float *left, float *right);
 
