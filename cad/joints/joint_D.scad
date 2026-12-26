@@ -13,7 +13,7 @@
 SHAFT_D = 4.0;
 SHAFT_FLAT = 3.5;            // across the flat
 SHAFT_ENGAGE = 12;           // shaft length inside the hub boss
-BOSS_D = 16;                 // the hub's shaft boss, wide enough for a radial M3 insert beside the shaft
+BOSS_D = 18;                 // the hub's shaft boss, wide enough for the set screw's nut slot beside the shaft
 
 // Tire ring, in mm. The tread's outer radius is the profile's wheel_radius.
 TREAD_H = 3;                                // lug height above the tire's base
@@ -39,6 +39,17 @@ function key_w(i) = i == 0 ? INDEX_KEY_W : KEY_W;
 SET_SCREW_ANGLE = 30;
 SET_SCREW_Z = SIDE_DEPTH + SHAFT_ENGAGE / 2; // above the hub's face, 9
 ACCESS_D = 6;
+SET_SCREW_L = 8;             // M3 x 8 cup point
+
+// Captured M3 nuts, ISO 4032: 5.5 mm across the flats and 2.4 mm thick. Since
+// rC the hub has nut slots instead of heat-set inserts, so it needs no heat.
+// A nut slides into its slot with its flats against the slot's sides, so it
+// can't turn, and it stops on a corner, centered on its screw.
+NUT_SLOT_W = 5.5 + 0.3;
+NUT_SLOT_T = 2.4 + 0.3;
+NUT_CORNERS = NUT_SLOT_W / cos(30);
+SET_NUT_X = 3.4;             // the set screw's nut slot, its inner face from the shaft's axis
+FLAT_X = SHAFT_FLAT - SHAFT_D / 2;          // the shaft's flat from its axis, 1.5
 
 // The hub's rim and its side ring.
 RIM_R = TIRE_IN_R - latch_clearance / 2;    // the tire slides on with latch_clearance on the diameter
@@ -51,6 +62,8 @@ RING_SCREW_R = 37;                          // bosses inside the rim take the ri
 RING_SCREW_ANGLES = [90, 210, 330];         // clear of the set screw at SET_SCREW_ANGLE
 RING_BOSS_D = 9;
 RING_SCREW_HEAD = 1.65;                     // M3 button head. A 3 mm socket head would rub the tub wall (joint C)
+RING_SCREW_L = 8;
+RING_NUT_ROOF = 1.2;                        // plastic between a ring screw's nut and the rim's open end
 
 // Each ring screw boss must join the rim's inner wall without breaking
 // through its outer face, and its screw must land on the ring.
@@ -58,3 +71,17 @@ assert(RING_SCREW_R + RING_BOSS_D / 2 > RIM_R - RIM_WALL && RING_SCREW_R + RING_
        "the ring screw bosses don't join the rim");
 assert(RING_SCREW_R - (M3_CLEAR + hole_offset) / 2 > RING_IN_R && RING_SCREW_R + (M3_CLEAR + hole_offset) / 2 < RING_R,
        "the ring screws miss the side ring");
+
+// The set screw's nut: plastic on each side of it, and the screw long enough to
+// pass all the way through it while its tip bears on the shaft's flat. The
+// screw pushes the nut outward, so the wall outside the slot takes that load.
+assert(SET_NUT_X - FLAT_X >= 1.5, "less than 1.5 mm of plastic between the shaft's flat and the nut slot");
+assert(FLAT_X + SET_SCREW_L >= SET_NUT_X + NUT_SLOT_T, "the set screw doesn't reach through its nut");
+assert(BOSS_D / 2 - (SET_NUT_X + NUT_SLOT_T) >= 2.5, "less than 2.5 mm of plastic outside the set screw's nut");
+assert(sqrt(pow(BOSS_D / 2, 2) - pow(SET_NUT_X + NUT_SLOT_T, 2)) - NUT_SLOT_W / 2 >= 1.5,
+       "less than 1.5 mm of plastic beside the set screw's nut");
+// The ring screws' nuts: each screw passes through its nut, and the pocket
+// stays inside its boss and the rim.
+assert(RING_SCREW_L - SIDE_DEPTH >= RING_NUT_ROOF + NUT_SLOT_T, "the ring screws don't reach through their nuts");
+assert(RING_SCREW_R + NUT_CORNERS / 2 <= RIM_R - 1.2, "the ring nut pockets break through the rim");
+assert(RING_BOSS_D / 2 - NUT_SLOT_W / 2 >= 1.5, "less than 1.5 mm of plastic beside the ring nuts");
