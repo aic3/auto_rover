@@ -101,18 +101,22 @@ $fn = 32;
 module ring_in_place() {{ translate([0, 0, TIRE_W - SIDE_DEPTH]) side_ring(); }}
 module flipped_tire() {{ translate([0, 0, TIRE_W]) rotate([180, 0, 0]) tire(); }}
 // M3 nuts, 5.5 mm across the flats and 2.4 mm thick, where the hub holds them.
-module nut() {{ cylinder(d = 5.5 / cos(30), h = 2.4, $fn = 6); }}
+module nut() {{ cylinder(d = M3_NUT_AF / cos(30), h = M3_NUT_T, $fn = 6); }}
 module set_screw_nut() {{
     rotate(SET_SCREW_ANGLE) translate([SET_NUT_X + 0.15, 0, SET_SCREW_Z]) rotate([0, 90, 0]) nut();
 }}
 module ring_nuts() {{
     for (a = RING_SCREW_ANGLES) rotate(a)
-        translate([RING_SCREW_R, 0, TIRE_W - SIDE_DEPTH - RING_NUT_ROOF - 0.15 - 2.4]) nut();
+        translate([RING_SCREW_R, 0, TIRE_W - SIDE_DEPTH - RING_NUT_ROOF - 0.15 - M3_NUT_T]) nut();
 }}
-// The plastic outside the set screw's nut, which takes the screw's push.
+// The plastic outside the set screw's nut, which takes the screw's push: a
+// plate 2 mm thick, as wide and tall as the nut, less the screw's hole.
 module set_nut_backing() {{
-    rotate(SET_SCREW_ANGLE) translate([SET_NUT_X + NUT_SLOT_T + 0.2, 0, SET_SCREW_Z]) rotate([0, 90, 0])
-        difference() {{ cylinder(d = 5, h = 2); translate([0, 0, -1]) cylinder(d = 3.4, h = 4); }}
+    rotate(SET_SCREW_ANGLE) translate([SET_NUT_X + NUT_SLOT_T + 0.2, 0, SET_SCREW_Z])
+        difference() {{
+            translate([0, -NUT_SLOT_W / 2, -NUT_SLOT_W / 2]) cube([2, NUT_SLOT_W, NUT_SLOT_W]);
+            rotate([0, 90, 0]) translate([0, 0, -1]) cylinder(d = 3.4, h = 4);
+        }}
 }}
 // A set screw on the flat, and a ring screw down from the ring's top.
 module set_screw() {{

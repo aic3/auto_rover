@@ -20,10 +20,12 @@ openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rC_PLA.stl P05_hub.sc
 
 ## Assembly (rC)
 
+Keep the hub dish up, open end on top, until screws hold the nuts.
+
 1. Slide a nut into each of the three pockets inside the rim, near its open end. They open toward the hub's center, and each nut stops on a corner, centered on its screw hole.
 2. Drop the fourth nut into the slot in the top of the center boss, beside the shaft hole.
-3. From outside, through the 6 mm hole in the rim, thread the set screw two turns into that nut with a 1.5 mm hex key. That holds the nut while you handle the hub, and the screw's tip stays clear of the shaft hole.
-4. Put the tire on, then the side ring, and fasten the ring with the three button head screws into their nuts.
+3. Start the set screw by hand from inside the cup: hold it against the boss's outer face, in line with the hole, and turn it into the nut. Then turn it two more turns with a 1.5 mm hex key through the 6 mm hole in the rim. That holds the nut, and the screw's tip stays clear of the shaft hole.
+4. Put the tire on, then the side ring. Start each button head screw while a fingertip holds its nut in the pocket from inside, then tighten all three.
 5. Slide the wheel onto the shaft, flat toward the set screw, and tighten the set screw onto the flat through the tire's hole. Snug it, about a quarter turn after it touches. Don't crank it.
 6. Check the set screws after the first few drives, and again after a long run. PLA relaxes a little under steady pressure, so a set screw can lose some of its grip.
 
@@ -31,11 +33,11 @@ openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rC_PLA.stl P05_hub.sc
 
 Checked in the CAD for rC, with the shaft and motor numbers that are still from the seller's drawing.
 
-- **The set screw's nut can't pull out.** Tightening pushes the nut outward, against 2.5 mm of plastic between the slot and the boss's surface. An insert holds only by its grip in the plastic. The nut also can't turn, because its flats sit against the slot's sides. `joint_D.scad` asserts each of these walls, and `tools/test_parts.py` checks that the nut fits and has plastic behind it.
-- **The boss grows from 16 to 18 mm across** to give that 2.5 mm wall. The pod's front stays 1 mm from the boss's end, so nothing else moves.
-- **Layer direction.** The hub prints face down, so the set screw's push and the nut's load run along the layers, not across them. That's the strong direction for a print.
+- **The set screw's nut can't pull out.** Tightening pushes the nut outward, against the plastic between the slot and the boss's surface. An insert holds only by its grip in the plastic. The nut also can't turn, because its flats sit against the slot's sides. `joint_D.scad` asserts each of these walls, and `tools/test_parts.py` checks that the nut fits and has plastic behind it.
+- **The boss grows from 16 to 18 mm across** to give that wall, 2.4 mm at the slot's edges and 2.9 mm on the screw's axis. The pod's front stays 1 mm from the boss's end, so nothing else moves.
+- **Layer direction.** The hub prints face down, so the set screw's push runs along the layers, which is the strong direction. The wall behind the nut is the exception: it's held at its base, so a screw tightened too hard bends that base across the layers, and that's where it would crack. Hence "don't crank it" in step 5.
 - **The ring screws' nuts** pull toward the ring when you tighten them, so the 1.2 mm of plastic above each nut is squeezed between the nut and the ring, not pulled off.
-- **Drive torque.** The D-flat carries the motor's torque, and the set screw keeps the flat pressed against the shaft. The 130 RPM motor is rated at 1 kg·cm. Its stall torque isn't listed, but JGA25-370 motors of this kind usually stall at around 4 to 5 kg·cm, about 0.45 N·m. At stall that's about 15 MPa on the flat's 8.6 mm of contact, under PLA's roughly 50 MPa. That's fine for short stalls. A wheel held stalled for a long time could wear the flat, so the firmware's current limit matters.
+- **Drive torque.** The set screw carries most of the motor's torque. Its tip presses the shaft's flat, which jams the shaft against the far side of the bore, and the screw's tip and that friction stop the shaft turning. The bore's own flat helps only above and below the screw's 3 mm hole, which is wider than the 2.65 mm flat. The 130 RPM motor is rated at 1 kg·cm, and we haven't measured its stall torque. Motors of this kind often stall at around 4 to 5 kg·cm. If a wheel is held stalled, the pressure where the screw tip and the bore's flat edges meet the shaft can pass what PLA takes, and the bore wears. The firmware's stall check cuts a wheel's power after 0.5 s near full duty without the wheel following, and holds it off for 2 s (`WHEEL_STALL_S` and `WHEEL_FAULT_HOLD_S` in `firmware/boards/board_config.h`, both proposed). That keeps stalls short.
 - **The weak point is a loose set screw.** If it backs off, the shaft can rock and round out the flat. That's why step 6 says to check them. We don't use threadlocker, because many threadlockers crack PLA.
 
 ## Test fit
@@ -48,7 +50,7 @@ That print used PrusaSlicer's Generic PLA temperatures, 215 °C for the first la
 
 ## Not measured yet
 
-- The shaft is a placeholder: a 4 mm D-shaft, 3.5 mm across the flat, 12 mm into the boss (`SHAFT_*` in `joint_D.scad`). It's common on JGA25-370 gearmotors. The motors arrived on 2026-12-23, and a test fit on 2026-12-24 put one shaft about 9 mm past the pod's front, judged from a photo. It's not measured.
+- The shaft is a placeholder: a 4 mm D-shaft, 3.5 mm across the flat, 12 mm into the boss (`SHAFT_*` in `joint_D.scad`). It's common on JGA25-370 gearmotors. The motors arrived on 2026-12-23, and a test fit on 2026-12-24 put one shaft about 9 mm past the pod's front, judged from a photo. It's not measured. If the shaft goes only about 8.6 mm into the boss, as the seller's 12.1 mm shaft would, its tip ends near z = 6.4 mm from the hub's face, about 1 mm below the set screw's edge at 7.5 mm. Measure the shaft before printing rC. Moving the set screw up would also move the tire's access hole, so the tires would need reprinting too.
 - Since rB, the D-bore is drawn at the shaft's nominal size, 4.0 mm with a 3.5 mm flat, because `hole_offset` is 0.00 mm. The coupon only shows that an M3 screw passes, and a ground 4.0 mm shaft may not. If the shaft won't go in, trim the bore with a hobby knife or a small file, keeping the flat. A 4.0 mm drill would cut the flat away. Don't force the shaft, or the boss can split.
 - rC's nut slots are the nut's size plus 0.3 mm, as in the lid's nut pockets (joint J). Nobody has printed one yet. The slot fit, `latch_clearance`, is measured: 0.10 mm, from the snug fit in the `+10` slot of the 2026-12-06 coupon. The hole fit, `hole_offset`, is measured too: 0.00 mm, since an M3 screw fit the `0` hole of the same coupon.
 - Not weighed yet.

@@ -41,12 +41,12 @@ SET_SCREW_Z = SIDE_DEPTH + SHAFT_ENGAGE / 2; // above the hub's face, 9
 ACCESS_D = 6;
 SET_SCREW_L = 8;             // M3 x 8 cup point
 
-// Captured M3 nuts, ISO 4032: 5.5 mm across the flats and 2.4 mm thick. Since
-// rC the hub has nut slots instead of heat-set inserts, so it needs no heat.
-// A nut slides into its slot with its flats against the slot's sides, so it
-// can't turn, and it stops on a corner, centered on its screw.
-NUT_SLOT_W = 5.5 + 0.3;
-NUT_SLOT_T = 2.4 + 0.3;
+// Captured M3 nuts, from cad/lib/fits.scad. Since rC the hub has nut slots
+// instead of heat-set inserts, so it needs no heat. A nut slides into its slot
+// with its flats against the slot's sides, so it can't turn, and it stops on a
+// corner, centered on its screw.
+NUT_SLOT_W = M3_NUT_AF + NUT_CLEARANCE;
+NUT_SLOT_T = M3_NUT_T + NUT_CLEARANCE;
 NUT_CORNERS = NUT_SLOT_W / cos(30);
 SET_NUT_X = 3.4;             // the set screw's nut slot, its inner face from the shaft's axis
 FLAT_X = SHAFT_FLAT - SHAFT_D / 2;          // the shaft's flat from its axis, 1.5
@@ -77,7 +77,10 @@ assert(RING_SCREW_R - (M3_CLEAR + hole_offset) / 2 > RING_IN_R && RING_SCREW_R +
 // screw pushes the nut outward, so the wall outside the slot takes that load.
 assert(SET_NUT_X - FLAT_X >= 1.5, "less than 1.5 mm of plastic between the shaft's flat and the nut slot");
 assert(FLAT_X + SET_SCREW_L >= SET_NUT_X + NUT_SLOT_T, "the set screw doesn't reach through its nut");
-assert(BOSS_D / 2 - (SET_NUT_X + NUT_SLOT_T) >= 2.5, "less than 2.5 mm of plastic outside the set screw's nut");
+// The boss is round, so the wall is thinnest at the slot's edges: 2.4 mm there
+// and 2.9 mm on the screw's axis.
+assert(sqrt(pow(BOSS_D / 2, 2) - pow(NUT_SLOT_W / 2, 2)) - (SET_NUT_X + NUT_SLOT_T) >= 2.3,
+       "less than 2.3 mm of plastic outside the set screw's nut");
 assert(sqrt(pow(BOSS_D / 2, 2) - pow(SET_NUT_X + NUT_SLOT_T, 2)) - NUT_SLOT_W / 2 >= 1.5,
        "less than 1.5 mm of plastic beside the set screw's nut");
 // The ring screws' nuts: each screw passes through its nut, and the pocket

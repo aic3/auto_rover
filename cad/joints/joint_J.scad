@@ -23,8 +23,7 @@ GRID_SCREW_BELOW_MAX = 3;
 assert(GRID_SCREW_BELOW_MAX <= TUB_TOP_V - FLANGE_TOP_V - 1, "an add-on's screw could reach a pod's flange");
 GRID_EDGE = 8;               // no grid point closer than this to the lid's edge
 GRID_SCREW_CLEAR = 8;        // or to a lid screw's center
-NUT_AF = 5.5;                // M3 nut, ISO 4032: 5.5 mm across the flats, 2.4 mm thick
-NUT_POCKET_AF = NUT_AF + 0.3;
+NUT_POCKET_AF = M3_NUT_AF + NUT_CLEARANCE;   // the M3 nut from cad/lib/fits.scad
 NUT_POCKET_DEPTH = 2.6;
 
 // The cable slot, for the add-ons' and e-stop's cables into the tub: a stadium
