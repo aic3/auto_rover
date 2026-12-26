@@ -31,6 +31,7 @@ PIECES = {
     "P19_electronics_plate/src/P19_electronics_plate.scad": [None],
     "P24_service_panel/src/P24_service_panel.scad": ["panel", "gauge", "template"],
     "P25_pi_mount/src/P25_pi_mount.scad": [None],
+    "P26_wheel_press/src/P26_wheel_press.scad": ["stand", "pusher"],
 }
 CASES = [(source, piece) for source, pieces in PIECES.items() for piece in pieces]
 
@@ -157,6 +158,46 @@ def test_joint_d(name, tmp_path):
     is_empty = "Current top level object is empty" in result.stderr or volume(out) < 1.0
     assert is_empty == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
 
+
+# P26, the wheel press, against joint D. The tire's outboard face is at z = 0,
+# where the hub's flange sits. The stand is under it. Pushed out, the hub has
+# dropped 33 mm into the stand, and the pusher's open end is level with the
+# tire's outboard face.
+WHEEL_PRESS = """
+include <{root}/cad/params/twinrover_v1.scad>
+include <{root}/cad/lib/fits.scad>
+include <{root}/cad/joints/joint_D.scad>
+use <{root}/cad/parts/P05_hub/src/P05_hub.scad>
+use <{root}/cad/parts/P06_tire/src/P06_tire.scad>
+use <{root}/cad/parts/P26_wheel_press/src/P26_wheel_press.scad>
+$fn = 48;
+// 40 and 45 are P26's STAND_H and PUSHER_H, which `use` doesn't bring in.
+module stand_under(overlap) {{ translate([0, 0, -40 + overlap]) stand(); }}
+module hub_out() {{ translate([0, 0, -(SIDE_DEPTH + CENTER_W)]) hub(); }}
+module pusher_down() {{ translate([0, 0, 45]) mirror([0, 0, 1]) pusher(); }}
+{body}
+"""
+
+WHEEL_PRESS_PROBES = {
+    "the stand holds the tire's face": ("intersection() { stand_under(0.5); tire(); }", False),
+    "the hub drops through the stand": ("intersection() { stand_under(0); hub_out(); }", True),
+    "the pusher passes through the tire": ("intersection() { pusher_down(); tire(); }", True),
+    "the pusher presses on the hub's rim": ("intersection() { translate([0, 0, SIDE_DEPTH + CENTER_W - 0.5]) pusher_down(); hub(); }", False),
+}
+
+
+@needs_openscad
+@pytest.mark.parametrize("name", list(WHEEL_PRESS_PROBES))
+def test_wheel_press(name, tmp_path):
+    body, empty = WHEEL_PRESS_PROBES[name]
+    probe = tmp_path / "probe.scad"
+    probe.write_text(WHEEL_PRESS.format(root=ROOT, body=body))
+    result = subprocess.run(["openscad", "-o", str(tmp_path / "probe.stl"), str(probe)],
+                            capture_output=True, text=True, timeout=600)
+    assert "ERROR" not in result.stderr.replace("Current top level object is empty", ""), result.stderr
+    out = tmp_path / "probe.stl"
+    is_empty = "Current top level object is empty" in result.stderr or volume(out) < 1.0
+    assert is_empty == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
 
 P04_MEMBRANE = """
 include <{root}/cad/params/twinrover_v1.scad>

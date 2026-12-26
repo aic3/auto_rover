@@ -23,6 +23,7 @@ All notable changes, newest first. Group entries by iteration; note contract ver
 
 ### Iteration 1 — Rolling chassis
 
+- New workshop tool: **P26 wheel press, rA** (`cad/parts/P26_wheel_press/`), a stand and a pusher that push a P05 hub out of its P06 tire. The hub's flange is wider than the tire's bore, so the hub leaves toward the flange side, with the side ring off. The README says to press it in a vise or clamp, or tap it lightly, since PLA cracks under hard blows. New tests check that the stand holds the tire, the hub drops through it, and the pusher passes through the tire onto the rim.
 - **P24 service panel, rA, and P02 lid, rB,** drawn but not printed. The e-stop, the kill switch, the charging socket and the ESP32's USB cable now have a place, at the back of the lid. The switches hang through a new 34 × 86 mm window in the lid into the free bay behind the pack. P24's `template` piece marks the window on a printed lid rA, and its `gauge` piece tries the switches first.
 - **P25 Pi mount, rA,** drawn but not printed. The Pi 5 goes on top of the lid, ahead of the mast ([issue 164](https://github.com/aic3/auto_rover/issues/164)).
 - **P01 tub, rB, and P04 pod, rC,** drawn but not printed. Captive M3 nuts replace their 38 heat-set inserts, so new prints need no soldering iron. They fit the printed parts either way. `tools/test_parts.py` puts nuts in all three kinds of pocket.

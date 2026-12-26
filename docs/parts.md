@@ -4,7 +4,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 
 ## Rules
 
-- **IDs are permanent.** A new part takes the next free number (P26 is next). A retired part stays in the table, marked retired. Never reuse an ID.
+- **IDs are permanent.** A new part takes the next free number (P27 is next). A retired part stays in the table, marked retired. Never reuse an ID.
 - **Revisions are letters** (rA, rB). Bump the revision when fit or a joint changes, and note it in the CHANGELOG.
 - **Joints are interfaces.** Change both sides of a joint together; a new joint takes the next free letter (L is next).
 - **Material** listed is the target material. Until we switch, every part prints in PLA on the Prusa i3 MK3S, TPU parts included ([ADR 0009](adr/0009-pla-for-every-part-for-now.md)). The print note says what a PLA print of a TPU part does differently.
@@ -39,6 +39,7 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 | P23 | Light pipe | Translucent PETG | 1 | shell channel | rA | It 4 | Snap-in; replace if it yellows |
 | P24 | Service panel | ASA | 1 | J | rA | It 1 | Underside on the bed; no supports. Over the lid's service window: e-stop, kill switch, charging socket and cable slot. Print its `gauge` piece first and try the switches |
 | P25 | Raspberry Pi 5 mount | PETG | 1 | J | rA | It 2 | Underside on the bed; no supports. On top of the lid, ahead of the mast |
+| P26 | Wheel press, stand and pusher (workshop tool) | PLA | 1 | D | rA | It 1 | Stand on its foot, pusher on its cap; no supports. Pushes a P05 hub out of its P06 tire, toward the flange side, with the side ring off |
 
 ## Joints
 
