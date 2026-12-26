@@ -281,6 +281,39 @@ def test_the_captive_nuts_fit_and_cant_turn(part, nuts, turn, tmp_path):
     assert overlap > 1.0 if turn else overlap < 1.0
 
 
+# A thin disk in the membrane over each nut pocket that opens toward the bed.
+# Without the membrane the roof's first layer is a ring around the screw's hole,
+# printed in mid-air (PR 177 review, F3).
+NUT_MEMBRANES = """
+include <{root}/cad/params/twinrover_v1.scad>
+include <{root}/cad/lib/fits.scad>
+include <{root}/cad/joints/joint_C.scad>
+include <{root}/cad/joints/joint_A.scad>
+include <{root}/cad/joints/tub_floor.scad>
+use <{root}/cad/parts/P01_tub/src/P01_tub.scad>
+use <{root}/cad/parts/P04_motor_pod/src/P04_motor_pod.scad>
+use <{root}/cad/parts/P25_pi_mount/src/P25_pi_mount.scad>
+$fn = 32;
+module tub_body_disks() {{ for (s = FLOOR_SCREWS) translate([s[0], s[1], FLOOR_NUT_DEPTH + 0.05]) cylinder(d = 3, h = 0.2); }}
+module pod_disks() {{
+    for (s = FLANGE_SCREWS) translate([s[0], s[1], WALL_OUT_Z + TUB_WALL + FLANGE_NUT_ROOF - 0.25]) cylinder(d = 3, h = 0.2);
+}}
+module pi_mount_disks() {{ for (h = pi_holes()) translate([h[0], h[1], pi_nut_roof_z() + 0.05]) cylinder(d = 3, h = 0.2); }}
+intersection() {{ {part}(); {part}_disks(); }}
+"""
+
+
+@needs_openscad
+@pytest.mark.parametrize("part, pockets", [("tub_body", 12), ("pod", 4), ("pi_mount", 4)])
+def test_the_nut_pockets_facing_the_bed_have_a_membrane(part, pockets, tmp_path):
+    probe, out = tmp_path / "probe.scad", tmp_path / "probe.stl"
+    probe.write_text(NUT_MEMBRANES.format(root=ROOT, part=part))
+    result = subprocess.run(["openscad", "-o", str(out), str(probe)], capture_output=True, text=True, timeout=600)
+    assert "ERROR" not in result.stderr and "WARNING" not in result.stderr, result.stderr
+    # Each disk is 1.38 mm^3 with 32 sides.
+    assert volume(out) == pytest.approx(1.38 * pockets, rel=0.05)
+
+
 P19_FIRST_LAYERS = """use <{root}/cad/parts/P19_electronics_plate/src/P19_electronics_plate.scad>
 projection(cut = true) translate([0, 0, -0.6]) difference() {{
     plate();

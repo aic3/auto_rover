@@ -34,6 +34,12 @@ NUT_CLEARANCE = 0.3;
 NUT_POCKET_AF = M3_NUT_AF + NUT_CLEARANCE;
 NUT_POCKET_CORNERS = (NUT_POCKET_AF + hole_offset) / cos(30);
 
+// Where a nut's pocket opens toward the bed, the screw's hole starts this far
+// above the pocket's roof. The roof is then a plain bridge. A hole in its first
+// layer would leave a ring printed in mid-air, which gave strands in P04 rA.
+// Push the screw or a 3 mm drill through it after printing.
+NUT_ROOF_MEMBRANE = 0.3;
+
 // A hex pocket for a captive M3 nut, from z = 0 up, with two flats along x.
 module m3_nut_pocket(depth) {
     cylinder(d = NUT_POCKET_CORNERS, h = depth, $fn = 6);

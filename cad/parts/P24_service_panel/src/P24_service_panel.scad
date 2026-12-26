@@ -60,8 +60,9 @@ ROCKER_BEZEL = [31, 25];
 ROCKER_BODY = [28.5, 22.2, 38];
 ROCKER_PANEL = 2;
 
-// The cable slot, for the ESP32's USB cable and the socket's wires. A USB-A
-// plug, 12 x 4.5 mm, fits through.
+// The cable slot, for the ESP32's USB cable, the socket's wires and later the
+// Pi's supply. A USB-C plug's grip is at most 12.4 x 6.5 mm by the standard. A
+// USB-A plug's grip is too thick, so put a cable's other end through.
 SLOT_AT = [-63, -41];
 SLOT = [30, 8.5];
 
@@ -145,7 +146,7 @@ module panel() {
     }
 }
 
-// Boxes around the switches' bodies, for cad/assemblies/clash_check.scad.
+// Boxes around the switches' bodies, for cad/assemblies/switch_clash.scad.
 module switch_bodies() {
     for (b = [[ESTOP_AT, ESTOP_BODY], [ROCKER_AT, ROCKER_BODY]])
         translate([b[0][0] - b[1][0] / 2, b[0][1] - b[1][1] / 2, -b[1][2]]) cube(b[1]);
@@ -158,11 +159,21 @@ module gauge() {
     }
 }
 
+// An F, 18 mm tall, with its top toward the rover's front. It reads the right
+// way round only when the template does, because the window isn't centered
+// between the four holes (PR 177 review, F2).
+module letter_f() {
+    translate([-72, -60]) square([18, 3]);
+    translate([-57, -69]) square([3, 10]);
+    translate([-65, -66]) square([3, 7]);
+}
+
 // A frame the panel's size with the lid's window and the four screw holes.
 module template() {
     linear_extrude(1.2) difference() {
         outline();
         window2d();
+        letter_f();
         for (m = MOUNTS) translate(m) circle(d = M3_CLEAR + hole_offset);
     }
 }

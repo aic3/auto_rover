@@ -34,6 +34,9 @@ M25_NUT_AF = 5 + NUT_CLEARANCE;
 M25_NUT_T = 2;
 M25_SCREW_L = 10;
 M25_POCKET = 2.9;            // from the underside
+// For tools/test_parts.py, which checks the membranes.
+function pi_holes() = PI_HOLES;
+function pi_nut_roof_z() = M25_POCKET;
 // The screw goes from the board's top through its nut and must not touch the lid.
 assert(PI[2] + POST_H + PLATE_T >= M25_SCREW_L, "the Pi's screws reach the lid");
 assert(M25_SCREW_L - PI[2] >= POST_H + PLATE_T - M25_POCKET + M25_NUT_T, "the Pi's screws don't reach through their nuts");
@@ -71,7 +74,9 @@ module pi_mount() {
             for (h = PI_HOLES) translate([h[0], h[1], 0]) cylinder(d = POST_D, h = PLATE_T + POST_H);
         }
         for (h = PI_HOLES) translate([h[0], h[1], -1]) {
-            cylinder(d = M25_CLEAR + 0.2 + hole_offset, h = PLATE_T + POST_H + 2);
+            // The hole starts above a membrane over the nut's pocket (fits.scad).
+            translate([0, 0, 1 + M25_POCKET + NUT_ROOF_MEMBRANE])
+                cylinder(d = M25_CLEAR + 0.2 + hole_offset, h = PLATE_T + POST_H);
             cylinder(d = (M25_NUT_AF + hole_offset) / cos(30), h = M25_POCKET + 1, $fn = 6);
         }
         for (m = MOUNTS) translate([m[0], m[1], -1]) cylinder(d = M3_CLEAR + hole_offset, h = PLATE_T + 2);

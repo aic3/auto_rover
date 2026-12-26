@@ -23,7 +23,7 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | 0 Sim first | Tolerance coupons | Nothing; PC with Unity and ROS 2 | World, URDF, sensor twins, CI | about $30 filament |
 | 1 Rolling chassis | P01, P02, P04, P05, P18, P19, P24; P06 tires | ESP32-S3, 4 gearmotors + encoders, 2 drivers, IMU, 3S pack + charger, power board, RC receiver, e-stop | System ID; load into twins | about $333 |
-| 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $325, most of it the Pi 5 |
+| 2 Lidar autonomy | P09 mast, P25 | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $325, most of it the Pi 5 |
 | 3 Near-field safety | P12 bezels; P11 bumper | 2 × VL53L5CX, 2 microswitches | ToF twin tuned; Hybrid mode | about $50 |
 | 4 Voice, remote, shell | P07, P08, P14–P17, P21, P23 | Mic array, I2S amp + speaker, LED strip | Text-injected voice, spatial audio | about $55 |
 | 5 Learned policy | None | None | Domain randomization, training, held-out worlds | $0 |
@@ -39,7 +39,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 - Keep PLA rovers indoors and out of hot cars until iteration 7.
 - In iteration 1, log motor-pod temperature on a long run. If pods soften or creep, reprint P04 in PETG.
 - Motor pods carry load through ribs and slots, never clamp preload, because PLA creeps.
-- Heat-set inserts go in at a lower iron temperature than in ASA; test on the coupon.
+- New prints hold captive M3 nuts, so they need no soldering iron. Parts printed before 2026-12-26 take heat-set inserts, which go in at a lower iron temperature than in ASA. Test one on the coupon.
 - Tires and bumper print in PLA too for now, so one printer and one filament cover everything ([ADR 0009](adr/0009-pla-for-every-part-for-now.md)). TPU versions come later, and seals wait for iteration 7.
 - One CAD model, two materials: per-material tolerance offsets live in the profile.
 
@@ -69,6 +69,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 **Goal:** a drivable rover with trustworthy odometry and safety.
 
 - [x] CAD and print P01 tub, P02 lid, P04 pods, P05 hubs, P18–P19 and P06 tires, all in PLA. All printed on the owner's MK3S by 2026-12-21. Fitting the motors, boards and pack waits for parts
+- [ ] Print P24's `gauge` and `template`, try the switches, cut the lid's window, then print and fit the P24 service panel
 - [ ] Firmware: motor PID, encoders, IMU, RC receiver, e-stop, watchdog, and the Pi link from [docs/base-protocol.md](base-protocol.md) ([ADR 0011](adr/0011-own-protocol-for-the-esp32-link.md)). Written in `firmware/` and tested on the host, driving from the RC sticks included, not yet on an ESP32
 - [x] `twinrover_base` package: the ESP32 link over serial and UDP, joint_states, battery ([ADR 0011](adr/0011-own-protocol-for-the-esp32-link.md))
 - [x] Frame types for the IMU, bumper and e-stop, and `wheel/odom` from the wheel frames, published by `twinrover_base` ([docs/base-protocol.md](base-protocol.md)), so the firmware has a message for every sensor it reads in iteration 1
@@ -87,7 +88,7 @@ PLA is cheap, stiff, easy to print and fast to iterate indoors. Its limit is hea
 
 ## Iteration 2 — Lidar autonomy
 
-- [ ] Print P09 mast; fit Pi 5 and LD19; switch from `variants/chassis.yaml` to `twinrover_v1.yaml` so the collision monitor stops on obstacles
+- [ ] Print P09 mast and P25 Pi mount; fit Pi 5 and LD19; switch from `variants/chassis.yaml` to `twinrover_v1.yaml` so the collision monitor stops on obstacles
 - [ ] Lidar driver config, slam_toolbox, Nav2 (indoor overlay)
 - [ ] Check that the LD19 driver publishes 450 samples counterclockwise from `angle_min` -pi, as the Unity twin's `LidarScan` does. If it doesn't, change the twin to match and write the layout into the contract
 - [x] If CI shows `lifecycle_manager_navigation` losing a transition reply, as `lifecycle_manager_safety` did in run 47547347257, bring the Nav2 servers up with `lifecycle_up` too (it did in run 47577188645)

@@ -7,7 +7,7 @@ Everything you touch from outside is in one place at the back of the lid, so you
 - **E-stop.** The 22 mm XB2-BS542 button stands in a 22.5 mm hole. Its body hangs through the lid's service window into the free bay behind the pack, which is 47 mm deep. So the button stands only about 30 mm above the lid, below the lidar's scan. You press it straight down. A button on the rover's back would push a braked rover away before it latches.
 - **Kill switch.** The KCD4 rocker clips into a 28.5 × 22.2 mm cutout beside it.
 - **Charging socket.** One of the 5.5 × 2.1 mm screw-terminal sockets lies in a cradle and faces backward. A cable tie holds it, and two stops take the push of the plug.
-- **Cable slot.** 30 × 8.5 mm. The socket's wires go in, and the ESP32's USB cable comes out. Later the lidar's cable uses it too.
+- **Cable slot.** 30 × 8.5 mm. The socket's wires go in, and the ESP32's USB cable comes out. Later the lidar's cable and the Pi's 5 V supply use it too. A USB-C plug fits through, but a USB-A plug's grip doesn't, so put the cable's USB-C end through.
 
 ## Before you print the panel
 
@@ -21,7 +21,7 @@ We don't have the switches' real sizes: no datasheet we could read gives them. S
 Lid rB has the service window. The printed lid is rA, which has a 30 × 10 mm cable slot there instead, so you can cut the window yourself instead of printing a new lid for 11 h:
 
 1. Print **`template`**, a 1.2 mm frame. Take the lid off, with P19 off it.
-2. Lay the template on the lid's top, with its four small holes over the grid holes at x = -80 and -50 mm and y = -70 and 50 mm. The lid's cable slot then shows inside the window. Mark the window.
+2. Lay the template on the lid's top, with its four small holes over the grid holes at x = -80 and -50 mm and y = -70 and 50 mm. The template has an F cut into its long end. Turn the template until the F reads the right way round and its top points to the rover's front. The long end is then on the rover's right. Upside down the holes line up too, but the window is 2 mm off. The lid's cable slot shows inside the window. Mark the window.
 3. Cut along the line with a coping saw or a fine hobby saw, starting from the cable slot. Go slowly, because PLA melts and grabs a fast blade. The panel covers a rough edge.
 
 Then push M3 nuts into the lid's pockets under those four grid holes, and fasten the panel with four M3 × 8 screws.
@@ -34,7 +34,7 @@ Then push M3 nuts into the lid's pockets under those four grid holes, and fasten
 
 ## Wiring
 
-[firmware/README.md](../../../firmware/README.md) has the wiring. The charging socket goes on the pack's side of the kill switch, after the fuse, so the rover charges while it's switched off. That means the socket always carries the pack's voltage, up to 12.6 V. Its inner contact is recessed, but put a cap on it.
+[firmware/README.md](../../../firmware/README.md) has the wiring. The charging socket goes on the pack's side of the kill switch, after the fuse, so the rover charges while it's switched off. That means the socket always carries the pack's voltage, up to 12.6 V. Its inner contact is recessed, but put a cap on it. Cover its two screw terminals with heat shrink or tape once the wires are in, because a tool across them shorts the pack.
 
 ## Export
 
@@ -49,6 +49,7 @@ openscad --hardwarnings -D 'piece="template"' -o P24_template_rA_PLA.stl P24_ser
 
 - The switches' and the socket's sizes, as above.
 - Whether a 3 mm PLA panel feels stiff enough when you slap the button. It spans 34 mm between the window's edges.
+- The P07 shell will cover the panel in iteration 4. P17 takes over the e-stop, and the shell needs an opening for the rocker and the socket.
 - Not sliced or weighed yet.
 
 ## Revisions

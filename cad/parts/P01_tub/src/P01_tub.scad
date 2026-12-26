@@ -81,9 +81,10 @@ module tub_body() {
                 translate([-NUT_POCKET_CORNERS / 2, -(NUT_POCKET_AF + hole_offset) / 2, LID_SCREW_DEPTH - LID_NUT_ROOF - LID_NUT_SLOT_T])
                     cube([NUT_POCKET_CORNERS / 2 + LID_BOSS_D, NUT_POCKET_AF + hole_offset, LID_NUT_SLOT_T]);
         }
-        // The floor screws, and their nuts' pockets from the underside.
+        // The floor screws, and their nuts' pockets from the underside, with a membrane between.
         for (s = FLOOR_SCREWS) translate([s[0], s[1], -1]) {
-            cylinder(d = M3_CLEAR + hole_offset, h = TUB_FLOOR + FLOOR_BOSS_H + 2);
+            translate([0, 0, 1 + FLOOR_NUT_DEPTH + NUT_ROOF_MEMBRANE])
+                cylinder(d = M3_CLEAR + hole_offset, h = TUB_FLOOR + FLOOR_BOSS_H);
             m3_nut_pocket(FLOOR_NUT_DEPTH + 1);
         }
     }

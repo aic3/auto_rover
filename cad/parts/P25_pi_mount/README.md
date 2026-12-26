@@ -6,8 +6,9 @@ Holds the Raspberry Pi 5 with its Active Cooler on top of the lid, ahead of the 
 
 - **Pi.** Its long side goes across the rover, centered 48 mm ahead of the lid's center. It stands on four 6 mm posts. M2.5 × 10 screws go down through the board and the posts into M2.5 nuts in pockets in the plate's underside.
 - **Lid.** Four M3 × 8 screws at (30, ±50) and (50, ±50) mm go into nuts in the lid's grid pockets. They're outside the Pi's outline, so the mount comes off with the Pi on it.
+- **Power.** The 5 V buck hangs under the lid. Its USB-C cable comes up through P24's slot at the back and runs forward beside the mast to the Pi, about 30 cm. Use a cable rated for 5 A, 0.3 to 0.5 m long, with a USB-C plug on the Pi's end. We haven't tried the route.
 
-Fit the lid's four nuts before P19, since P19 covers their pockets. Push the M2.5 nuts in and screw the Pi on before you put the mount on the lid.
+Fit the lid's four nuts before P19, since P19 covers their pockets. Push the M2.5 nuts in, clear the thin skin above each one with a 2.5 mm drill, and screw the Pi on before you put the mount on the lid.
 
 With its 3 mm plate and 6 mm posts, the Pi's board sits 9 mm above the lid. The USB and Ethernet ports are the tallest part, about 17 mm above the board, so the top is about 28 mm above the lid. The P07 shell has 28 mm there (iteration 4), so check the real height before you print the shell.
 

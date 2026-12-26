@@ -81,9 +81,9 @@ module pod() {
             }
             translate([-50, -50, FRONT_Z - 2]) cube([100, 100, PLATE - MEMBRANE + 2]);
         }
-        // Joint C's screws, and their nuts' pockets in the flange's inner face.
+        // Joint C's screws, and their nuts' pockets in the flange's inner face, with a membrane between.
         for (s = FLANGE_SCREWS) translate([s[0], s[1], WALL_OUT_Z + TUB_WALL]) {
-            translate([0, 0, -0.01]) cylinder(d = M3_CLEAR + hole_offset, h = FLANGE_T + 1);
+            translate([0, 0, -0.01]) cylinder(d = M3_CLEAR + hole_offset, h = FLANGE_NUT_ROOF - NUT_ROOF_MEMBRANE + 0.01);
             translate([0, 0, FLANGE_NUT_ROOF]) m3_nut_pocket(FLANGE_T);
         }
     }

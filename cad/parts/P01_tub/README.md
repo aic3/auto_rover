@@ -5,7 +5,7 @@ Revision **rB**, in PLA ([ADR 0009](../../../docs/adr/0009-pla-for-every-part-fo
 An open box, 190 × 160 × 50 mm from the profile's `tub`, with 3 mm walls and a 3 mm floor. The underside is 40 mm above the ground, the profile's `ground_clearance`, and 10 mm below the axles.
 
 - **Pods (joint C).** Each side wall has two U-slots, 34.1 mm wide and open at the bottom, at the axles 70 mm ahead of and behind center. Each pod's neck sits in one. Four countersunk M3 holes around each slot take the screws into the pod's flange, with the heads flush on the outside, because the tire is only 3 mm away. Under each pod the floor has a notch, 41.9 mm wide and 40 mm deep, that the pod and motor go up through. The motor can hangs through it.
-- **Lid (joint A).** Ten bosses, Ø 9 mm and full height, stand against the walls' inner faces: three on each end wall, at y = 0 and ±30 mm, and two on each side wall, between the pods. Every boss stands on the floor, clear of the notches, so nothing needs supports. Each has a slot near its top, open to the inside, for an M3 nut. The lid's M3 × 12 screw pulls the nut up against 4 mm of plastic, and the slot keeps it from turning. The wall's 3 mm top is left clear for iteration 7's gasket.
+- **Lid (joint A).** Ten bosses, Ø 9 mm and full height, stand against the walls' inner faces: three on each end wall, at y = 0 and ±30 mm, and two on each side wall, between the pods. Every boss stands on the floor, clear of the notches, so nothing needs supports. Each has a slot near its top, open to the inside, for an M3 nut. The lid's M3 × 12 screw pulls the nut up against 4 mm of plastic, and the slot keeps it from turning. Put a drop of glue on each nut, because it can slide back out and you can't reach it once the lid is on. The wall's 3 mm top is left clear for iteration 7's gasket.
 - **Floor (P18).** Twelve bosses, Ø 8 mm and 5 mm tall, on a 40 × 30 mm grid between the notches. Each has a hex pocket in the tub's underside for an M3 nut, and the battery tray screws down with M3 × 10 countersunk screws. P18 uses the four at x = 0.
 
 | | |
@@ -13,7 +13,7 @@ An open box, 190 × 160 × 50 mm from the profile's `tub`, with 3 mm walls and a
 | Size | 190 × 160 × 50 mm, as printed |
 | Print | Open side up, floor on the bed. No supports. The top of each pod slot is a 17 mm radius arch, which prints as a short bridge. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
 | Slicer estimate | rA: 15 h 11 min and 181 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer |
-| Hardware | M3 nuts: 4 to 10 for the lid and 4 for the battery tray. No heat-set inserts. A drop of glue keeps the floor's nuts in while you fit the tray. The printed rA takes heat-set inserts in the same places, and M3 × 8 screws for the tray. It needs only 8 of them: 4 for the lid and 4 for the tray. The pods' 16 countersunk M3 × 8 screws are counted with P04 |
+| Hardware | M3 nuts: 4 to 10 for the lid and 4 for the battery tray. No heat-set inserts. A drop of glue keeps the nuts in. The floor's pockets have a 0.3 mm skin over them, so they print cleanly. Clear it with a 3 mm drill from above before you push the nuts in. The printed rA takes heat-set inserts in the same places, and M3 × 8 screws for the tray. It needs only 8 of them: 4 for the lid and 4 for the tray. The pods' 16 countersunk M3 × 8 screws are counted with P04 |
 
 ## Export
 
@@ -41,6 +41,7 @@ The e-stop, the kill switch, the charging socket and the cables go through the l
 
 ## Not measured yet
 
+- Nobody has printed a nut pocket yet. Print one floor boss with its pocket on its own before the 15 h tub.
 - The floor notches leave the tub open below the pods. That's fine indoors, but iteration 7's sealing needs a cover or a gasket there.
 - The 3 mm walls and floor aren't tested for stiffness. If the tub flexes when you lift the rover by it, the next revision adds ribs.
 - Not weighed yet.
