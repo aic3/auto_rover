@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "battery_cutoff.h"
 #include "board_config.h"
 #include "crsf.h"
 #include "debounce.h"
@@ -13,6 +14,7 @@
 #include "protocol.h"
 #include "rover.h"
 #include "safety.h"
+#include "sensor_watch.h"
 #include "shtp.h"
 #include "wheel_pid.h"
 #include "wheel_speed.h"
@@ -284,7 +286,7 @@ static void test_the_pid_brakes_at_zero_and_ramps_the_setpoint(void)
 {
     wheel_pid_config_t c = pid_config();
     wheel_pid_t pid;
-    wheel_pid_reset(&pid);
+    wheel_pid_init(&pid);
     bool brake = false;
     CHECK(wheel_pid_step(&pid, &c, 0.0f, 0.0f, 11.1f, 0.01f, &brake) == 0.0f && brake);
     float duty = wheel_pid_step(&pid, &c, 10.0f, 0.0f, 11.1f, 0.01f, &brake);
@@ -340,9 +342,7 @@ static void test_a_wheel_that_doesnt_follow_full_duty_is_braked_then_tried_again
 {
     wheel_pid_config_t c = pid_config();
     wheel_pid_t pid;
-    wheel_pid_reset(&pid);
-    pid.faults = 0;
-    pid.fault_s = 0.0f;
+    wheel_pid_init(&pid);
     bool brake = false;
     int ticks = 0;
     // A dead encoder: the wheel reads 0 however hard we drive it.
@@ -361,9 +361,7 @@ static void test_a_wheel_that_doesnt_follow_full_duty_is_braked_then_tried_again
     CHECK(!wheel_pid_faulted(&pid) && !brake);
     // A reversed encoder reads the wheel going backward: the same fault.
     wheel_pid_t reversed;
-    wheel_pid_reset(&reversed);
-    reversed.faults = 0;
-    reversed.fault_s = 0.0f;
+    wheel_pid_init(&reversed);
     for (int i = 0; i < 200; i++) {
         float duty = wheel_pid_step(&reversed, &c, 10.0f, -10.0f * fminf(1.0f, i / 50.0f), 11.1f, 0.01f, &brake);
         (void)duty;
@@ -371,13 +369,92 @@ static void test_a_wheel_that_doesnt_follow_full_duty_is_braked_then_tried_again
     CHECK(reversed.faults == 1);
     // A wheel that follows doesn't fault, even saturated.
     wheel_pid_t good;
-    wheel_pid_reset(&good);
-    good.faults = 0;
-    good.fault_s = 0.0f;
+    wheel_pid_init(&good);
     for (int i = 0; i < 500; i++) {
         wheel_pid_step(&good, &c, c.max_speed, 0.9f * good.setpoint, 8.0f, 0.01f, &brake);
     }
     CHECK(good.faults == 0);
+}
+
+static void drive(wheel_pid_t *pid, const wheel_pid_config_t *c, float seconds, float follow, bool *brake)
+{
+    for (int i = 0; i < (int)(seconds / 0.01f); i++) {
+        wheel_pid_step(pid, c, 10.0f, follow * pid->setpoint, 11.1f, 0.01f, brake);
+    }
+}
+
+static void test_a_wheel_gives_up_after_a_row_of_stalls_until_its_told_to_retry(void)
+{
+    wheel_pid_config_t c = pid_config();
+    wheel_pid_t pid;
+    wheel_pid_init(&pid);
+    bool brake = false;
+    // Each try takes about 0.6 s to stall and 2 s braked.
+    drive(&pid, &c, 60.0f, 0.0f, &brake);
+    CHECK(pid.gave_up && wheel_pid_faulted(&pid) && brake && pid.faults == c.max_stalls);
+    wheel_pid_retry(&pid);
+    drive(&pid, &c, 3.0f, 1.0f, &brake);
+    CHECK(!wheel_pid_faulted(&pid) && !brake && pid.faults == c.max_stalls);
+    // Stalls with driving in between aren't a row, so a rover that gets stuck now and then keeps going.
+    for (int i = 0; i < 5; i++) {
+        while (!wheel_pid_faulted(&pid)) {
+            drive(&pid, &c, 0.02f, 0.0f, &brake);
+        }
+        drive(&pid, &c, c.fault_hold_s + c.recovered_s + 1.0f, 1.0f, &brake);
+        CHECK(!pid.gave_up && pid.row == 0);
+    }
+}
+
+// --- battery cutoff and sensor restarts -------------------------------------
+
+static void test_the_battery_cutoff_waits_out_a_sag_and_holds_until_the_pack_recovers(void)
+{
+    battery_cutoff_config_t c = {.stop_v = 9.0f, .resume_v = 9.9f, .min_plausible_v = 6.0f, .hold_us = 5000000};
+    battery_cutoff_t b;
+    battery_cutoff_init(&b, &c);
+    int64_t s = 1000000;
+    CHECK(!battery_cutoff_update(&b, 8.5f, 0) && !battery_cutoff_update(&b, 8.5f, 4 * s));
+    CHECK(!battery_cutoff_update(&b, 9.2f, 5 * s));    // it was a sag
+    CHECK(!battery_cutoff_update(&b, 8.5f, 6 * s) && !battery_cutoff_update(&b, 8.5f, 10 * s));
+    CHECK(battery_cutoff_update(&b, 8.5f, 11 * s));
+    // At rest it comes back up to 9.5 V, which isn't enough, and a lost reading changes nothing.
+    CHECK(battery_cutoff_update(&b, 9.5f, 20 * s) && battery_cutoff_update(&b, 9.5f, 40 * s));
+    CHECK(battery_cutoff_update(&b, NAN, 41 * s));
+    CHECK(battery_cutoff_update(&b, 12.0f, 50 * s) && !battery_cutoff_update(&b, 12.0f, 55 * s));
+    // No reading, or 0 V because only USB powers the board, never stops the wheels.
+    CHECK(!battery_cutoff_update(&b, NAN, 60 * s) && !battery_cutoff_update(&b, NAN, 90 * s));
+    CHECK(!battery_cutoff_update(&b, 0.0f, 91 * s) && !battery_cutoff_update(&b, 0.0f, 120 * s));
+}
+
+static void test_a_sensor_that_fails_to_start_or_goes_quiet_is_started_again(void)
+{
+    sensor_watch_t w;
+    sensor_watch_init(&w, 500000, 2000000);
+    CHECK(sensor_watch_due(&w, 0) && !sensor_watch_healthy(&w));
+    sensor_watch_started(&w, 0, false);
+    CHECK(!sensor_watch_due(&w, 1999999) && sensor_watch_due(&w, 2000000));
+    sensor_watch_started(&w, 2000000, true);
+    CHECK(sensor_watch_restarts(&w) == 1 && !sensor_watch_healthy(&w));   // it hasn't said anything yet
+    sensor_watch_good(&w, 2100000);
+    CHECK(sensor_watch_healthy(&w) && !sensor_watch_due(&w, 2600000));
+    // The wire comes loose at 2.1 s, so it's started again at once, then every 2 s.
+    CHECK(sensor_watch_due(&w, 2600001) && !sensor_watch_healthy(&w));
+    sensor_watch_started(&w, 2600001, false);
+    CHECK(!sensor_watch_due(&w, 4600000) && sensor_watch_due(&w, 4600001));
+    sensor_watch_started(&w, 4600001, true);
+    sensor_watch_good(&w, 4700000);
+    CHECK(sensor_watch_healthy(&w) && sensor_watch_restarts(&w) == 3);
+}
+
+static void test_a_normal_power_up_doesnt_report_a_missing_sensor(void)
+{
+    sensor_watch_t w;
+    sensor_watch_init(&w, 500000, 2000000);
+    CHECK(sensor_watch_due(&w, 0));
+    sensor_watch_started(&w, 300000, true);
+    CHECK(sensor_watch_healthy(&w) && !sensor_watch_due(&w, 800000));
+    // It started but never said anything.
+    CHECK(sensor_watch_due(&w, 800001) && !sensor_watch_healthy(&w));
 }
 
 // --- encoders ---------------------------------------------------------------
@@ -567,6 +644,7 @@ static void test_debounce_waits_for_a_steady_level(void)
 typedef struct {
     int counts[256];
     uint8_t last_status;
+    uint8_t last_health[PROTO_HEALTH_SIZE];
 } sent_t;
 
 static void record(uint8_t type, const uint8_t *body, size_t len, void *context)
@@ -576,6 +654,9 @@ static void record(uint8_t type, const uint8_t *body, size_t len, void *context)
     CHECK((int)len == proto_body_size(type));
     if (type == PROTO_STATUS) {
         sent->last_status = body[0];
+    }
+    if (type == PROTO_HEALTH) {
+        memcpy(sent->last_health, body, len);
     }
 }
 
@@ -611,6 +692,7 @@ static void test_the_tick_sends_each_frame_at_its_rate(void)
     CHECK(sent.counts[PROTO_WHEEL_STATE] == 50);
     CHECK(sent.counts[PROTO_STATUS] == 20);
     CHECK(sent.counts[PROTO_FIRMWARE] == 1);
+    CHECK(sent.counts[PROTO_HEALTH] == 1);
     CHECK(out.reason == SAFETY_NO_COMMAND);
     for (int i = 0; i < ROVER_WHEELS; i++) {
         CHECK(out.brake[i] && out.duty[i] == 0.0f);
@@ -725,12 +807,76 @@ static void test_a_dead_encoder_shows_as_a_stalled_wheel(void)
             now += CONTROL_PERIOD_US;
         }
     }
-    CHECK(out.stalled == (1 << 2) && out.reason == SAFETY_DRIVE);
+    CHECK(out.stalled == (1 << 2) && out.reason == SAFETY_STALLED && !out.gave_up);
+    CHECK(sent.last_health[0] == SAFETY_STALLED && sent.last_health[1] == (1 << 2) && sent.last_health[4] == 1);
     // All four brake, so the rover doesn't drag the stalled wheel.
     for (int i = 0; i < ROVER_WHEELS; i++) {
         CHECK(out.brake[i] && out.duty[i] == 0.0f);
         NEAR(plant.speed[i], 0.0, 0.05);
     }
+}
+
+static void test_a_blocked_wheel_gives_up_and_drives_again_after_a_pause(void)
+{
+    rover_config_t config = test_config();
+    sent_t sent = {0};
+    rover_t rover;
+    rover_init(&rover, &config, record, &sent);
+    plant_t plant;
+    plant_init(&plant, 11.4f);
+    rover_inputs_t in = {.battery_voltage = 11.4f};
+    rover_outputs_t out;
+    int64_t now = 0;
+    float most_after_giving_up = 0.0f;
+    for (int i = 0; i < 1200; i++) {   // 60 s of commands with the front right wheel held
+        rover_command(&rover, 8.0f, 8.0f, now);
+        for (int t = 0; t < 5; t++) {
+            plant.speed[1] = 0.0f;
+            run(&rover, &plant, &in, &out, &now, 1);
+            if (out.gave_up) {
+                most_after_giving_up = fmaxf(most_after_giving_up, fabsf(out.duty[1]) + fabsf(plant.speed[0]));
+            }
+        }
+    }
+    CHECK(out.gave_up == (1 << 1) && out.reason == SAFETY_STALLED && rover.pid[1].faults == WHEEL_MAX_STALLS);
+    CHECK(sent.last_health[2] == (1 << 1) && most_after_giving_up < 8.5f);
+    NEAR(plant.speed[0], 0.0, 0.01);
+    // Someone frees the wheel and lets go of the controls for 0.5 s.
+    run(&rover, &plant, &in, &out, &now, 60);
+    CHECK(out.reason == SAFETY_STALE_COMMAND && !out.gave_up && sent.last_health[2] == 0);
+    for (int i = 0; i < 20; i++) {
+        rover_command(&rover, 8.0f, 8.0f, now);
+        run(&rover, &plant, &in, &out, &now, 5);
+    }
+    CHECK(out.reason == SAFETY_DRIVE);
+    NEAR(plant.speed[1], 8.0, 0.4);
+}
+
+static void test_an_empty_battery_stops_the_wheels_and_shows_in_health(void)
+{
+    rover_config_t config = test_config();
+    sent_t sent = {0};
+    rover_t rover;
+    rover_init(&rover, &config, record, &sent);
+    plant_t plant;
+    plant_init(&plant, 8.8f);
+    rover_inputs_t in = {.battery_voltage = 8.8f, .missing = PROTO_HEALTH_NO_IMU, .sensor_restarts = 258};
+    rover_outputs_t out;
+    int64_t now = 0;
+    for (int i = 0; i < 90; i++) {   // 4.5 s
+        rover_command(&rover, 4.0f, 4.0f, now);
+        run(&rover, &plant, &in, &out, &now, 5);
+    }
+    CHECK(out.reason == SAFETY_DRIVE);
+    int before = sent.counts[PROTO_HEALTH];
+    for (int i = 0; i < 20; i++) {
+        rover_command(&rover, 4.0f, 4.0f, now);
+        run(&rover, &plant, &in, &out, &now, 5);
+    }
+    CHECK(out.reason == SAFETY_LOW_BATTERY && out.brake[0]);
+    CHECK(sent.counts[PROTO_HEALTH] >= before + 1);
+    const uint8_t want[PROTO_HEALTH_SIZE] = {SAFETY_LOW_BATTERY, 0, 0, PROTO_HEALTH_NO_IMU, 0, 0, 2, 1};
+    CHECK(memcmp(sent.last_health, want, sizeof want) == 0);
 }
 
 static void test_a_command_that_isnt_finite_is_ignored(void)
@@ -764,6 +910,10 @@ int main(void)
     test_the_feedforward_follows_the_battery();
     test_the_integral_doesnt_wind_up_in_saturation();
     test_a_wheel_that_doesnt_follow_full_duty_is_braked_then_tried_again();
+    test_a_wheel_gives_up_after_a_row_of_stalls_until_its_told_to_retry();
+    test_the_battery_cutoff_waits_out_a_sag_and_holds_until_the_pack_recovers();
+    test_a_sensor_that_fails_to_start_or_goes_quiet_is_started_again();
+    test_a_normal_power_up_doesnt_report_a_missing_sensor();
     test_angle_wraps_and_speed_comes_from_counts();
     test_angle_keeps_its_precision_far_from_the_start();
     test_set_feature_has_the_sh2_layout();
@@ -776,6 +926,8 @@ int main(void)
     test_the_wheels_follow_the_command_then_stop_when_commands_stop();
     test_the_e_stop_button_brakes_within_a_tick();
     test_a_dead_encoder_shows_as_a_stalled_wheel();
+    test_a_blocked_wheel_gives_up_and_drives_again_after_a_pause();
+    test_an_empty_battery_stops_the_wheels_and_shows_in_health();
     test_a_command_that_isnt_finite_is_ignored();
     printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

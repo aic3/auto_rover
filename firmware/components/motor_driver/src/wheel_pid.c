@@ -11,22 +11,34 @@ static float clamp(float value, float limit)
 #define STALL_DUTY 0.9f
 #define STALL_FRACTION 0.25f
 
+void wheel_pid_init(wheel_pid_t *pid)
+{
+    *pid = (wheel_pid_t){0};
+}
+
 void wheel_pid_reset(wheel_pid_t *pid)
 {
     pid->setpoint = 0.0f;
     pid->integral = 0.0f;
     pid->stalled_s = 0.0f;
+    pid->following_s = 0.0f;
+}
+
+void wheel_pid_retry(wheel_pid_t *pid)
+{
+    pid->gave_up = false;
+    pid->row = 0;
 }
 
 bool wheel_pid_faulted(const wheel_pid_t *pid)
 {
-    return pid->fault_s > 0.0f;
+    return pid->fault_s > 0.0f || pid->gave_up;
 }
 
 float wheel_pid_step(wheel_pid_t *pid, const wheel_pid_config_t *config, float command, float measured,
                      float battery_voltage, float dt, bool *brake)
 {
-    if (pid->fault_s > 0.0f) {
+    if (wheel_pid_faulted(pid)) {
         pid->fault_s -= dt;
         if (pid->fault_s < 1e-4f) {   // float steps don't land on 0 exactly
             pid->fault_s = 0.0f;
@@ -74,6 +86,8 @@ float wheel_pid_step(wheel_pid_t *pid, const wheel_pid_config_t *config, float c
         pid->stalled_s += dt;
         if (pid->stalled_s >= config->stall_s) {
             pid->faults++;
+            pid->row++;
+            pid->gave_up = pid->row >= config->max_stalls;
             pid->fault_s = config->fault_hold_s;
             wheel_pid_reset(pid);
             *brake = true;
@@ -81,6 +95,14 @@ float wheel_pid_step(wheel_pid_t *pid, const wheel_pid_config_t *config, float c
         }
     } else {
         pid->stalled_s = 0.0f;
+    }
+    if (measured * pid->setpoint > STALL_FRACTION * pid->setpoint * pid->setpoint) {
+        pid->following_s += dt;
+        if (pid->following_s >= config->recovered_s) {
+            pid->row = 0;
+        }
+    } else {
+        pid->following_s = 0.0f;
     }
     return duty;
 }

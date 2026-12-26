@@ -4,8 +4,9 @@
     ros2 run twinrover_base base_bridge --ros-args -r __ns:=/rover_1 -p profile:=/path/to/twinrover_v1.yaml -p transport:=udp
 
 It reads the ESP32's frames over serial or UDP and publishes joint_states
-and wheel/odom from the wheels, battery, imu/data, bumper, e_stop and the
-firmware's version on firmware. It takes cmd_vel, drops stale commands by the ADR 0007 rule,
+and wheel/odom from the wheels, battery, imu/data, bumper, e_stop, the
+firmware's version on firmware, and why the wheels are stopped and which
+sensors are missing on diagnostics. It takes cmd_vel, drops stale commands by the ADR 0007 rule,
 turns the rest into left and right wheel speeds with the profile's limits,
 and sends them to the ESP32. The ESP32's own watchdog stops the motors when
 commands stop coming. base.launch.py starts it with the profile and
@@ -15,6 +16,7 @@ config/base.yaml.
 import math
 
 import rclpy
+from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import Quaternion, TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
@@ -23,7 +25,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import BatteryState, Imu, JointState
 from std_msgs.msg import Bool, String
 
-from twinrover_base import battery, drive, imu, link, odometry, protocol
+from twinrover_base import battery, drive, health, imu, link, odometry, protocol
 from twinrover_description.profile import launch_profile
 
 # At most one of each warning per this many seconds.
@@ -55,6 +57,8 @@ class BaseBridge(Node):
         # Latched, so a recording or a node that starts later still gets the version.
         self.firmware = self.create_publisher(String, "firmware", QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.firmware_text = None
+        self.diagnostics = self.create_publisher(DiagnosticArray, "diagnostics", 10)
+        self.health = {}   # each status's last (level, message), so a change is logged once
         self.create_subscription(TwistStamped, "cmd_vel", self.on_cmd, 10)
         self.create_timer(1.0 / float(value("poll_hz", 100.0)), self.poll)
         self.last_frame_s = None
@@ -117,6 +121,8 @@ class BaseBridge(Node):
                 self.e_stop.publish(Bool(data=event[2]))
             elif event[0] == "firmware":
                 self.publish_firmware(event[1])
+            elif event[0] == "health":
+                self.publish_health(health.statuses(*event[1:]))
         self.watch(now_s)
 
     def publish_firmware(self, text):
@@ -125,6 +131,26 @@ class BaseBridge(Node):
             self.firmware_text = text
             self.get_logger().info(f"ESP32 firmware {text}")
             self.firmware.publish(String(data=text))
+
+    def publish_health(self, statuses):
+        msg = DiagnosticArray()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        for level, name, message, values in statuses:
+            msg.status.append(DiagnosticStatus(
+                level=bytes([level]), name=f"{self.get_namespace().strip('/')}/base/{name}", message=message,
+                hardware_id="esp32", values=[KeyValue(key=k, value=str(v)) for k, v in values.items()]))
+            before = self.health.get(name)
+            if before != (level, message):
+                self.health[name] = (level, message)
+                log = self.get_logger()
+                # One call site per level: rclpy ties each to its severity.
+                if level == health.ERROR:
+                    log.error(f"{name}: {message}")
+                elif level == health.WARN:
+                    log.warning(f"{name}: {message}")
+                elif before is not None and before[0] != health.OK:
+                    log.info(f"{name}: {message}")
+        self.diagnostics.publish(msg)
 
     def publish_wheels(self, stamp, positions, velocities, now_s, lost):
         msg = JointState(name=list(protocol.WHEEL_JOINTS), position=positions, velocity=velocities)
@@ -177,6 +203,7 @@ class BaseBridge(Node):
         if since > self.link_timeout_s and not self.silent:
             self.silent = True
             self.get_logger().warning(f"no good frame from the ESP32 for {self.link_timeout_s} s")
+            self.publish_health(health.silent(self.link_timeout_s))
         elif since <= self.link_timeout_s and self.silent:
             self.silent = False
             self.get_logger().info("frames from the ESP32 again")

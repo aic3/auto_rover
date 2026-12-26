@@ -18,11 +18,18 @@
 #define WHEEL_STATE_PERIOD_US 20000         // 50 Hz
 #define STATUS_PERIOD_US 50000              // 20 Hz, the bumper's rate_hz
 #define FIRMWARE_PERIOD_US 5000000          // the version again every 5 s, for a Pi or recording that starts late
+#define HEALTH_PERIOD_US 1000000            // 1 Hz
 #define BATTERY_PERIOD_US 500000            // 2 Hz
 #define IMU_REPORT_PERIOD_US 10000          // 100 Hz, the IMU's rate_hz
 #define RC_TIMEOUT_US 250000                // no channels this long means the RC link is lost
 #define WHEEL_STALL_S 0.5f                  // near full duty this long without the wheel following is a stall, proposed
 #define WHEEL_FAULT_HOLD_S 2.0f             // a stalled wheel stays braked this long, then tries again, proposed
+#define WHEEL_MAX_STALLS 3                  // stalls in a row before the wheels stay braked until the commands stop, proposed
+#define WHEEL_RECOVERED_S 1.0f              // this long following its setpoint ends a row of stalls, proposed
+#define BATTERY_CUTOFF_HOLD_US 5000000      // the pack must stay under BOARD_PACK_CUTOFF_V this long, proposed
+#define IMU_SILENT_US 500000                // no IMU reading for this long: start it again. tilt_guard locks at the same age
+#define BATTERY_SILENT_US 2000000           // the same for the INA219, four readings
+#define SENSOR_RETRY_US 2000000             // between tries to start a sensor that doesn't answer
 
 static inline rover_config_t board_rover_config(const char *commit, const unsigned char version[3])
 {
@@ -42,11 +49,20 @@ static inline rover_config_t board_rover_config(const char *commit, const unsign
             .min_voltage = BOARD_PACK_MIN_V,
             .stall_s = WHEEL_STALL_S,
             .fault_hold_s = WHEEL_FAULT_HOLD_S,
+            .max_stalls = WHEEL_MAX_STALLS,
+            .recovered_s = WHEEL_RECOVERED_S,
+        },
+        .battery = {
+            .stop_v = BOARD_PACK_CUTOFF_V,
+            .resume_v = BOARD_PACK_RESUME_V,
+            .min_plausible_v = BOARD_PACK_MIN_V,
+            .hold_us = BATTERY_CUTOFF_HOLD_US,
         },
         .bumper_hold_us = BUMPER_HOLD_US,
         .wheel_state_period_us = WHEEL_STATE_PERIOD_US,
         .status_period_us = STATUS_PERIOD_US,
         .firmware_period_us = FIRMWARE_PERIOD_US,
+        .health_period_us = HEALTH_PERIOD_US,
         .version = {version[0], version[1], version[2]},
         .commit = commit,
         .board = BOARD_NAME,

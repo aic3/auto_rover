@@ -28,6 +28,11 @@ esp_err_t ina219_init(i2c_master_bus_handle_t bus, uint8_t address, float shunt_
         .scl_speed_hz = 400000,
     };
     ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(bus, &config, &device), "ina219", "add device");
+    return ESP_OK;
+}
+
+esp_err_t ina219_start(void)
+{
     const uint8_t write[3] = {INA219_REG_CONFIG, INA219_CONFIG >> 8, INA219_CONFIG & 0xFF};
     return i2c_master_transmit(device, write, sizeof write, TIMEOUT_MS);
 }

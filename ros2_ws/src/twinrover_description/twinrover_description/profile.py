@@ -207,11 +207,14 @@ def _check_battery(profile, errors):
             errors.append(f"power.battery.cell_curve volts must be above 0 and rise with each pair, got {volts}")
         if percents[0] != 0 or percents[-1] != 100 or any(b < a for a, b in zip(percents, percents[1:])):
             errors.append(f"power.battery.cell_curve percents must run from 0 to 100 and never fall, got {percents}")
-    for key in ("cell_low_v", "cell_critical_v"):
+    for key in ("cell_low_v", "cell_critical_v", "cell_cutoff_v"):
         _check_positive(battery, key, "power.battery", "volts", errors)
     low, critical = battery.get("cell_low_v"), battery.get("cell_critical_v")
     if _positive_finite(low) and _positive_finite(critical) and critical >= low:
         errors.append(f"power.battery.cell_critical_v ({critical} V) must be below cell_low_v ({low} V)")
+    cutoff = battery.get("cell_cutoff_v")
+    if _positive_finite(critical) and _positive_finite(cutoff) and cutoff >= critical:
+        errors.append(f"power.battery.cell_cutoff_v ({cutoff} V) must be below cell_critical_v ({critical} V)")
 
 
 def _check_positive(section, key, where, unit, errors):

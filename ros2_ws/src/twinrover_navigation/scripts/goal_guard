@@ -24,8 +24,9 @@ from rclpy.node import Node
 from std_msgs.msg import Bool
 
 PERIOD_S = 0.5
-# Longer than the ESP32's 1 s without commands (E_STOP_REARM_QUIET_US), with room for the last command to arrive.
-HOLD_S = 1.5
+# The last request can go out PERIOD_S before the hold ends. That must still be longer than the
+# ESP32's 1 s without commands (E_STOP_REARM_QUIET_US), with room for the last command to arrive.
+HOLD_S = 2.0
 
 
 class GoalGuard(Node):

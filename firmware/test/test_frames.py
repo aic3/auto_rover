@@ -32,10 +32,15 @@ def test_every_frame_the_esp32_sends_reads_on_the_pi(host_build):
     assert decoded["STATUS"] == (protocol.STATUS, 0, (protocol.BUMPER_LEFT | protocol.E_STOP_RC,))
     assert decoded["FIRMWARE"][:2] == (protocol.FIRMWARE, 300)
     assert protocol.firmware_text(decoded["FIRMWARE"][2]) == "0.1.2 (1a2b3c4d+) on twinrover_v1_rA"
+    assert decoded["HEALTH"] == (protocol.HEALTH, 12, (protocol.STALLED, 0x5, 0x4, protocol.NO_BATTERY, 700, 3))
     # And the same bytes as Python writes for the same values.
     assert bytes.fromhex(frames["BATTERY"]) == protocol.encode(protocol.BATTERY, 7, 11.5, -1.25)
     assert bytes.fromhex(frames["STATUS"]) == protocol.encode(protocol.STATUS, 0, 0x09)
     assert bytes.fromhex(frames["FIRMWARE"]) == protocol.encode(protocol.FIRMWARE, 300, 0, 1, 2, b"1a2b3c4d+", b"twinrover_v1_rA")
+
+
+def test_the_reasons_are_the_same_on_both_ends(host_build):
+    assert tuple(tool(host_build, "reasons").splitlines()) == protocol.REASONS
 
 
 @pytest.mark.parametrize("left, right, seq", [(0.0, 0.0, 0), (3.25, -3.25, 1), (13.0, 12.5, 65535), (-0.001, 1e-6, 4242)])

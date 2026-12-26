@@ -70,6 +70,8 @@ const char *safety_reason_name(safety_reason_t reason)
     case SAFETY_E_STOP_BUTTON: return "e-stop button";
     case SAFETY_E_STOP_RC: return "RC e-stop or RC link lost";
     case SAFETY_WAIT_FOR_QUIET: return "e-stop cleared, waiting for the wheel commands to stop";
+    case SAFETY_LOW_BATTERY: return "battery nearly empty";
+    case SAFETY_STALLED: return "a wheel stalled";
     }
     return "?";
 }

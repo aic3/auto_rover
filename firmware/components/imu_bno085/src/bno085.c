@@ -71,9 +71,14 @@ esp_err_t bno085_init(i2c_master_bus_handle_t bus, uint8_t address, uint32_t rep
         .scl_wait_us = 20000,   // the BNO085 stretches the clock while it prepares a packet
     };
     ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(bus, &config, &device), TAG, "add device");
+    return ESP_OK;
+}
+
+esp_err_t bno085_start(void)
+{
     uint8_t reset[8];
     ESP_RETURN_ON_ERROR(write_packet(reset, shtp_soft_reset(reset, channel_seq[SHTP_CHANNEL_EXECUTABLE]++)), TAG,
-                        "no BNO085 at 0x%02x", address);
+                        "no answer to a reset");
     // After a reset it sends its advertisement and a reset notice. Read them out.
     vTaskDelay(pdMS_TO_TICKS(300));
     for (int i = 0; i < 20 && read_packet() > 0; i++) {

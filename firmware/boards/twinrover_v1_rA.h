@@ -78,3 +78,5 @@
 #define BOARD_PID_STATIC_DUTY 0.05f
 #define BOARD_PACK_NOMINAL_V 11.1f          // 3S Li-ion
 #define BOARD_PACK_MIN_V 6.0f               // below this the reading is wrong, not the pack
+#define BOARD_PACK_CUTOFF_V 9.0f            // the wheels stop below this: the profile's cell_cutoff_v times cells
+#define BOARD_PACK_RESUME_V 9.9f            // and may turn again above this: its cell_critical_v times cells

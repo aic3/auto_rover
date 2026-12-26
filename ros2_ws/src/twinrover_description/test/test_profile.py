@@ -33,7 +33,7 @@ def minimal(**overrides):
         "mass": {"body": 2.6, "wheel": 0.15},
         "drive": {"max_speed": 0.6, "max_yaw_rate": 2.0, "max_wheel_speed": 0.65, "cmd_timeout_s": 0.5},
         "power": {"battery": {"cells": 3, "capacity_ah": 5.2, "cell_curve": [[3.0, 0], [3.7, 50], [4.2, 100]],
-                              "cell_low_v": 3.5, "cell_critical_v": 3.3}},
+                              "cell_low_v": 3.5, "cell_critical_v": 3.3, "cell_cutoff_v": 3.0}},
         "sensors": {
             "lidar": {"type": "lidar_2d", "parent": "base_link", "xyz": [0, 0, 0.1], "rpy": [0, 0, 0],
                       "params": {"range_min": 0.02, "range_max": 12.0}},
@@ -177,6 +177,9 @@ def test_enabled_sensors_skips_disabled_ones(tmp_path):
     (lambda d: d["power"]["battery"].update(cell_critical_v=-1), "power.battery.cell_critical_v must be a number of volts above 0"),
     (lambda d: d["power"]["battery"].update(cell_critical_v=3.5),
      r"power.battery.cell_critical_v \(3.5 V\) must be below cell_low_v \(3.5 V\)"),
+    (lambda d: d["power"]["battery"].pop("cell_cutoff_v"), "power.battery missing 'cell_cutoff_v'"),
+    (lambda d: d["power"]["battery"].update(cell_cutoff_v=3.3),
+     r"power.battery.cell_cutoff_v \(3.3 V\) must be below cell_critical_v \(3.3 V\)"),
     (lambda d: d["sensors"]["lidar"].pop("params"), "sensor 'lidar' params missing 'range_min'"),
     (lambda d: d["sensors"]["lidar"]["params"].pop("range_max"), "sensor 'lidar' params missing 'range_max'"),
     (lambda d: d["sensors"]["lidar"].update(params=12.0), "sensor 'lidar' params must be a mapping, got 12.0"),

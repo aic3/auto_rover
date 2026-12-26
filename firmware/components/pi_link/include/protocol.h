@@ -23,6 +23,7 @@
 #define PROTO_IMU         0x03   // f32 quaternion x, y, z, w, 3 x f32 angular velocity, 3 x f32 specific force
 #define PROTO_STATUS      0x04   // u8 flags, PROTO_STATUS_* below
 #define PROTO_FIRMWARE    0x05   // u8 major, minor, patch, 12 bytes commit, 16 bytes board, ASCII padded with 0
+#define PROTO_HEALTH      0x06   // u8 reason, u8 stalled wheels, u8 wheels that gave up, u8 missing sensors, u16 stalls, u16 sensor restarts
 // Pi to ESP32.
 #define PROTO_WHEEL_CMD   0x81   // f32 left, f32 right wheel speed (rad/s, forward positive)
 
@@ -31,6 +32,10 @@
 #define PROTO_STATUS_BUMPER_RIGHT  0x02
 #define PROTO_STATUS_E_STOP_BUTTON 0x04
 #define PROTO_STATUS_E_STOP_RC     0x08
+
+// HEALTH's missing sensors.
+#define PROTO_HEALTH_NO_IMU     0x01
+#define PROTO_HEALTH_NO_BATTERY 0x02   // the INA219, so no pack voltage
 
 #define PROTO_HEADER_SIZE 4
 #define PROTO_CRC_SIZE 2
@@ -46,6 +51,7 @@
 #define PROTO_IMU_SIZE 40
 #define PROTO_STATUS_SIZE 1
 #define PROTO_FIRMWARE_SIZE 31
+#define PROTO_HEALTH_SIZE 8
 #define PROTO_FIRMWARE_COMMIT_LEN 12
 #define PROTO_FIRMWARE_BOARD_LEN 16
 #define PROTO_WHEEL_CMD_SIZE 8
@@ -89,6 +95,9 @@ size_t proto_imu_body(uint8_t *out, const float quaternion_xyzw[4], const float 
 size_t proto_status_body(uint8_t *out, uint8_t flags);
 // commit and board are cut to their field and padded with zeros.
 size_t proto_firmware_body(uint8_t *out, uint8_t major, uint8_t minor, uint8_t patch, const char *commit, const char *board);
+// reason is a safety_reason_t. stalled and gave_up have bit i set for wheel i, in WHEEL_STATE's order.
+size_t proto_health_body(uint8_t *out, uint8_t reason, uint8_t stalled, uint8_t gave_up, uint8_t missing, uint16_t stalls,
+                         uint16_t sensor_restarts);
 // False if the body isn't a WHEEL_CMD body.
 bool proto_wheel_cmd_parse(const uint8_t *body, size_t len, float *left, float *right);
 
