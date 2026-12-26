@@ -171,16 +171,17 @@ use <{root}/cad/parts/P05_hub/src/P05_hub.scad>
 use <{root}/cad/parts/P06_tire/src/P06_tire.scad>
 use <{root}/cad/parts/P26_wheel_press/src/P26_wheel_press.scad>
 $fn = 48;
-// 40 and 45 are P26's STAND_H and PUSHER_H, which `use` doesn't bring in.
-module stand_under(overlap) {{ translate([0, 0, -40 + overlap]) stand(); }}
+module stand_under(overlap) {{ translate([0, 0, -stand_face_h() + overlap]) stand(); }}
 module hub_out() {{ translate([0, 0, -(SIDE_DEPTH + CENTER_W)]) hub(); }}
-module pusher_down() {{ translate([0, 0, 45]) mirror([0, 0, 1]) pusher(); }}
+module pusher_down() {{ translate([0, 0, pusher_h()]) mirror([0, 0, 1]) pusher(); }}
 {body}
 """
 
 WHEEL_PRESS_PROBES = {
     "the stand holds the tire's face": ("intersection() { stand_under(0.5); tire(); }", False),
     "the hub drops through the stand": ("intersection() { stand_under(0); hub_out(); }", True),
+    "a centered tire sits inside the stand's collar": ("intersection() { stand_under(0); tire(); }", True),
+    "the collar keeps the tire from sitting 1.5 mm off center": ("intersection() { stand_under(0); translate([1.5, 0, 0]) tire(); }", False),
     "the pusher passes through the tire": ("intersection() { pusher_down(); tire(); }", True),
     "the pusher presses on the hub's rim": ("intersection() { translate([0, 0, SIDE_DEPTH + CENTER_W - 0.5]) pusher_down(); hub(); }", False),
 }
