@@ -22,10 +22,10 @@ openscad --hardwarnings -D 'piece="pusher"' -o P26_pusher_rA_PLA.stl P26_wheel_p
 ## Use
 
 1. Take the wheel off the motor, and take off the side ring if it's fitted.
-2. Stand the stand on its foot, collar up.
+2. Stand the stand on its foot, collar up, on a flat board wider than 97 mm. The foot is an open tube, so a clamp's pad pressed straight on it would push up into the bore and onto the hub.
 3. Set the wheel in the collar, flange side down. The tread drops inside the collar, which centers it, and the tire's face sits on the stand's top flange. The hub's flange is then inside the stand's bore, touching nothing.
 4. Put the pusher on the hub's open end, cap up. Its wall sits on the rim's end.
-5. Press the pusher down slowly, and the hub slides out of the tire into the stand. A bar clamp or an F-clamp works best, from the cap to the stand's foot. The stack is about 125 mm tall at the start, so a bench vise needs jaws that open that far. The hub moves 33 mm.
+5. Press the pusher down slowly, and the hub slides out of the tire into the stand. A bar clamp or an F-clamp works best, from the cap to the board under the stand. The stack is about 118 mm tall at the start, plus the board, so a bench vise needs jaws that open that far. The hub moves 33 mm.
 6. If you use a mallet instead, lay a block of wood over the whole cap and tap the middle of the block lightly and evenly. PLA is brittle, and a hard blow can crack the tire's 5 mm ring or a lug. Several light taps work better than one hard one.
 
 `tools/test_parts.py` checks that the stand holds the tire's face, the collar centers the tire, the hub drops through the stand, the pusher passes through the tire, and the pusher reaches the hub's rim.
