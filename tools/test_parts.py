@@ -29,6 +29,8 @@ PIECES = {
     "P06_tire/src/P06_tire.scad": [None],
     "P18_battery_tray/src/P18_battery_tray.scad": [None],
     "P19_electronics_plate/src/P19_electronics_plate.scad": [None],
+    "P24_service_panel/src/P24_service_panel.scad": ["panel", "gauge", "template"],
+    "P25_pi_mount/src/P25_pi_mount.scad": [None],
 }
 CASES = [(source, piece) for source, pieces in PIECES.items() for piece in pieces]
 
@@ -226,6 +228,57 @@ def test_the_clash_check_sees_the_electronics_plate(tmp_path):
     # Lowered 9 mm, only the IMU board reaches the pack, so this also fails if
     # the clash check stops drawing the IMU.
     assert clash(tmp_path, plate_drop=9) > 100.0
+
+
+@needs_openscad
+@pytest.mark.parametrize("shift, clear", [(0, True), (5, False)])
+def test_the_service_panels_switches_fit_the_bay(shift, clear, tmp_path):
+    # 5 mm forward puts them into the lid and the battery tray.
+    out = tmp_path / "clash.stl"
+    result = subprocess.run(["openscad", "-D", "$fn=32", "-D", f"switch_shift={shift}", "-o", str(out),
+                             str(ROOT / "cad" / "assemblies" / "switch_clash.scad")],
+                            capture_output=True, text=True, timeout=600)
+    assert "Assertion" not in result.stderr, result.stderr
+    assert "ERROR" not in result.stderr.replace("Current top level object is empty", ""), result.stderr
+    overlap = 0.0 if "Current top level object is empty" in result.stderr else volume(out)
+    assert overlap < 1.0 if clear else overlap > 100.0
+
+
+# The M3 nuts that replace the heat-set inserts: each nut where its screw holds
+# it, tight against the roof of its pocket. The pocket must clear the nut, and a
+# nut turned by 30 degrees must hit the pocket's sides, so the flats hold it.
+NUTS = """
+include <{root}/cad/params/twinrover_v1.scad>
+include <{root}/cad/lib/fits.scad>
+include <{root}/cad/joints/joint_C.scad>
+include <{root}/cad/joints/joint_A.scad>
+include <{root}/cad/joints/tub_floor.scad>
+use <{root}/cad/parts/P01_tub/src/P01_tub.scad>
+use <{root}/cad/parts/P04_motor_pod/src/P04_motor_pod.scad>
+$fn = 32;
+module nut(turn) {{ rotate(turn) cylinder(d = M3_NUT_AF / cos(30), h = M3_NUT_T, $fn = 6); }}
+module lid_nuts(turn) {{
+    for (s = LID_SCREWS) translate([s[0], s[1], tub[2] - LID_NUT_ROOF - M3_NUT_T - 0.01])
+        rotate(abs(s[0]) > abs(s[1]) ? 0 : 90) nut(turn);
+}}
+module floor_nuts(turn) {{ for (s = FLOOR_SCREWS) translate([s[0], s[1], FLOOR_NUT_DEPTH - M3_NUT_T - 0.01]) nut(turn); }}
+module pod_nuts(turn) {{
+    for (s = FLANGE_SCREWS) translate([s[0], s[1], WALL_OUT_Z + TUB_WALL + FLANGE_NUT_ROOF + 0.01]) nut(turn);
+}}
+intersection() {{ {part}(); {nuts}({turn}); }}
+"""
+
+
+@needs_openscad
+@pytest.mark.parametrize("turn", [0, 30])
+@pytest.mark.parametrize("part, nuts", [("tub_body", "lid_nuts"), ("tub_body", "floor_nuts"), ("pod", "pod_nuts")])
+def test_the_captive_nuts_fit_and_cant_turn(part, nuts, turn, tmp_path):
+    probe, out = tmp_path / "probe.scad", tmp_path / "probe.stl"
+    probe.write_text(NUTS.format(root=ROOT, part=part, nuts=nuts, turn=turn))
+    result = subprocess.run(["openscad", "-o", str(out), str(probe)], capture_output=True, text=True, timeout=600)
+    assert "ERROR" not in result.stderr.replace("Current top level object is empty", ""), result.stderr
+    overlap = 0.0 if "Current top level object is empty" in result.stderr else volume(out)
+    assert overlap > 1.0 if turn else overlap < 1.0
 
 
 P19_FIRST_LAYERS = """use <{root}/cad/parts/P19_electronics_plate/src/P19_electronics_plate.scad>

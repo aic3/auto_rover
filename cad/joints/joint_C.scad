@@ -6,7 +6,8 @@
 // open at the bottom. The slot's sides carry the motor's torque, and its round
 // top carries the wheel's load, since the ground pushes the wheel up. A flange
 // inside the tub covers the slot, and four countersunk M3 screws go through the
-// wall from outside into heat-set inserts in the flange. The screws only clamp.
+// wall from outside into nuts in pockets in the flange's inner face. Pod rB has
+// heat-set inserts in the same places. The screws only clamp.
 // They carry a load only while you hold the rover up by its body.
 //
 // The pod goes in from below, with its motor fastened in it. The tub's floor
@@ -75,7 +76,11 @@ module flange_profile() {
 // The rear ones match.
 assert(wheelbase / 2 + (FLANGE_W + latch_clearance) / 2 <= tub[0] / 2 - TUB_WALL - 1, "the floor notch reaches the tub's end wall");
 assert(FLANGE_TOP_V < TUB_TOP_V - 2, "the flange is taller than the tub");
+// An M3 x 8 screw through the 3 mm wall goes 5 mm into the flange, so the nut's
+// far side may be at most that deep.
+FLANGE_NUT_ROOF = 2.6;       // plastic between the nut and the wall
+assert(FLANGE_NUT_ROOF + M3_NUT_T <= 8 - TUB_WALL, "joint C's screws don't reach through their nuts");
 for (s = FLANGE_SCREWS)
-    assert(abs(s[0]) + insert_bore / 2 + 1.5 <= FLANGE_W / 2 && s[1] + insert_bore / 2 + 1.5 <= FLANGE_TOP_V
-           && norm(s) > POD_R + insert_bore / 2 + 1,
+    assert(abs(s[0]) + NUT_POCKET_CORNERS / 2 + 1.5 <= FLANGE_W / 2 && s[1] + NUT_POCKET_AF / 2 + 1.5 <= FLANGE_TOP_V
+           && norm(s) > POD_R + NUT_POCKET_CORNERS / 2 + 1,
            str("flange screw ", s, " is too close to an edge or to the neck"));

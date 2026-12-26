@@ -82,7 +82,7 @@ The layout is set up so new rovers, sensors, parts and iterations slot in withou
 - [Design](docs/design.md): architecture, hardware, software, indoor/outdoor, fleet and voice, best practices, risks, sources
 - [Iteration plan](docs/iterations.md): what to print, buy and build in each iteration, with gates
 - [ROS 2 contract](docs/ros2-contract.md): the topics, frames and units shared by sim, rover and replay
-- [Printed parts and joints](docs/parts.md): P01–P23 and joints A–K
+- [Printed parts and joints](docs/parts.md): P01–P25 and joints A–K
 - [Bill of materials](docs/bom.md)
 - [Design boards](docs/design-boards/): general arrangement, exterior, exploded view, joints, print plan
 

@@ -31,6 +31,13 @@ M3_CLEAR = 3.0;      // drawn M3 clearance hole, before hole_offset
 M3_NUT_AF = 5.5;     // across the flats
 M3_NUT_T = 2.4;
 NUT_CLEARANCE = 0.3;
+NUT_POCKET_AF = M3_NUT_AF + NUT_CLEARANCE;
+NUT_POCKET_CORNERS = (NUT_POCKET_AF + hole_offset) / cos(30);
+
+// A hex pocket for a captive M3 nut, from z = 0 up, with two flats along x.
+module m3_nut_pocket(depth) {
+    cylinder(d = NUT_POCKET_CORNERS, h = depth, $fn = 6);
+}
 
 // A hole for an M3 countersunk screw (ISO 10642, 90 degrees, head 6 mm across),
 // with the face at z = 0 and the hole going up through `depth` of material.

@@ -22,7 +22,7 @@ cad/
 
 ## Rules that keep it maintainable
 
-- **Part IDs are permanent.** `P01`–`P23` are assigned in [docs/parts.md](../docs/parts.md). A new part takes the next free number; a retired part keeps its number, marked retired. Never reuse an ID.
+- **Part IDs are permanent.** `P01`–`P25` are assigned in [docs/parts.md](../docs/parts.md). A new part takes the next free number; a retired part keeps its number, marked retired. Never reuse an ID.
 - **Revisions are letters.** A change that alters fit or a joint bumps the revision (`rA` → `rB`) and gets a line in the part's README and in the CHANGELOG.
 - **Material is in the export name**, because PLA and ASA prints use different tolerance offsets.
 - **Dimensions come from the profile.** Shared numbers (wheel radius, wheelbase, track, tub size, sensor poses) are read from the profile, so the CAD, URDF and Unity twin cannot drift apart. Generate `params/` with the profile tool; don't hand-edit it.

@@ -1,6 +1,7 @@
 // Clash check for the parts drawn so far: what's left after intersecting parts
 // that must not overlap, among the tub, pods, hubs, battery tray and
-// electronics plate. It renders empty, with no triangles, when nothing clashes.
+// electronics plate. switch_clash.scad does the service panel's switches. It
+// renders empty, with no triangles, when nothing clashes.
 // tools/test_parts.py renders it in CI.
 //
 //   openscad -o clash.stl clash_check.scad

@@ -22,7 +22,7 @@ flowchart TB
 | Iteration | Print (PLA unless noted) | Buy | Sim and twin work | Added cost, approx. |
 | --- | --- | --- | --- | --- |
 | 0 Sim first | Tolerance coupons | Nothing; PC with Unity and ROS 2 | World, URDF, sensor twins, CI | about $30 filament |
-| 1 Rolling chassis | P01, P02, P04, P05, P18, P19; P06 tires | ESP32-S3, 4 gearmotors + encoders, 2 drivers, IMU, 3S pack + charger, power board, RC receiver, e-stop | System ID; load into twins | about $333 |
+| 1 Rolling chassis | P01, P02, P04, P05, P18, P19, P24; P06 tires | ESP32-S3, 4 gearmotors + encoders, 2 drivers, IMU, 3S pack + charger, power board, RC receiver, e-stop | System ID; load into twins | about $333 |
 | 2 Lidar autonomy | P09 mast | Pi 5 (8 GB), LD19 | Lidar noise and latency; Shadow mode | about $325, most of it the Pi 5 |
 | 3 Near-field safety | P12 bezels; P11 bumper | 2 × VL53L5CX, 2 microswitches | ToF twin tuned; Hybrid mode | about $50 |
 | 4 Voice, remote, shell | P07, P08, P14–P17, P21, P23 | Mic array, I2S amp + speaker, LED strip | Text-injected voice, spatial audio | about $55 |
