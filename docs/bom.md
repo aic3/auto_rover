@@ -4,7 +4,7 @@ Prices are in USD and grouped by the iteration that first needs each item, so pu
 
 How to read the cost column:
 
-- **Checked** means we read the price on the seller's page between 2026-10-26 and 2026-12-14.
+- **Checked** means we read the price on the seller's page or on our own order between 2026-10-26 and 2026-12-26.
 - **About** means an estimate. Our tools can't load Amazon listings, so most Amazon prices are typical street prices. Check the listing before you buy.
 - The eBay column is a saved search, sorted by lowest price with shipping, so it doesn't go stale like a single listing. For the costlier parts it shows only used and refurbished items, except where eBay had none on 2026-12-07. Check the seller's rating and return policy, and for used boards ask whether they were tested.
 - Where an Amazon listing offers variants (color, RPM, voltage), the note says which one to pick.
