@@ -1,15 +1,16 @@
-// P01 electronics tub, rA. Joints A, C and the tub floor pattern (docs/parts.md).
+// P01 electronics tub, rB. Joints A, C and the tub floor pattern (docs/parts.md).
 //
-//   openscad --hardwarnings -o P01_tub_rA_PLA.stl P01_tub.scad
+//   openscad --hardwarnings -o P01_tub_rB_PLA.stl P01_tub.scad
 //
 // An open box, tub[0] x tub[1] x tub[2] from the profile, 190 x 160 x 50 mm for
 // twinrover_v1, with 3 mm walls and floor. Each side wall has two U-slots for
 // the P04 pods' necks, open at the bottom, and four countersunk holes for each
 // pod's screws (joint C). The floor has a notch under each pod that the pod
-// and motor go up through. Ten bosses inside the walls take the lid's inserts
-// (joint A), and twelve bosses on the floor take inserts for P18 and P19.
+// and motor go up through. Ten bosses inside the walls hold the lid's nuts
+// (joint A), and twelve bosses on the floor hold nuts for P18. rA had heat-set
+// inserts there.
 //
-// rA is for iteration 1. The ToF pockets (P12), bumper slots (joint H), gland
+// rB is for iteration 1. The ToF pockets (P12), bumper slots (joint H), gland
 // bosses (joint B) and the vent (P20) come in later revisions, with the parts
 // that use them.
 //
@@ -73,14 +74,19 @@ module tub_body() {
         }
         joint_c_cuts_left();
         mirror([0, 1, 0]) joint_c_cuts_left();
-        // Inserts for the lid's screws, from the top.
+        // The lid's screws, and a slot for each one's nut, open to the inside.
         for (s = LID_SCREWS) translate([s[0], s[1], tub[2] - LID_SCREW_DEPTH]) {
-            translate([0, 0, LID_SCREW_DEPTH - INSERT_DEPTH]) cylinder(d = insert_bore, h = INSERT_DEPTH + 1);
             cylinder(d = M3_CLEAR + hole_offset, h = LID_SCREW_DEPTH + 1);
+            rotate(abs(s[0]) > abs(s[1]) ? (s[0] > 0 ? 180 : 0) : (s[1] > 0 ? -90 : 90))
+                translate([-NUT_POCKET_CORNERS / 2, -(NUT_POCKET_AF + hole_offset) / 2, LID_SCREW_DEPTH - LID_NUT_ROOF - LID_NUT_SLOT_T])
+                    cube([NUT_POCKET_CORNERS / 2 + LID_BOSS_D, NUT_POCKET_AF + hole_offset, LID_NUT_SLOT_T]);
         }
-        // Inserts for P18 and P19, from the bosses' tops.
-        for (s = FLOOR_SCREWS) translate([s[0], s[1], TUB_FLOOR + FLOOR_BOSS_H - INSERT_DEPTH])
-            cylinder(d = insert_bore, h = INSERT_DEPTH + 1);
+        // The floor screws, and their nuts' pockets from the underside, with a membrane between.
+        for (s = FLOOR_SCREWS) translate([s[0], s[1], -1]) {
+            translate([0, 0, 1 + FLOOR_NUT_DEPTH + NUT_ROOF_MEMBRANE])
+                cylinder(d = M3_CLEAR + hole_offset, h = TUB_FLOOR + FLOOR_BOSS_H);
+            m3_nut_pocket(FLOOR_NUT_DEPTH + 1);
+        }
     }
 }
 

@@ -36,7 +36,7 @@ include <../../../joints/joint_J.scad>
 $fn = 48;
 
 PLATE_T = 3;
-PLATE_X = [-44, 82.5];         // stops short of the lid's cable slot behind and its end bosses ahead
+PLATE_X = [-44, 82.5];         // stops short of the lid's service window behind and its end bosses ahead
 PLATE_Y = 66;                // +-, clear of the side walls' lid bosses and the pods' flanges
 PLATE_R = 4;
 
@@ -76,9 +76,8 @@ assert(abs(sensor_imu_xyz[0]) < 0.5 && abs(sensor_imu_xyz[1]) < 0.5 && abs(senso
        str("the profile's IMU pose ", sensor_imu_xyz, " doesn't match P19's posts at [0, 0, ", IMU_V, "]"));
 assert(sensor_imu_rpy == [0, 0, 0], "P19 holds the IMU flat, components up");
 for (m = MOUNTS) assert(len([for (p = GRID_POINTS) if (p == m) p]) == 1, str("mount ", m, " isn't a lid grid point"));
-// Clear of the lid's cable slot, end bosses and side bosses, and the pods' flanges.
-assert(CABLE_SLOT_AT[0] + CABLE_SLOT[0] / 2 + 1 <= PLATE_X[0],
-       "the plate covers the lid's cable slot");
+// Clear of the lid's service window, end bosses and side bosses, and the pods' flanges.
+assert(WINDOW_X[1] + 1 <= PLATE_X[0], "the plate reaches the lid's service window");
 for (s = LID_SCREWS)
     assert(s[0] - LID_BOSS_D / 2 >= PLATE_X[1] + 1 || s[0] + LID_BOSS_D / 2 <= PLATE_X[0] - 1
            || abs(s[1]) - LID_BOSS_D / 2 >= PLATE_Y + 1, str("the plate reaches lid boss ", s));

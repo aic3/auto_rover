@@ -1,11 +1,12 @@
-// P04 motor pod, rB. Joint C (docs/parts.md, cad/joints/joint_C.scad).
+// P04 motor pod, rC. Joint C (docs/parts.md, cad/joints/joint_C.scad).
 //
-//   openscad --hardwarnings -o P04_motor_pod_rB_PLA.stl P04_motor_pod.scad
+//   openscad --hardwarnings -o P04_motor_pod_rC_PLA.stl P04_motor_pod.scad
 //
 // A sleeve that holds one JGA25-370 gearmotor on the wheel's axle. Its nose
 // nests inside the P05 hub, and two countersunk M3 x 6 screws through its front
 // plate go into the gearbox face. The neck passes through the tub's side wall,
-// and the flange inside the tub takes four heat-set inserts for joint C. The
+// and the flange inside the tub holds four M3 nuts for joint C, in hex
+// pockets in its inner face, so nothing needs a soldering iron. The
 // motor can and encoder stick out of the flange into the tub. Four per rover,
 // all the same.
 //
@@ -80,9 +81,11 @@ module pod() {
             }
             translate([-50, -50, FRONT_Z - 2]) cube([100, 100, PLATE - MEMBRANE + 2]);
         }
-        // Heat-set inserts in the flange, from its outboard face.
-        for (s = FLANGE_SCREWS)
-            translate([s[0], s[1], WALL_OUT_Z + TUB_WALL - 0.01]) cylinder(d = insert_bore, h = INSERT_DEPTH);
+        // Joint C's screws, and their nuts' pockets in the flange's inner face, with a membrane between.
+        for (s = FLANGE_SCREWS) translate([s[0], s[1], WALL_OUT_Z + TUB_WALL]) {
+            translate([0, 0, -0.01]) cylinder(d = M3_CLEAR + hole_offset, h = FLANGE_NUT_ROOF - NUT_ROOF_MEMBRANE + 0.01);
+            translate([0, 0, FLANGE_NUT_ROOF]) m3_nut_pocket(FLANGE_T);
+        }
     }
 }
 

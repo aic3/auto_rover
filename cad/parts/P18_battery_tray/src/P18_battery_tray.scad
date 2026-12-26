@@ -1,4 +1,4 @@
-// P18 battery tray, rA. Screws to the tub floor's inserts (docs/parts.md,
+// P18 battery tray, rA. Screws to the tub's floor (docs/parts.md,
 // cad/joints/tub_floor.scad).
 //
 //   openscad --hardwarnings -o P18_battery_tray_rA_PLA.stl P18_battery_tray.scad
@@ -103,7 +103,7 @@ module tray() {
         // The leads' gaps, through both end walls down to the plate.
         for (sy = [-1, 1]) translate([-LEAD_GAP / 2, sy * OUTER[1] / 2 - TRAY_WALL - 1, TRAY_FLOOR])
             cube([LEAD_GAP, 2 * TRAY_WALL + 2, WALL_H + 1]);
-        // Countersunk screws into the floor's inserts, heads flush with the top.
+        // Countersunk screws into the floor's nuts, or tub rA's inserts, heads flush with the top.
         for (s = SCREWS) translate([s[0], s[1], TRAY_FLOOR]) mirror([0, 0, 1]) countersunk_m3(TRAY_FLOOR);
         for (x = [-STRAP_SLOT_X, STRAP_SLOT_X]) for (y = STRAP_Y)
             translate([x, y, TRAY_FLOOR / 2]) cube([STRAP_SLOT[0], STRAP_SLOT[1], TRAY_FLOOR + 2], center = true);

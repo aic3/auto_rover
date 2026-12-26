@@ -1,8 +1,10 @@
 // Joint A: P02 lid <-> P01 tub (docs/parts.md). P01 includes this file now, and
 // P02 will include it too, so the lid's holes land on the tub's inserts.
 //
-// Ten M3 x 12 screws go down through the lid into heat-set inserts at the top
-// of ten bosses inside the tub's wall. The wall's 3 mm top is the land for the
+// Ten M3 x 12 screws go down through the lid into M3 nuts in slots near the top
+// of ten bosses inside the tub's wall. Indoors four of them are enough, one near
+// each corner. Tub rA has heat-set inserts in the same places, so either tub
+// takes either lid. The wall's 3 mm top is the land for the
 // TPU gasket that iteration 7 adds (P03). The screws only clamp.
 //
 // Coordinates: x forward and y left, from the tub's center. Include the
@@ -43,10 +45,14 @@ for (s = LID_SCREWS) if (abs(s[0]) + LID_BOSS_D / 2 + 1 > wheelbase / 2 - (FLANG
     assert(abs(s[1]) + LID_BOSS_D / 2 + 1 <= WALL_OUT_Z + tub[1] / 2 - FLOOR_NOTCH_END_Z,
            str("lid boss ", s, " stands over a floor notch"));
 
-// The screws: M3 x 12 through the lid, the profile's lid_thickness, into an
-// insert at the top of each boss. The hole goes deeper than the screw's tip.
+// The screws: M3 x 12 through the lid, the profile's lid_thickness, into a nut
+// in each boss. The hole goes deeper than the screw's tip. The nut slides into
+// its slot from the tub's inside, and its flats keep it from turning. The screw
+// pulls it up against LID_NUT_ROOF of plastic.
 LID_SCREW_L = 12;
 LID_SCREW_DEPTH = 10;        // the hole's depth below the tub's top
-assert(INSERT_DEPTH <= LID_SCREW_DEPTH, "the lid's insert doesn't fit its boss's hole");
+LID_NUT_ROOF = 4;
+LID_NUT_SLOT_T = M3_NUT_T + NUT_CLEARANCE;
 assert(LID_SCREW_L - lid_thickness + 1 <= LID_SCREW_DEPTH, "the lid's screws bottom out in their holes");
-assert(LID_SCREW_L - lid_thickness >= INSERT_DEPTH - 1, "the lid's screws don't reach through their inserts");
+assert(LID_SCREW_L - lid_thickness >= LID_NUT_ROOF + LID_NUT_SLOT_T, "the lid's screws don't reach through their nuts");
+assert((LID_BOSS_D - NUT_POCKET_AF - hole_offset) / 2 >= 1.2, "less than 1.2 mm of plastic beside the lid's nuts");

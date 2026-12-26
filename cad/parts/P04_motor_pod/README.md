@@ -1,15 +1,15 @@
 # P04 motor pod
 
-Revision **rB**, in PLA ([ADR 0009](../../../docs/adr/0009-pla-for-every-part-for-now.md)). Four per rover, all the same. Joint C ([docs/parts.md](../../../docs/parts.md)), drawn in [cad/joints/joint_C.scad](../../joints/joint_C.scad). It also sits against joint D's hub, from [cad/joints/joint_D.scad](../../joints/joint_D.scad).
+Revision **rC**, in PLA ([ADR 0009](../../../docs/adr/0009-pla-for-every-part-for-now.md)). Four per rover, all the same. Joint C ([docs/parts.md](../../../docs/parts.md)), drawn in [cad/joints/joint_C.scad](../../joints/joint_C.scad). It also sits against joint D's hub, from [cad/joints/joint_D.scad](../../joints/joint_D.scad).
 
-The pod holds one JGA25-370 gearmotor on the wheel's axle. It's a sleeve around the 25 mm gearbox, with a U-shaped cross-section, 34 mm wide, round on top and flat on the bottom. Its nose nests inside the P05 hub, 1 mm short of the hub's shaft boss. Two countersunk M3 × 6 screws go through the 2.5 mm front plate into the gearbox face, and the gearbox's locating boss fills the plate's center hole. The neck passes through a slot in the tub's side wall that is open at the bottom, and the slot's sides carry the motor's torque. Inside the tub, a 41.8 × 43 × 8 mm flange covers the slot. Four countersunk M3 × 8 screws go through the wall from outside into heat-set inserts in the flange. The ground pushes the wheel up, so the neck bears on the slot's round top, and the screws only clamp. The motor can and encoder stick out of the flange into the tub, about 30 mm.
+The pod holds one JGA25-370 gearmotor on the wheel's axle. It's a sleeve around the 25 mm gearbox, with a U-shaped cross-section, 34 mm wide, round on top and flat on the bottom. Its nose nests inside the P05 hub, 1 mm short of the hub's shaft boss. Two countersunk M3 × 6 screws go through the 2.5 mm front plate into the gearbox face, and the gearbox's locating boss fills the plate's center hole. The neck passes through a slot in the tub's side wall that is open at the bottom, and the slot's sides carry the motor's torque. Inside the tub, a 41.8 × 43 × 8 mm flange covers the slot. Four countersunk M3 × 8 screws go through the wall from outside into M3 nuts in hex pockets in the flange's inner face. The ground pushes the wheel up, so the neck bears on the slot's round top, and the screws only clamp. The motor can and encoder stick out of the flange into the tub, about 30 mm.
 
 | | |
 | --- | --- |
 | Size | 41.8 × 51 × 34 mm as printed |
 | Print | Flange down, nose up. No supports. The front plate bridges the 25 mm bore, and its first 0.3 mm is a membrane with no holes. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
-| Slicer estimate | 2 h 1 min and 20.6 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer |
-| Hardware per pod | 2 × M3 × 6 countersunk into the gearbox, 4 × M3 × 8 countersunk for joint C, 4 heat-set inserts |
+| Slicer estimate | rB: 2 h 1 min and 20.6 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer |
+| Hardware per pod | 2 × M3 × 6 countersunk into the gearbox, 4 × M3 × 8 countersunk and 4 M3 nuts for joint C. The printed rB takes 4 heat-set inserts instead of the nuts |
 
 ## Where it sits
 
@@ -28,13 +28,13 @@ What P01 cuts for the pods, all from `joint_C.scad`, as drawn in P01 rA:
 
 ```bash
 cd cad/parts/P04_motor_pod/src
-openscad --hardwarnings -o P04_motor_pod_rB_PLA.stl P04_motor_pod.scad
+openscad --hardwarnings -o P04_motor_pod_rC_PLA.stl P04_motor_pod.scad
 ```
 
 ## Assembly
 
 1. Open the membrane in the front plate's three holes. Push the center one through from the nose side, then turn an 8 mm drill by hand through the hole, or trim its rim with a hobby knife, so no torn edge is left. Clear the two screw holes with a 3 mm drill or an M3 screw. Then look into the bore and check that the face the gearbox sits on is flat and clean.
-2. Press the four inserts into the flange's outboard face with a soldering iron.
+2. Clear the thin skin above each of the four nut pockets in the flange with a 3 mm drill, then push an M3 nut into each. A drop of glue or a piece of tape holds them until the screws are in. A printed rB takes four heat-set inserts in its outboard face instead, set with a soldering iron.
 3. Slide the gearbox into the bore from the flange end until its face meets the front plate, and turn it until its two holes line up with the plate's. Fasten it with the two M3 × 6 screws. If the gearbox won't go in, sand the bore lightly.
 4. Lift the pod and motor into the tub's slot from below, through the floor notch, until the flange meets the wall. Fasten it with the four M3 × 8 screws from outside the tub. The tire covers these screws later, so do this first.
 5. Put the tire on the hub and screw on the side ring with three M3 × 8 button head screws. The ring's screws face the tub wall, so you can't reach them once the wheel is on.
@@ -45,7 +45,6 @@ openscad --hardwarnings -o P04_motor_pod_rB_PLA.stl P04_motor_pod.scad
 - The gearmotor's sizes come from the seller's drawing for the 12 V, 128 RPM version, not from our motors (`cad/lib/jga25.scad`). Measure one when they arrive, especially the shaft length and the face screws' spacing.
 - With that drawing's 12.1 mm shaft, about 8.6 mm of the shaft goes into the hub's boss, not the 12 mm that `SHAFT_ENGAGE` in `joint_D.scad` assumes. The shaft's tip still reaches 1.1 mm past the hub's set screw, and the file checks that. If our shafts are shorter, the next hub revision needs a shallower boss.
 - The bore is the gearbox's 25 mm plus `hole_offset` and `latch_clearance`, 0.10 mm in all for PLA. We expect a snug fit, but nobody has tried one.
-- `insert_bore` is still a placeholder, 4.10 mm, until the coupon's bores are measured ([issue 7](https://github.com/aic3/auto_rover/issues/7)).
 - The floor notches leave the tub open below the pods. That's fine indoors, but iteration 7's sealing needs a cover or a gasket there.
 - The pod is 34 mm wide and 15 mm below the axle, fixed numbers. The file checks that at least 2 mm of wall stays around the gearbox, so a larger measured gearbox fails the render rather than thinning the wall.
 - Joint K, the fender's snap slot, isn't drawn yet. The P08 fender comes in iteration 4.
@@ -57,3 +56,4 @@ openscad --hardwarnings -o P04_motor_pod_rB_PLA.stl P04_motor_pod.scad
 
 - **rA** (2026-12-14): first version.
 - **rB** (2026-12-15): the front plate's first 0.3 mm is a solid membrane, and its holes start above it. The first rA print left loose strands in the bore and the screw holes, because the holes broke up the bridge over the 25 mm bore. In PrusaSlicer the membrane's layer is now one bridge with only the outer perimeter, and the holes start on the layer above. The print time and weight don't change.
+- **rC** (2026-12-26): captive M3 nuts in the flange's inner face replace the four heat-set inserts. The screws and the outside don't change. Not printed, and there's no need to replace a good rB.

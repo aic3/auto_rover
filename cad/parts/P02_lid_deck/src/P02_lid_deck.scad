@@ -1,14 +1,14 @@
-// P02 lid deck, rA. Joints A and J (docs/parts.md).
+// P02 lid deck, rB. Joints A and J (docs/parts.md).
 //
-//   openscad --hardwarnings -o P02_lid_deck_rA_PLA.stl P02_lid_deck.scad
+//   openscad --hardwarnings -o P02_lid_deck_rB_PLA.stl P02_lid_deck.scad
 //
 // A flat plate the size of the tub's top, tub[0] x tub[1] mm and the profile's
 // lid_thickness, 190 x 160 x 4 mm for twinrover_v1. Ten M3 holes line up with
 // the tub's lid inserts (joint A). An M3 grid at 10 mm pitch, with captive nut
-// pockets underneath, takes the add-ons (joint J). A slot lets their cables
-// into the tub.
+// pockets underneath, takes the add-ons (joint J). A window behind the
+// pack takes the P24 service panel, with the e-stop and the kill switch.
 //
-// rA is for iteration 1. The mast socket (joint F, iteration 2), the shell's
+// rB is for iteration 1. The mast socket (joint F, iteration 2), the shell's
 // latch bosses and locating pins (joint E, iteration 4) and the gasket groove
 // (joint A's P03, iteration 7) come in later revisions.
 //
@@ -23,10 +23,6 @@ include <../../../joints/joint_J.scad>
 
 $fn = 32;
 
-module stadium(size) {
-    hull() for (sx = [-1, 1]) translate([sx * (size[0] - size[1]) / 2, 0]) circle(d = size[1]);
-}
-
 // As fitted: the underside at z = 0, the top at z = lid_thickness.
 module lid() {
     difference() {
@@ -38,8 +34,9 @@ module lid() {
             translate([0, 0, -1]) cylinder(d = M3_CLEAR + hole_offset, h = lid_thickness + 2);
             translate([0, 0, -1]) cylinder(d = (NUT_POCKET_AF + hole_offset) / cos(30), h = NUT_POCKET_DEPTH + 1, $fn = 6);
         }
-        // The cable slot.
-        translate([CABLE_SLOT_AT[0], CABLE_SLOT_AT[1], -1]) linear_extrude(lid_thickness + 2) stadium(CABLE_SLOT);
+        // The service window, with rounded corners so they don't start a crack.
+        translate([WINDOW_X[0] + 3, WINDOW_Y[0] + 3, -1]) linear_extrude(lid_thickness + 2)
+            offset(3) square([WINDOW_X[1] - WINDOW_X[0] - 6, WINDOW_Y[1] - WINDOW_Y[0] - 6]);
     }
 }
 
