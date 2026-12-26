@@ -379,7 +379,7 @@ def test_a_drive_checks_the_profile_after_it_can_report(script):
 RESPAWN = """
 name="smoke-lib-{tag}"; pattern="^$name-node"
 start() {{ (exec -a "$name-node" sleep 20) >/dev/null 2>&1 & }}
-[ -z "$(pids_of "$pattern")" ]
+none="$(pids_of "$pattern")"; [ -z "$none" ]
 start; first=$!
 sleep 0.3
 old="$(pids_of "$pattern")"
