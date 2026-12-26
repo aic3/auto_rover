@@ -38,9 +38,9 @@
 | `diagnostics` | diagnostic_msgs/DiagnosticArray | Why the wheels are stopped, stalled wheels and missing sensors, from the ESP32's `HEALTH` frame, published by `twinrover_base` at 1 Hz and on each change. Under the rover's namespace, not the global `/diagnostics` | None: the sim has no firmware | 2.10 |
 | `cmd_vel/rc` | geometry_msgs/TwistStamped | The RC transmitter's sticks, from `twinrover_base`, while its drive switch is on. twist_mux puts it ahead of every other source | None: the sim has no transmitter | 2.11 |
 | `cmd_vel/teleop`, `cmd_vel/voice`, `cmd_vel/nav`, `cmd_vel/policy` | geometry_msgs/TwistStamped | Command sources | Same | 2.0 |
-| `battery_lock` | std_msgs/Bool | `twinrover_base`: true once the pack's smoothed cell voltage falls under `cell_critical_v`, until it's back above `cell_low_v`, which takes a charge. twist_mux's battery lock then blocks voice, Nav2 and the policy, not teleop | None: the sim's battery doesn't run down | 2.11 |
+| `battery_lock` | std_msgs/Bool | `twinrover_base`: true once the pack's smoothed cell voltage falls under `cell_critical_v`, until it's back above `cell_low_v`, which takes a charge. Also true if the pack is already under `cell_low_v` when the node starts. twist_mux's battery lock then blocks voice, Nav2 and the policy, not teleop or the RC sticks | None: the sim's battery doesn't run down | 2.11 |
 | `cmd_vel_mux` | geometry_msgs/TwistStamped | twist_mux output | Same | 2.0 |
-| `tilt_lock` | std_msgs/Bool | `tilt_guard` from `imu/data`: true while the rover leans past its limit or the IMU is silent. twist_mux's tilt lock then blocks voice, Nav2 and the policy, not teleop | Same | 2.3 |
+| `tilt_lock` | std_msgs/Bool | `tilt_guard` from `imu/data`: true while the rover leans past its limit or the IMU is silent. twist_mux's tilt lock then blocks voice, Nav2 and the policy, not teleop or the RC sticks | Same | 2.3 |
 | `cmd_vel` | geometry_msgs/TwistStamped | Collision monitor → `twinrover_base` → ESP32 | Collision monitor → Unity drive | 2.0, `twinrover_base` named in 2.6 |
 | `odometry/filtered` | nav_msgs/Odometry | robot_localization | Same | 1.0 |
 | `map` | nav_msgs/OccupancyGrid | slam_toolbox | Same | 1.1 |

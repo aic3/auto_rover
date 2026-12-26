@@ -47,6 +47,24 @@ need_fastdds_profile() {
   exit 2
 }
 
+# The PIDs whose command line matches PATTERN, sorted, on one line. Empty, and
+# still a success, when none does: pgrep's 1 would end a `set -e` script.
+pids_of() {
+  { pgrep -f -- "$1" || true; } | sort | tr '\n' ' '
+}
+
+# wait_for_new_process PATTERN OLD_PIDS SECONDS: wait for a process that
+# matches and isn't one of the old ones, for example after a KILL.
+wait_for_new_process() {
+  local new
+  for _ in $(seq "$3"); do
+    sleep 1
+    new="$(pids_of "$1")"
+    if [ -n "$new" ] && [ "$new" != "$2" ]; then return 0; fi
+  done
+  return 1
+}
+
 # Print what `ros2 "$@"` prints about one node. A daemon
 # whose cached graph misses the node answers "Node not found" until it catches
 # up, so on that answer we ask again with --no-daemon. stderr stays out of the

@@ -388,20 +388,13 @@ echo "ok  $profile: the EKF and the collision monitor came back $((SECONDS - kil
 # can stay listed for 20 s after a crash, so look for a new process instead.
 for process in lib/twist_mux/twist_mux robot_state_publisher; do
   pattern="$process.*__ns:=/$namespace( |\$)"
-  old="$(pgrep -f "$pattern" | sort | tr '\n' ' ')"
+  old="$(pids_of "$pattern")"
   if [ -z "$old" ] || ! pkill -KILL -f "$pattern"; then
     echo "FAIL  $profile: no $process process to kill" >&2
     ps -eo args >&2
     exit 1
   fi
-  new=""
-  for _ in $(seq 20); do
-    sleep 1
-    new="$(pgrep -f "$pattern" | sort | tr '\n' ' ')"
-    [ -n "$new" ] && [ "$new" != "$old" ] && break
-    new=""
-  done
-  if [ -z "$new" ]; then
+  if ! wait_for_new_process "$pattern" "$old" 20; then
     echo "FAIL  $profile: $process didn't start again within 20 s of a crash" >&2
     echo "--- launch log ---" >&2; cat "$log" >&2
     exit 1

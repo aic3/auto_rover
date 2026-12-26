@@ -55,7 +55,7 @@ The wheels brake (both motor inputs high, a short brake) and each PID starts ove
 
 A sensor that didn't start, or that has gone quiet (0.5 s for the IMU, 2 s for the INA219), is started again. A start that fails, or that brings no reading, is tried again after 2 s. Before each new try the firmware clocks the I2C bus free, because a device that lost power halfway through a transfer can hold the data line low and silence the other sensor too.
 
-The bumpers don't stop the wheels here. They're reported in `STATUS`, and the Pi's twist_mux locks out every command source but teleop, so you can still back away. Until they're wired in iteration 3, leave `CONFIG_TWINROVER_BUMPERS_FITTED` off. An unwired pin reads as pressed, which would lock Nav2 out.
+The bumpers don't stop the wheels here. They're reported in `STATUS`, and the Pi's twist_mux locks out every command source but teleop and the RC sticks, so you can still back away. Until they're wired in iteration 3, leave `CONFIG_TWINROVER_BUMPERS_FITTED` off. An unwired pin reads as pressed, which would lock Nav2 out.
 
 The wheel speed loop ramps its setpoint at 20 rad/s² (1 m/s² at the rim), feeds forward the speed per volt from the 130 RPM motor and the measured pack voltage, and adds a PI term. Every gain is in the board header and proposed until system identification.
 

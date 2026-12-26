@@ -116,13 +116,21 @@ class NavLock:
     The voltage comes back up once Nav2 has stopped and the load is off. If
     the lock followed the critical level alone it would then let go, and Nav2,
     whose goal is still active, would drive off again (PR 175 review, F2).
+
+    A pack that reads LOW at the first reading is locked too. After a restart
+    we can't tell a low pack from a critical one that has recovered.
     """
 
     def __init__(self):
         self.on = False
+        self.started = False
 
-    def update(self, level):
-        if level == CRITICAL:
+    def update(self, cell_v, level):
+        """Whether the lock is on, given the smoothed cell voltage and its level."""
+        if not math.isfinite(cell_v):
+            return self.on
+        first, self.started = not self.started, True
+        if level == CRITICAL or (first and level == LOW):
             self.on = True
         elif level == OK:
             self.on = False
@@ -160,5 +168,5 @@ class Battery:
             "location": "tub",
         }
         change = self.levels.update(cell)
-        self.lock.update(self.levels.level)
+        self.lock.update(cell, self.levels.level)
         return fields, change

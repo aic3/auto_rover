@@ -62,7 +62,7 @@ static void send_health(rover_t *rover, const uint8_t body[PROTO_HEALTH_SIZE], i
     rover->next_health_us = now + rover->config.health_period_us;
 }
 
-// The sticks go to the Pi, which turns them into teleop commands. While the
+// The sticks go to the Pi, which publishes them on cmd_vel/rc. While the
 // wheels wait for the commands to stop, centered sticks count as letting go,
 // so we send nothing: a stream of zeros would keep the wheels waiting.
 static void send_rc(rover_t *rover, const rover_inputs_t *in, const rover_outputs_t *out)

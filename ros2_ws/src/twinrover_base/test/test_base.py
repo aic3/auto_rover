@@ -310,6 +310,20 @@ def test_the_battery_lock_holds_when_the_load_comes_off():
     assert locks == [False, False, True, True, True, True, False, False]
 
 
+@pytest.mark.parametrize("cells, locks", [
+    ((3.45, 3.54, 3.56), [True, True, False]),       # LOW at the start: it may have been critical before a restart
+    ((math.nan, 3.45, 3.56), [False, True, False]),  # no reading isn't a first reading
+    ((3.8, 3.45), [False, False]),
+])
+def test_the_battery_lock_survives_a_restart(cells, locks):
+    pack = battery.Battery(model(), tau_s=0.0)
+    seen = []
+    for i, cell in enumerate(cells):
+        pack.update(3 * cell, -2.0, float(i))
+        seen.append(pack.lock.on)
+    assert seen == locks
+
+
 def test_a_reading_becomes_battery_state_fields():
     pack = battery.Battery(model(), tau_s=0.0)
     fields, level = pack.update(11.1, -1.5, 0.0)
