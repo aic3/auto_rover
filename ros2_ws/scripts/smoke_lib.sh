@@ -14,10 +14,7 @@
 # 47691144303 and 47703339516. A node that hangs while it shuts down is likely
 # stuck inside Fast DDS, holding its shared memory ports, and new nodes on the
 # same host talk over those ports. We kill by session, not by process group,
-# because `timeout` puts each command it runs in a group of its own. ros2cli
-# doesn't start its daemon in a new session, so a daemon that a ros2 call in
-# lifecycle_up.sh started is in launch's session and gets stopped too. That's
-# fine: it quits on INT, and the next ros2 call starts a new one. Zombies don't
+# because `timeout` puts each command it runs in a group of its own. Zombies don't
 # count: the container's PID 1 doesn't reap orphans, and a zombie holds
 # nothing. Returns 1 if anything is left.
 session_running() {
@@ -42,7 +39,15 @@ stop_session() {
   return 1
 }
 
-# Print what `ros2 "$@"` prints about one node. As in lifecycle_up.sh, a daemon
+# Sourcing the workspace points Fast DDS at twinrover_bringup's fastdds.xml.
+# Without it nodes can miss each other at startup (issue 116).
+need_fastdds_profile() {
+  [ -f "${FASTDDS_DEFAULT_PROFILES_FILE:-}" ] && return
+  echo "FASTDDS_DEFAULT_PROFILES_FILE isn't set to a file. Source install/setup.bash first" >&2
+  exit 2
+}
+
+# Print what `ros2 "$@"` prints about one node. A daemon
 # whose cached graph misses the node answers "Node not found" until it catches
 # up, so on that answer we ask again with --no-daemon. stderr stays out of the
 # answer. In CI run 47654762899, `ros2 param get` answered "Node not found" for

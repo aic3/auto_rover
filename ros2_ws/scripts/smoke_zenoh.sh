@@ -82,8 +82,7 @@ export TWINROVER_LAUNCH_ZENOH_CONFIG_OVERRIDE="connect/endpoints=[\"tcp/127.0.0.
 # tries in a slow container.
 export ZENOH_ROUTER_CHECK_ATTEMPTS=5
 # The ros2 daemon takes its Zenoh settings from whoever starts it, and every
-# ros2 call in this domain then shares it. lifecycle_up.sh calls it from
-# inside the launch, on the rover's side, so start it here first, as a client
+# ros2 call in this domain then shares it. So start it here first, as a client
 # on the base station's router (PR 140 re-review).
 ros2 daemon stop >/dev/null 2>&1 || true
 ros2 daemon start

@@ -237,8 +237,8 @@ def test_the_chassis_keeps_its_wheels_under_what_the_motors_reach():
     # No-load at 9.9 V is about 0.56 m/s by our estimate (PR 175 review, F7).
     from twinrover_description.profile import load_profile as load
     chassis = PROFILES / "variants" / "chassis.yaml"
-    left, right = drive.SkidSteer.from_profile(load(chassis)).to_wheels(0.4, 2.0)
-    assert right == pytest.approx(0.5) and left > 0
+    left, right = drive.SkidSteer.from_profile(load(chassis)).to_wheels(9.0, 9.0)
+    assert (left, right) == pytest.approx((0.299, 0.501))
 
 
 def test_the_sticks_scale_to_the_profiles_limits_and_a_bad_value_stops():

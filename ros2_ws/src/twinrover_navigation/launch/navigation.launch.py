@@ -28,10 +28,10 @@ from twinrover_navigation.nodes import declare_map, self_managed
 
 PACKAGE = "twinrover_navigation"
 
-# Each is brought to active by lifecycle_up.sh, not by a Nav2 lifecycle
+# Each is brought to active by lifecycle_up, not by a Nav2 lifecycle
 # manager. The manager sends each transition once and waits for the reply, and
 # in CI run 47577188645 planner_server's configure reply was lost, so
-# behavior_server and bt_navigator were never configured. lifecycle_up.sh
+# behavior_server and bt_navigator were never configured. lifecycle_up
 # retries, and brings a respawned server back too. With no manager, nothing
 # holds a server back until the one before it is active, except bt_navigator,
 # which waits for the other three (AFTER). It needs the planner to load its
@@ -67,7 +67,7 @@ def _launch(context):
 
 
 def _slam_toolbox(namespace, param_file, saved):
-    """slam_toolbox, brought to active by lifecycle_up.sh each time its process starts.
+    """slam_toolbox, brought to active by lifecycle_up each time its process starts.
 
     With a saved map, it's the localization node, which loads the map when
     it's configured and then only tracks the rover in it. That one doesn't

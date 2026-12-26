@@ -258,7 +258,7 @@ def test_write_round_trips(v1, tmp_path):
 
 
 def test_slam_toolbox_skips_the_lifecycle_bond(v1):
-    # No lifecycle manager runs, so lifecycle_up.sh drives its transitions.
+    # No lifecycle manager runs, so lifecycle_up drives its transitions.
     # The Lyrical release also crashes creating the bond (slam_toolbox#921).
     nav = params.merged(nav_files("indoor"), v1)
     assert value(nav, "/**/slam_toolbox", "use_lifecycle_manager") is False
