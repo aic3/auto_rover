@@ -27,6 +27,10 @@ assert(rigid_material == "PLA" || rigid_material == "ASA", str("no fits for rigi
 // M3 heat-set insert, 4.0 mm OD x 5.7 mm (cad/coupons/README.md).
 INSERT_DEPTH = 6.0;
 M3_CLEAR = 3.0;      // drawn M3 clearance hole, before hole_offset
+// M3 hex nut, ISO 4032, and the clearance its pockets and slots get.
+M3_NUT_AF = 5.5;     // across the flats
+M3_NUT_T = 2.4;
+NUT_CLEARANCE = 0.3;
 
 // A hole for an M3 countersunk screw (ISO 10642, 90 degrees, head 6 mm across),
 // with the face at z = 0 and the hole going up through `depth` of material.

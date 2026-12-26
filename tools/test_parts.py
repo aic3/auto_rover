@@ -100,10 +100,27 @@ use <{root}/cad/parts/P06_tire/src/P06_tire.scad>
 $fn = 32;
 module ring_in_place() {{ translate([0, 0, TIRE_W - SIDE_DEPTH]) side_ring(); }}
 module flipped_tire() {{ translate([0, 0, TIRE_W]) rotate([180, 0, 0]) tire(); }}
-// A sleeve 0.7 mm thick around the set screw's insert bore, the plastic the insert grips.
-module insert_sleeve() {{
-    rotate(SET_SCREW_ANGLE) translate([BOSS_D / 2 - INSERT_DEPTH + 0.5, 0, SET_SCREW_Z]) rotate([0, 90, 0])
-        difference() {{ cylinder(d = insert_bore + 1.6, h = INSERT_DEPTH - 1); translate([0, 0, -1]) cylinder(d = insert_bore + 0.2, h = INSERT_DEPTH + 1); }}
+// M3 nuts, 5.5 mm across the flats and 2.4 mm thick, where the hub holds them.
+module nut() {{ cylinder(d = M3_NUT_AF / cos(30), h = M3_NUT_T, $fn = 6); }}
+module set_screw_nut() {{
+    rotate(SET_SCREW_ANGLE) translate([SET_NUT_X + 0.15, 0, SET_SCREW_Z]) rotate([0, 90, 0]) nut();
+}}
+module ring_nuts() {{
+    for (a = RING_SCREW_ANGLES) rotate(a)
+        translate([RING_SCREW_R, 0, TIRE_W - SIDE_DEPTH - RING_NUT_ROOF - 0.15 - M3_NUT_T]) nut();
+}}
+// The plastic outside the set screw's nut, which takes the screw's push: a
+// plate 2 mm thick, as wide and tall as the nut, less the screw's hole.
+module set_nut_backing() {{
+    rotate(SET_SCREW_ANGLE) translate([SET_NUT_X + NUT_SLOT_T + 0.2, 0, SET_SCREW_Z])
+        difference() {{
+            translate([0, -NUT_SLOT_W / 2, -NUT_SLOT_W / 2]) cube([2, NUT_SLOT_W, NUT_SLOT_W]);
+            rotate([0, 90, 0]) translate([0, 0, -1]) cylinder(d = 3.4, h = 4);
+        }}
+}}
+// A set screw on the flat, and a ring screw down from the ring's top.
+module set_screw() {{
+    rotate(SET_SCREW_ANGLE) translate([FLAT_X + 0.05, 0, SET_SCREW_Z]) rotate([0, 90, 0]) cylinder(d = 2.9, h = SET_SCREW_L);
 }}
 // A rod along the hex key's path, from outside the tire to the set screw.
 module key_path() {{
@@ -116,7 +133,10 @@ JOINT_D_PROBES = {
     "hub and tire don't overlap": ("intersection() { hub(); tire(); }", True),
     "side ring and tire don't overlap": ("intersection() { ring_in_place(); tire(); }", True),
     "side ring and hub don't overlap": ("intersection() { ring_in_place(); hub(); }", True),
-    "the set screw insert has plastic around it": ("intersection() { hub(); insert_sleeve(); }", False),
+    "the set screw's nut fits its slot": ("intersection() { hub(); set_screw_nut(); }", True),
+    "the set screw's nut has plastic behind it": ("intersection() { hub(); set_nut_backing(); }", False),
+    "the set screw reaches the flat through its nut": ("intersection() { hub(); set_screw(); }", True),
+    "the ring screws' nuts fit their pockets": ("intersection() { hub(); ring_nuts(); }", True),
     "the hex key reaches the set screw": ("intersection() { union() { hub(); tire(); ring_in_place(); } key_path(); }", True),
     "a flipped tire won't take the side ring": ("intersection() { ring_in_place(); flipped_tire(); }", False),
 }

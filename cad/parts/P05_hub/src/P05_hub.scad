@@ -1,14 +1,15 @@
-// P05 dished wheel hub, rB. Joint D (docs/parts.md, cad/joints/joint_D.scad).
+// P05 dished wheel hub, rC. Joint D (docs/parts.md, cad/joints/joint_D.scad).
 //
-//   openscad --hardwarnings -o P05_hub_rB_PLA.stl P05_hub.scad
-//   openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rB_PLA.stl P05_hub.scad
+//   openscad --hardwarnings -o P05_hub_rC_PLA.stl P05_hub.scad
+//   openscad --hardwarnings -D 'piece="ring"' -o P05_side_ring_rC_PLA.stl P05_hub.scad
 //
 // The hub is a cup: the face flange on the outboard side, with the D-bore boss
 // in its center, and a rim the tire slides onto. The motor pod (P04) nests
 // inside the rim. The side ring screws onto the rim's open end and holds the
 // tire. Print the hub face down (dish up) and the ring flat. No supports.
 // The set screw is under the access hole in the rim; turn the wheel until the
-// tire's hole lines up with it.
+// tire's hole lines up with it. Since rC every screw goes into a captured M3
+// nut, not a heat-set insert, so nothing needs a soldering iron.
 
 include <../../../params/twinrover_v1.scad>
 include <../../../lib/fits.scad>
@@ -51,15 +52,26 @@ module hub() {
         // D-bore, through the face so the shaft end shows.
         rotate(SET_SCREW_ANGLE) {
             translate([0, 0, -1]) d_shaft_hole(SIDE_DEPTH + SHAFT_ENGAGE + 2);
-            // Radial insert for the M3 set screw, onto the flat.
-            translate([BOSS_D / 2 - INSERT_DEPTH, 0, SET_SCREW_Z]) rotate([0, 90, 0]) cylinder(d = insert_bore, h = INSERT_DEPTH + 1);
+            // Radial hole for the M3 set screw, onto the flat.
             translate([0, 0, SET_SCREW_Z]) rotate([0, 90, 0]) cylinder(d = M3_CLEAR + hole_offset, h = BOSS_D);
-            // Hex key access through the rim, from the boss's surface out, so the insert keeps its seat.
+            // The set screw's nut drops into a slot from the boss's top, the
+            // side the pod faces, and stops on a corner, centered on the screw.
+            translate([SET_NUT_X, -NUT_SLOT_W / 2, SET_SCREW_Z - NUT_CORNERS / 2])
+                cube([NUT_SLOT_T, NUT_SLOT_W, SIDE_DEPTH + SHAFT_ENGAGE - SET_SCREW_Z + NUT_CORNERS / 2 + 1]);
+            // Hex key access through the rim, from the boss's surface out.
             translate([BOSS_D / 2, 0, SET_SCREW_Z]) rotate([0, 90, 0]) cylinder(d = ACCESS_D, h = RIM_R + KEY_H + 1 - BOSS_D / 2);
         }
-        // Inserts in the ring bosses, from the rim's open end.
-        for (a = RING_SCREW_ANGLES) rotate(a)
-            translate([RING_SCREW_R, 0, SIDE_DEPTH + rim_len - INSERT_DEPTH]) cylinder(d = insert_bore, h = INSERT_DEPTH + 1);
+        // The ring screws' holes, from the rim's open end, and a pocket in each
+        // boss for its nut. The nut slides in from the cup's inside and stops on
+        // a corner, centered on the screw. Tightening pulls it toward the ring,
+        // so the 1.2 mm of plastic above it is pressed, not pulled.
+        top = SIDE_DEPTH + rim_len;
+        for (a = RING_SCREW_ANGLES) rotate(a) {
+            translate([RING_SCREW_R, 0, top - (RING_SCREW_L - SIDE_DEPTH) - 1.5])
+                cylinder(d = M3_CLEAR + hole_offset, h = RING_SCREW_L - SIDE_DEPTH + 2.5);
+            translate([RING_SCREW_R - RING_BOSS_D, -NUT_SLOT_W / 2, top - RING_NUT_ROOF - NUT_SLOT_T])
+                cube([RING_BOSS_D + NUT_CORNERS / 2, NUT_SLOT_W, NUT_SLOT_T]);
+        }
     }
 }
 
