@@ -110,6 +110,25 @@ class Levels:
         return new
 
 
+class NavLock:
+    """On from the first critical level until the pack is back at OK, so in practice until it's charged.
+
+    The voltage comes back up once Nav2 has stopped and the load is off. If
+    the lock followed the critical level alone it would then let go, and Nav2,
+    whose goal is still active, would drive off again (PR 175 review, F2).
+    """
+
+    def __init__(self):
+        self.on = False
+
+    def update(self, level):
+        if level == CRITICAL:
+            self.on = True
+        elif level == OK:
+            self.on = False
+        return self.on
+
+
 class Battery:
     """One raw reading in, the fields of a BatteryState out, as a dict."""
 
@@ -117,6 +136,7 @@ class Battery:
         self.model = model
         self.smoother = Smoother(tau_s)
         self.levels = Levels(model.low_v, model.critical_v)
+        self.lock = NavLock()
 
     def update(self, voltage, current, now_s):
         """(fields, level change or None)."""
@@ -139,4 +159,6 @@ class Battery:
             "cell_temperature": [],
             "location": "tub",
         }
-        return fields, self.levels.update(cell)
+        change = self.levels.update(cell)
+        self.lock.update(self.levels.level)
+        return fields, change

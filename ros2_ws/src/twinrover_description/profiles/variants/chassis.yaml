@@ -13,6 +13,9 @@ drive:
   # or to hold the speed. Proposed: drive slowly until system identification
   # measures what they reach on the floor, then set base.yaml from that.
   max_speed: 0.4
+  # A hard turn at full speed would ask the outer wheels for 0.6 m/s. This
+  # slows both sides instead, so the turn keeps its radius.
+  max_wheel_speed: 0.5
 
 sensors:
   lidar:

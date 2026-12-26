@@ -7,6 +7,10 @@
   ros__parameters:
     use_stamped: true              # contract 2.0: geometry_msgs/TwistStamped (ADR 0007)
     topics:
+      rc:
+        topic: cmd_vel/rc          # the RC transmitter's sticks, from base_bridge, while its drive switch is on
+        timeout: 0.5
+        priority: 110              # the person beside the rover wins over a gamepad or a web panel
       teleop:
         topic: cmd_vel/teleop      # gamepad, web panel, Unity console
         timeout: 0.5
@@ -40,8 +44,8 @@
       bumper:
         topic: bumper              # std_msgs/Bool; true while a bumper switch is pressed
         timeout: 0.0
-        priority: 90               # below teleop, so a person can back away from what it hit
+        priority: 90               # below teleop and the sticks, so a person can back away from what it hit
       battery:
-        topic: battery_lock        # std_msgs/Bool; true while the pack is under cell_critical_v
+        topic: battery_lock        # std_msgs/Bool; true from cell_critical_v until the pack is charged
         timeout: 0.0
-        priority: 90               # below teleop, so a person can drive it home
+        priority: 90               # below teleop and the sticks, so a person can drive it home
