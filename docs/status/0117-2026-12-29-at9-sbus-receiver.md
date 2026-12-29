@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-29
 - **Stage:** [PR 183](https://github.com/aic3/auto_rover/pull/183), 2 commits, 22 files, +633 / -193 lines before this review
-- **Previous review:** [0115](0115-2026-12-26-service-panel-rb.md). 0116 belongs to [PR 182](https://github.com/aic3/auto_rover/pull/182), which was still open when we wrote this
+- **Previous review:** [0116](0116-2026-12-29-no-glue-assembly.md)
 
 ## Accomplished
 
@@ -16,7 +16,7 @@
 - What the channels mean moved from `crsf.c` to `rc_channels.c`, so both protocols share the e-stop and the sticks.
 - `CONFIG_TWINROVER_LOG_RC` prints the channels once a second, for setting up the transmitter.
 - CI builds the firmware a third time, with an ExpressLRS receiver.
-- Locally the firmware's host tests gave 9492 checks with 0 failures, and its pytest files 26 passed. The reviewer ran `ros2_ws`, 762 passed and 6 skipped, and `tools`, 210 passed and 60 skipped, on the first commit. CI on 8bfa96a, the last reviewed commit, was still running when we wrote this.
+- Locally the firmware's host tests gave 9492 checks with 0 failures, and its pytest files 26 passed. The reviewer ran `ros2_ws`, 762 passed and 6 skipped, and `tools`, 210 passed and 60 skipped, on the first commit. CI's `firmware` job, with all three ESP-IDF builds, passed on f7f159b, which only adds this review to 8bfa96a, the last commit reviewed before we merged main.
 
 Reviews: [6550526489](https://github.com/aic3/auto_rover/pull/183#pullrequestreview-6550526489) approved pending CI with F1 to F3, and [6550543812](https://github.com/aic3/auto_rover/pull/183#pullrequestreview-6550543812) approved pending CI with nothing open.
 
@@ -68,7 +68,7 @@ Still open in Iteration 0 — Sim first:
 #### Iteration 1 — Rolling chassis
 
 - [x] CAD and print P01 tub, P02 lid, P04 pods, P05 hubs, P18–P19 and P06 tires, all in PLA. All printed on the owner's MK3S by 2026-12-21. Fitting the motors, boards and pack waits for parts
-- [ ] Print P24's `gauge` and `template`, try the switches, cut the lid's window, then print and fit the P24 service panel
+- [ ] Print P24's `gauge` and `template`, try the switches, print lid rB with its window, then print and fit the P24 service panel
 - [ ] Firmware: motor PID, encoders, IMU, RC receiver, e-stop, watchdog, and the Pi link from [docs/base-protocol.md](base-protocol.md) ([ADR 0011](adr/0011-own-protocol-for-the-esp32-link.md)). Written in `firmware/` and tested on the host, driving from the RC sticks included, not yet on an ESP32
 - [x] `twinrover_base` package: the ESP32 link over serial and UDP, joint_states, battery ([ADR 0011](adr/0011-own-protocol-for-the-esp32-link.md))
 - [x] Frame types for the IMU, bumper and e-stop, and `wheel/odom` from the wheel frames, published by `twinrover_base` ([docs/base-protocol.md](base-protocol.md)), so the firmware has a message for every sensor it reads in iteration 1
