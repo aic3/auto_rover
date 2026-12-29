@@ -8,6 +8,7 @@
 #include "battery_cutoff.h"
 #include "board_config.h"
 #include "crsf.h"
+#include "sbus.h"
 #include "debounce.h"
 #include "ina219_math.h"
 #include "plant.h"
@@ -575,20 +576,25 @@ static void test_a_reset_is_noticed_and_an_unknown_report_stops_the_packet(void)
 
 // --- RC ---------------------------------------------------------------------
 
-static size_t channels_frame(const uint16_t channels[16], uint8_t *out)
+static const rc_config_t RC = {.e_stop_channel = 5, .drive_channel = 6, .forward_channel = 2, .turn_channel = 1,
+                               .on_above_us = 1700.0f, .deadband = 0.05f, .timeout_us = 250000};
+
+static void pack_channels(const uint16_t channels[16], uint8_t *out)
+{
+    memset(out, 0, 22);
+    for (int at = 0; at < 16 * 11; at++) {
+        if (channels[at / 11] & (1 << (at % 11))) {
+            out[at / 8] |= (uint8_t)(1 << (at % 8));
+        }
+    }
+}
+
+static size_t crsf_frame(const uint16_t channels[16], uint8_t *out)
 {
     out[0] = 0xC8;
     out[1] = 24;
     out[2] = CRSF_RC_CHANNELS_PACKED;
-    memset(out + 3, 0, 22);
-    for (int ch = 0; ch < 16; ch++) {
-        for (int bit = 0; bit < 11; bit++) {
-            if (channels[ch] & (1 << bit)) {
-                int at = ch * 11 + bit;
-                out[3 + at / 8] |= (uint8_t)(1 << (at % 8));
-            }
-        }
-    }
+    pack_channels(channels, out + 3);
     out[25] = crsf_crc8(out + 2, 23);
     return 26;
 }
@@ -610,34 +616,30 @@ static void test_crsf_channels_unpack_and_drive_the_e_stop(void)
     }
     channels[4] = 1811;   // channel 5 high: run
     uint8_t frame[32];
-    size_t n = channels_frame(channels, frame);
+    size_t n = crsf_frame(channels, frame);
     crsf_t crsf;
     crsf_init(&crsf);
-    CHECK(crsf_e_stop(&crsf, 0, 5, 250000, 1700.0f));   // nothing heard yet
+    CHECK(rc_e_stop(&crsf.rc, 0, &RC));   // nothing heard yet
     const uint8_t garbage[] = {0x12, 0x34};
     CHECK(!feed(&crsf, garbage, sizeof garbage, 0));
     CHECK(feed(&crsf, frame, n, 1000));
     for (int i = 0; i < 16; i++) {
-        CHECK(crsf.channels[i] == channels[i]);
+        CHECK(crsf.rc.channels[i] == channels[i]);
     }
-    NEAR(crsf_channel_us(&crsf, 5), 2011.875, 1e-3);
-    NEAR(crsf_channel_us(&crsf, 1), 987.5, 1e-3);
-    CHECK(!crsf_e_stop(&crsf, 200000, 5, 250000, 1700.0f));
-    CHECK(crsf_e_stop(&crsf, 252000, 5, 250000, 1700.0f));   // link lost
+    NEAR(rc_channel_us(&crsf.rc, 5), 2011.875, 1e-3);
+    NEAR(rc_channel_us(&crsf.rc, 1), 987.5, 1e-3);
+    CHECK(!rc_e_stop(&crsf.rc, 200000, &RC));
+    CHECK(rc_e_stop(&crsf.rc, 252000, &RC));   // link lost
     channels[4] = 992;    // switch to the middle: stop
-    n = channels_frame(channels, frame);
+    n = crsf_frame(channels, frame);
     CHECK(feed(&crsf, frame, n, 300000));
-    CHECK(crsf_e_stop(&crsf, 300000, 5, 250000, 1700.0f));
+    CHECK(rc_e_stop(&crsf.rc, 300000, &RC));
     frame[25] ^= 0xFF;
     CHECK(!feed(&crsf, frame, n, 310000) && crsf.bad_frames == 1);
 }
 
-// --- INA219 and debounce ----------------------------------------------------
-
 static void test_the_sticks_drive_only_with_the_switch_on_and_the_link_up(void)
 {
-    const crsf_sticks_config_t c = {.drive_channel = 6, .forward_channel = 2, .turn_channel = 1,
-                                    .on_above_us = 1700.0f, .deadband = 0.05f, .timeout_us = 250000};
     uint16_t channels[16];
     for (int i = 0; i < 16; i++) {
         channels[i] = 992;
@@ -648,23 +650,158 @@ static void test_the_sticks_drive_only_with_the_switch_on_and_the_link_up(void)
     uint8_t frame[32];
     crsf_t crsf;
     crsf_init(&crsf);
-    CHECK(!crsf_sticks(&crsf, 0, &c).on);
-    CHECK(feed(&crsf, frame, channels_frame(channels, frame), 1000));
-    crsf_sticks_t s = crsf_sticks(&crsf, 2000, &c);
+    CHECK(!rc_sticks(&crsf.rc, 0, &RC).on);
+    CHECK(feed(&crsf, frame, crsf_frame(channels, frame), 1000));
+    rc_sticks_t s = rc_sticks(&crsf.rc, 2000, &RC);
     CHECK(s.on);
     NEAR(s.forward, (0.5 - 0.05) / 0.95, 0.002);
     NEAR(s.turn, -1.0, 1e-3);   // right is negative in ROS
-    CHECK(!crsf_sticks(&crsf, 251001, &c).on);   // no channels for over 250 ms
+    CHECK(!rc_sticks(&crsf.rc, 251001, &RC).on);   // no channels for over 250 ms
     channels[0] = 992 + 40;     // 5 % of 819 is 41
     channels[1] = 172;
-    CHECK(feed(&crsf, frame, channels_frame(channels, frame), 300000));
-    s = crsf_sticks(&crsf, 300000, &c);
+    CHECK(feed(&crsf, frame, crsf_frame(channels, frame), 300000));
+    s = rc_sticks(&crsf.rc, 300000, &RC);
     CHECK(s.on && s.turn == 0.0f && s.forward == -1.0f);
     channels[5] = 172;
-    CHECK(feed(&crsf, frame, channels_frame(channels, frame), 400000));
-    s = crsf_sticks(&crsf, 400000, &c);
+    CHECK(feed(&crsf, frame, crsf_frame(channels, frame), 400000));
+    s = rc_sticks(&crsf.rc, 400000, &RC);
     CHECK(!s.on && s.forward == 0.0f && s.turn == 0.0f);
 }
+
+static bool feed_sbus(sbus_t *sbus, const uint8_t *data, size_t len, int64_t now_us)
+{
+    bool got = false;
+    for (size_t i = 0; i < len; i++) {
+        got |= sbus_push(sbus, data[i], now_us);
+    }
+    return got;
+}
+
+// One frame after a gap, as the receiver sends them.
+static bool send_sbus(sbus_t *sbus, const uint16_t channels[16], uint8_t flags, int64_t now_us)
+{
+    uint8_t frame[SBUS_FRAME] = {SBUS_HEADER};
+    pack_channels(channels, frame + 1);
+    frame[23] = flags;
+    sbus_gap(sbus);
+    return feed_sbus(sbus, frame, sizeof frame, now_us);
+}
+
+// Both switches on and the right stick half forward.
+static void driving(uint16_t channels[16])
+{
+    for (int i = 0; i < 16; i++) {
+        channels[i] = 992;
+    }
+    channels[1] = 1401;
+    channels[4] = channels[5] = 1811;
+}
+
+static void test_sbus_channels_unpack_and_drive_the_e_stop(void)
+{
+    // Center on every channel, worked out by hand: 992 is 0b01111100000, sent low bit first.
+    const uint8_t centered[SBUS_FRAME] = {0x0F, 0xE0, 0x03, 0x1F, 0xF8, 0xC0, 0x07, 0x3E, 0xF0, 0x81, 0x0F, 0x7C,
+                                          0xE0, 0x03, 0x1F, 0xF8, 0xC0, 0x07, 0x3E, 0xF0, 0x81, 0x0F, 0x7C, 0x00, 0x00};
+    sbus_t sbus;
+    sbus_init(&sbus);
+    CHECK(rc_e_stop(&sbus.rc, 0, &RC));   // nothing heard yet
+    sbus_gap(&sbus);
+    CHECK(feed_sbus(&sbus, centered, sizeof centered, 500));
+    for (int i = 0; i < 16; i++) {
+        CHECK(sbus.rc.channels[i] == 992);
+    }
+    CHECK(rc_e_stop(&sbus.rc, 500, &RC));   // the switch isn't high
+
+    uint16_t channels[16];
+    driving(channels);
+    channels[15] = 2047;
+    CHECK(send_sbus(&sbus, channels, 0, 1000));
+    for (int i = 0; i < 16; i++) {
+        CHECK(sbus.rc.channels[i] == channels[i]);
+    }
+    CHECK(!rc_e_stop(&sbus.rc, 200000, &RC) && rc_sticks(&sbus.rc, 200000, &RC).on);
+    CHECK(rc_e_stop(&sbus.rc, 252000, &RC));   // the receiver went silent
+    // The fail-safe preset: the receiver keeps sending, with the e-stop channel low.
+    channels[4] = 172;
+    CHECK(send_sbus(&sbus, channels, 0, 300000));
+    CHECK(rc_e_stop(&sbus.rc, 300000, &RC));
+}
+
+static void test_sbus_stops_on_its_failsafe_flag_and_on_a_row_of_lost_frames(void)
+{
+    uint16_t channels[16];
+    driving(channels);
+    sbus_t sbus;
+    sbus_init(&sbus);
+    CHECK(send_sbus(&sbus, channels, SBUS_FRAME_LOST, 0) && rc_e_stop(&sbus.rc, 0, &RC));   // never heard the transmitter
+    CHECK(send_sbus(&sbus, channels, 0, 1000) && !rc_e_stop(&sbus.rc, 1000, &RC));
+    CHECK(send_sbus(&sbus, channels, SBUS_FAILSAFE | SBUS_FRAME_LOST, 15000));
+    CHECK(rc_e_stop(&sbus.rc, 15000, &RC) && !rc_sticks(&sbus.rc, 15000, &RC).on);
+    CHECK(send_sbus(&sbus, channels, SBUS_FRAME_LOST, 20000) && rc_e_stop(&sbus.rc, 20000, &RC));   // no new channels yet
+    CHECK(send_sbus(&sbus, channels, 0, 30000) && !rc_e_stop(&sbus.rc, 30000, &RC));   // the link is back
+    // One lost frame doesn't stop the rover. 250 ms of them does, though the channels still say drive.
+    int64_t now = 30000;
+    for (; now <= 280000; now += 10000) {
+        CHECK(!rc_e_stop(&sbus.rc, now, &RC));
+        send_sbus(&sbus, channels, SBUS_FRAME_LOST, now);
+    }
+    CHECK(rc_e_stop(&sbus.rc, now, &RC));
+}
+
+static void test_sticks_that_drive_and_never_change_count_as_a_lost_link(void)
+{
+    rc_config_t config = RC;
+    config.frozen_us = 2000000;
+    uint16_t channels[16];
+    driving(channels);
+    sbus_t sbus;
+    sbus_init(&sbus);
+    // The transmitter goes off and the receiver repeats the last channels, with no flag.
+    int64_t now = 0;
+    for (; now <= 2000000; now += 14000) {
+        CHECK(send_sbus(&sbus, channels, 0, now) && !rc_e_stop(&sbus.rc, now, &config));
+    }
+    CHECK(send_sbus(&sbus, channels, 0, now));
+    CHECK(rc_e_stop(&sbus.rc, now, &config) && !rc_sticks(&sbus.rc, now, &config).on);
+    CHECK(!rc_e_stop(&sbus.rc, now, &RC));   // 0 turns the check off
+    channels[1]++;                           // one step is enough to show there's a hand on it
+    CHECK(send_sbus(&sbus, channels, 0, now) && !rc_e_stop(&sbus.rc, now, &config));
+    // Untouched sticks are fine, centered or with the drive switch off.
+    channels[1] = 992;
+    CHECK(send_sbus(&sbus, channels, 0, now) && send_sbus(&sbus, channels, 0, now + 60000000));
+    CHECK(!rc_e_stop(&sbus.rc, now + 60000000, &config));
+    channels[1] = 1401;
+    channels[5] = 172;
+    CHECK(send_sbus(&sbus, channels, 0, now + 60000000) && send_sbus(&sbus, channels, 0, now + 90000000));
+    CHECK(!rc_e_stop(&sbus.rc, now + 90000000, &config));
+}
+
+static void test_sbus_gets_back_in_step_at_the_next_gap(void)
+{
+    uint16_t channels[16];
+    driving(channels);
+    uint8_t frame[SBUS_FRAME] = {SBUS_HEADER};
+    pack_channels(channels, frame + 1);
+    sbus_t sbus;
+    sbus_init(&sbus);
+    CHECK(!feed_sbus(&sbus, frame, sizeof frame, 0));       // no gap seen yet, so this may be mid-frame
+    sbus_gap(&sbus);
+    CHECK(!feed_sbus(&sbus, frame + 7, sizeof frame - 7, 0) && sbus.bad_frames == 1);
+    CHECK(!feed_sbus(&sbus, frame, sizeof frame, 0));       // out of step until the gap
+    sbus_gap(&sbus);
+    CHECK(feed_sbus(&sbus, frame, sizeof frame, 0) && feed_sbus(&sbus, frame, sizeof frame, 0));   // back to back is fine
+    feed_sbus(&sbus, frame, 10, 0);
+    sbus_gap(&sbus);                                        // cut short
+    CHECK(sbus.bad_frames == 2 && feed_sbus(&sbus, frame, sizeof frame, 0));
+    frame[24] = 0x55;                                       // no end byte
+    CHECK(!feed_sbus(&sbus, frame, sizeof frame, 0) && sbus.bad_frames == 3);
+    frame[24] = 0x00;
+    frame[23] = 0x40;                                       // bits the flags don't use
+    sbus_gap(&sbus);
+    CHECK(!feed_sbus(&sbus, frame, sizeof frame, 0) && sbus.bad_frames == 4);
+}
+
+// --- INA219 and debounce ----------------------------------------------------
 
 static void test_ina219_registers_become_pack_volts_and_amps(void)
 {
@@ -1022,6 +1159,10 @@ int main(void)
     test_a_reset_is_noticed_and_an_unknown_report_stops_the_packet();
     test_crsf_channels_unpack_and_drive_the_e_stop();
     test_the_sticks_drive_only_with_the_switch_on_and_the_link_up();
+    test_sbus_channels_unpack_and_drive_the_e_stop();
+    test_sbus_stops_on_its_failsafe_flag_and_on_a_row_of_lost_frames();
+    test_sticks_that_drive_and_never_change_count_as_a_lost_link();
+    test_sbus_gets_back_in_step_at_the_next_gap();
     test_ina219_registers_become_pack_volts_and_amps();
     test_debounce_waits_for_a_steady_level();
     test_the_tick_sends_each_frame_at_its_rate();

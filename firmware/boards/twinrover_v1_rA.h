@@ -1,7 +1,7 @@
 // TwinRover v1, electronics revision A: an ESP32-S3-DevKitC-1 N16R8, two
 // TB6612FNG dual drivers, four 12 V JGA25-370 gearmotors with Hall encoders,
 // a BNO085 and an INA219 on I2C, two bumper microswitches, a latching e-stop
-// button and a RadioMaster RP1 ExpressLRS receiver (docs/bom.md).
+// button and a RadioLink R9DS receiver (docs/bom.md).
 //
 // Proposed: nothing has been wired to this map yet. Check every pin against
 // your board before you solder, and change this file, not the components,
@@ -65,7 +65,8 @@
 #define BOARD_BUMPER_PINS {3, 46}   // left, right
 #define BOARD_BUMPER_PRESSED_LEVEL 1
 
-// --- RC receiver: the RP1's CRSF TX into this pin, 420000 baud.
+// --- RC receiver: the R9DS's SBUS output, or an ExpressLRS receiver's CRSF TX,
+// into this pin. At most 3.3 V: measure the R9DS first (firmware/README.md).
 #define BOARD_RC_RX_PIN 38
 #define BOARD_RC_UART 1
 

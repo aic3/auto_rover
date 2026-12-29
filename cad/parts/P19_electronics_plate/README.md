@@ -16,7 +16,12 @@ Room below the plate, down to what's under it:
 | Over the pack, x from -39 to 39 mm | 14 mm, down to the straps. 11 mm under the screw tips at (-30, ±50) |
 | Over the front motors, x from 49 to 82 mm | 24 mm, down to the motors' tops |
 
-The ESP32 board on its headers with jumper wires is about 22 mm tall, so put it over the front motors, along y. Lower boards, such as the TB6612 drivers, the INA219 and the receiver, fit over the pack.
+The ESP32 board on its headers with jumper wires is about 22 mm tall, so put it over the front motors, along y. Lower boards, such as the TB6612 drivers and the INA219, fit over the pack. The R9DS receiver, 43 × 24 × 15 mm, is 1 mm too tall for that, so it shares the space over the front motors with the ESP32. Both lie along y:
+
+- The R9DS goes at the left end, y > 0. Hold it with two cable ties, each through the holes at x = 40 and 70 mm, in the rows at y = 30 and 60 mm. No other pair of rows has grooves that fit around it there. It lies beside the mount boss at (70, 50) and may touch it.
+- The ESP32 board goes to the right of it, between the two front mount bosses. A DevKitC-1 is about 63 mm long, not measured on ours.
+
+We haven't tried this layout. Measure both boards and lay them on the plate before you tie them. Check the room under the R9DS from x = 39 to 49 mm too, which the table doesn't cover.
 
 Fit it in this order:
 
