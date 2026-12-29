@@ -7,7 +7,7 @@
 ## Accomplished
 
 - **The BOM records the last three small parts, bought on Amazon on 2026-12-29.** The Walmart listings for the 100 nF capacitor and the heat shrink were gone. The 1N4148 row links the BOJACK 125-pack ($6.35 with tax), the capacitor row the 30-pack of 104 ceramics ($9.41), and the heat shrink row describes the 130-piece kit we bought ($13.24). We didn't record that kit's listing, so a similar MILAPEAK kit is linked and marked not checked.
-- **The purchase tracker in [#148](https://github.com/aic3/auto_rover/issues/148) has the three orders.** The 10 kΩ resistors are marked on hand from the owner's photo, so the resistor kit isn't needed. The e-stop that came apart on 2026-12-26 is repaired and in hand. The owner's photo of the 2026-12-15 package shows everything ordered in it except the TB6612 bag, whose label is still to confirm. With the lead wire ordered, every iteration 1 part is ordered or in hand.
+- **The purchase tracker in [#148](https://github.com/aic3/auto_rover/issues/148) has the three orders.** The 10 kΩ resistors are marked on hand from the owner's photo, so the resistor kit isn't needed. The e-stop that came apart on 2026-12-26 is repaired and in hand. The owner's photo and word on 2026-12-29 account for everything in the 2026-12-15 package, including the TB6612 bag and the charger. The owner also has a soldering iron, cable ties, jumper wires and a USB-C cable, so nothing is left to buy for the first build. With the lead wire ordered, every iteration 1 part is ordered or in hand.
 
 ## Changes since the previous review
 
