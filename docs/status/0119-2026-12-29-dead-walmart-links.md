@@ -1,25 +1,25 @@
-# Status review 0119: replacing dead Walmart links
+# Status review 0119: the small wiring parts we bought
 
 - **Date:** 2026-12-29
-- **Stage:** [PR 185](https://github.com/aic3/auto_rover/pull/185), 2 commits, 2 files, +3 / -3 lines before this review
+- **Stage:** [PR 185](https://github.com/aic3/auto_rover/pull/185), 4 commits, 2 files, +5 / -5 lines before this review
 - **Previous review:** [0118](0118-2026-12-29-jst-ph-plugs-small-parts.md)
 
 ## Accomplished
 
-- **The 100 nF capacitor and heat shrink rows link Amazon.** The owner found both Walmart listings gone on 2026-12-29. The capacitor row links a 30-pack (`B0GY3C36PN`) or a 100-pack (`B0CJQX1VSD`), and the heat shrink row links a MILAPEAK 130-piece kit (`B071H5XC7C`) or a Nilight kit (`B015N3KFDU`).
-- **The 1N4148 row leads with an Amazon 100-pack** (`B06XB1R2NK`). The Walmart NTE diode stays as the second choice.
-- **The purchase tracker in [#148](https://github.com/aic3/auto_rover/issues/148) has the same links.** The 10 kΩ resistors are marked on hand there, from the owner's photo, so the resistor kit isn't needed.
+- **The BOM records the last three small parts, bought on Amazon on 2026-12-29.** The Walmart listings for the 100 nF capacitor and the heat shrink were gone. The 1N4148 row links the BOJACK 125-pack ($6.35 with tax), the capacitor row the 30-pack of 104 ceramics ($9.41), and the heat shrink row describes the 130-piece kit we bought ($13.24). We didn't record that kit's listing, so a similar MILAPEAK kit is linked and marked not checked.
+- **The purchase tracker in [#148](https://github.com/aic3/auto_rover/issues/148) has the three orders.** The 10 kΩ resistors are marked on hand from the owner's photo, so the resistor kit isn't needed. The only iteration 1 part still to get is the e-stop replacement, plus pack lead wire if the owner has none.
 
 ## Changes since the previous review
 
-- The three rows' costs go back to estimates, because our tools can't load Amazon. The values stay at 5, 10 and 10, so the totals don't change.
+- The three rows' costs come from the orders, with tax, so the small-parts figure left out of the v1 total goes from about $76 to about $79.
 - The reviewer ran `tools` on the reviewed commit, 210 passed and 60 skipped. The prose and profile checks passed.
 
-Review: [6552045578](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552045578) approved pending CI.
+Reviews: [6552045578](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552045578) and [6552158051](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552158051), both approved pending CI.
 
 | Finding | What it was | How it was handled |
 | --- | --- | --- |
-| F1 | Were the listing details read from the pages? | No, from search result titles. The rows already say the prices weren't checked, and the owner sees each listing when ordering |
+| F1 | Were the listing details read from the pages? | The rows now link the packs we bought, from the owner's order page |
+| F2 | The new prices include tax, unlike other rows | Each note now says "with tax" |
 
 ## Roadmap
 
@@ -138,11 +138,10 @@ Still open in Iteration 0 — Sim first:
 
 ## Next up
 
-1. Order the 1N4148, the 100 nF capacitors and the heat shrink, and record them in #148.
-2. Check the Amazon parts due 2026-12-31 as they arrive, and measure the M4 washers.
-3. Request the e-stop replacement.
+1. Check the Amazon parts due 2026-12-31 as they arrive, and measure the M4 washers.
+2. Request the e-stop replacement.
+3. Check the 10 kΩ resistors with a multimeter, then measure the R9DS signal as in `firmware/README.md`.
 
 ## Risks and open questions
 
-- None of the new Amazon listings were opened from here, so check the value, count and price on each page before you order.
-- Check the 10 kΩ resistors from the photo with a multimeter before you fit them.
+- Newark hasn't given a delivery date for the shunts. Until they're fitted, the rover can't drive on the floor with the INA219 in the motor path.
