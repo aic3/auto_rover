@@ -1,13 +1,13 @@
 # Status review 0119: the small wiring parts we bought
 
 - **Date:** 2026-12-29
-- **Stage:** [PR 185](https://github.com/aic3/auto_rover/pull/185), 5 commits, 2 files, +6 / -5 lines before this review
+- **Stage:** [PR 185](https://github.com/aic3/auto_rover/pull/185), 8 commits, +7 / -5 lines in `docs/bom.md` and `CHANGELOG.md` before this review
 - **Previous review:** [0118](0118-2026-12-29-jst-ph-plugs-small-parts.md)
 
 ## Accomplished
 
 - **The BOM records the last three small parts, bought on Amazon on 2026-12-29.** The Walmart listings for the 100 nF capacitor and the heat shrink were gone. The 1N4148 row links the BOJACK 125-pack ($6.35 with tax), the capacitor row the 30-pack of 104 ceramics ($9.41), and the heat shrink row describes the 130-piece kit we bought ($13.24). We didn't record that kit's listing, so a similar MILAPEAK kit is linked and marked not checked.
-- **The purchase tracker in [#148](https://github.com/aic3/auto_rover/issues/148) has the three orders.** The 10 kΩ resistors are marked on hand from the owner's photo, so the resistor kit isn't needed. The e-stop that came apart on 2026-12-26 is repaired and in hand. With the lead wire ordered, every iteration 1 part is ordered or in hand.
+- **The purchase tracker in [#148](https://github.com/aic3/auto_rover/issues/148) has the three orders.** The 10 kΩ resistors are marked on hand from the owner's photo, so the resistor kit isn't needed. The e-stop that came apart on 2026-12-26 is repaired and in hand. The owner's photo of the 2026-12-15 package shows everything ordered in it except the TB6612 bag, whose label is still to confirm. With the lead wire ordered, every iteration 1 part is ordered or in hand.
 
 ## Changes since the previous review
 
@@ -16,12 +16,15 @@
 - The three rows' costs come from the orders, with tax, so the small-parts figure left out of the v1 total goes from about $76 to about $90, with the wire.
 - The reviewer ran `tools` on the reviewed commit, 210 passed and 60 skipped. The prose and profile checks passed.
 
-Reviews: [6552045578](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552045578) and [6552158051](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552158051), both approved pending CI.
+Reviews: [6552045578](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552045578) and [6552158051](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552158051), both approved pending CI, and [6552219061](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552219061), approved with suggestions.
 
 | Finding | What it was | How it was handled |
 | --- | --- | --- |
 | F1 | Were the listing details read from the pages? | The rows now link the packs we bought, from the owner's order page |
 | F2 | The new prices include tax, unlike other rows | Each note now says "with tax" |
+| F3 | This review's stage line was out of date | Updated |
+| F4 | The 14 AWG wire link lost its "not checked" note | Restored |
+| F5 | The e-stop repair had no date | 2026-12-29 |
 
 ## Roadmap
 
