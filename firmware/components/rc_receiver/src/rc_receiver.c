@@ -9,6 +9,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hal/uart_ll.h"
 #include "sbus.h"
 
 static const char *TAG = "rc";
@@ -99,6 +100,8 @@ esp_err_t rc_receiver_start(const rc_receiver_config_t *rc_config)
         // The inverted line idles low, so pull it there when nothing's plugged in.
         ESP_RETURN_ON_ERROR(uart_set_line_inverse(config.uart, UART_SIGNAL_RXD_INV), TAG, "UART inversion");
         ESP_RETURN_ON_ERROR(gpio_set_pull_mode(config.rx_pin, GPIO_PULLDOWN_ONLY), TAG, "RC pin");
+        // Drop bytes with a parity error, SBUS's only check. The frame then comes up short and doesn't count.
+        uart_ll_discard_error_data(UART_LL_GET_HW(config.uart), true);
     }
     return xTaskCreate(sbus ? sbus_task : crsf_task, "rc_receiver", 4096, NULL, 8, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
 }

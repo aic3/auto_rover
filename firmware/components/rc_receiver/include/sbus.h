@@ -3,7 +3,8 @@
 // A frame is 25 bytes: [0x0F][22 bytes of channels][flags][end]. The channels
 // are packed as in CRSF, see rc_channels.h.
 //
-// There's no checksum, and 0x0F can turn up inside a frame, so a frame may
+// There's no checksum, only the parity bit, which rc_receiver.c has the UART
+// check. 0x0F can turn up inside a frame, so a frame may
 // only start after a gap in the stream or right behind a good frame.
 //
 // Two flags tell us about the link. "Frame lost" means the receiver missed

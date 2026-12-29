@@ -737,6 +737,7 @@ static void test_sbus_stops_on_its_failsafe_flag_and_on_a_row_of_lost_frames(voi
     CHECK(send_sbus(&sbus, channels, 0, 1000) && !rc_e_stop(&sbus.rc, 1000, &RC));
     CHECK(send_sbus(&sbus, channels, SBUS_FAILSAFE | SBUS_FRAME_LOST, 15000));
     CHECK(rc_e_stop(&sbus.rc, 15000, &RC) && !rc_sticks(&sbus.rc, 15000, &RC).on);
+    CHECK(send_sbus(&sbus, channels, SBUS_FRAME_LOST, 20000) && rc_e_stop(&sbus.rc, 20000, &RC));   // no new channels yet
     CHECK(send_sbus(&sbus, channels, 0, 30000) && !rc_e_stop(&sbus.rc, 30000, &RC));   // the link is back
     // One lost frame doesn't stop the rover. 250 ms of them does, though the channels still say drive.
     int64_t now = 30000;

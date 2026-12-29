@@ -140,7 +140,7 @@ ctest --test-dir /tmp/firmware-host --output-on-failure
 FIRMWARE_HOST_BUILD=/tmp/firmware-host PYTHONPATH=ros2_ws/src/twinrover_base:ros2_ws/src/twinrover_description pytest -q firmware/test
 ```
 
-`test_main.c` unit-tests the pure C files. `test_board.py` checks the board header's rates, wheel speed cap and encoder counts against the profiles and the protocol doc, since the firmware can't read a profile. `test_frames.py` checks that the C and `twinrover_base/protocol.py` write the same bytes, read each other's frames and refuse the same broken ones. `test_rover_sim.py` runs the control tick against a simulated drivetrain (`plant.h`), with wheel commands from `link.Base` and its frames read back by `link.Base` and `WheelOdometry`, as `base_bridge` does. CI's `firmware` job runs all four, then builds the firmware twice with ESP-IDF: as it ships, and with the Wi-Fi link and no RC e-stop.
+`test_main.c` unit-tests the pure C files. `test_board.py` checks the board header's rates, wheel speed cap and encoder counts against the profiles and the protocol doc, since the firmware can't read a profile. `test_frames.py` checks that the C and `twinrover_base/protocol.py` write the same bytes, read each other's frames and refuse the same broken ones. `test_rover_sim.py` runs the control tick against a simulated drivetrain (`plant.h`), with wheel commands from `link.Base` and its frames read back by `link.Base` and `WheelOdometry`, as `base_bridge` does. CI's `firmware` job runs all four, then builds the firmware three times with ESP-IDF: as it ships, with the Wi-Fi link and no RC e-stop, and with an ExpressLRS receiver.
 
 ## Rules
 

@@ -47,8 +47,10 @@ bool sbus_push(sbus_t *sbus, uint8_t byte, int64_t now_us)
         return false;
     }
     sbus->flags = flags;
-    sbus->rc.failsafe = flags & SBUS_FAILSAFE;
-    if (!(flags & (SBUS_FRAME_LOST | SBUS_FAILSAFE))) {
+    if (flags & SBUS_FAILSAFE) {
+        sbus->rc.failsafe = true;   // until new channels come, not only until the next frame
+    } else if (!(flags & SBUS_FRAME_LOST)) {
+        sbus->rc.failsafe = false;
         rc_channels_unpack(&sbus->rc, sbus->buffer + 1, now_us);
     }
     return true;

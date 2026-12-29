@@ -1,0 +1,4 @@
+# CI's third firmware build: an ExpressLRS receiver and the RC log, the
+# fallback if the R9DS fails its switch-off tests (firmware/README.md).
+CONFIG_TWINROVER_RC_RECEIVER_CRSF=y
+CONFIG_TWINROVER_LOG_RC=y

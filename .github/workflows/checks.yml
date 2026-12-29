@@ -123,7 +123,8 @@ jobs:
     # encoders, BNO085, SBUS and CRSF parsing, and the control tick) is built with
     # gcc and unit-tested, then checked against twinrover_base's Python end
     # of the link. Then the whole firmware is built with ESP-IDF v6.1.1,
-    # once as it ships and once with the Wi-Fi link and the RC e-stop off, so
+    # as it ships, with the Wi-Fi link and the RC e-stop off, and with an
+    # ExpressLRS receiver, so
     # every branch of main.c compiles. No hardware.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
@@ -160,6 +161,8 @@ jobs:
           idf.py -B /tmp/build -D SDKCONFIG=/tmp/build/sdkconfig build
           idf.py -B /tmp/build-udp -D SDKCONFIG=/tmp/build-udp/sdkconfig \
             -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;test/sdkconfig.ci_udp" build
+          idf.py -B /tmp/build-crsf -D SDKCONFIG=/tmp/build-crsf/sdkconfig \
+            -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;test/sdkconfig.ci_crsf" build
 
   ros2-build:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
