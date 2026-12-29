@@ -2,7 +2,7 @@
 
 Real-time tier: motor PWM and PID, encoders, IMU, battery monitor, bumper switches, RC receiver and the hardware e-stop. It talks to `twinrover_base` on the Pi with our own framed protocol over USB serial or Wi-Fi UDP ([docs/base-protocol.md](../docs/base-protocol.md), [ADR 0011](../docs/adr/0011-own-protocol-for-the-esp32-link.md)). The Pi applies the stale-command rule and the skid-steer math and sends wheel speeds.
 
-**Status, 2026-12-26:** version 0.4.0 builds with ESP-IDF v6.1.1 and passes its host tests, but it hasn't run on an ESP32 yet. Every pin, gain and count in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h) is proposed. Run the bench checks below before the wheels touch the ground. The ToF imagers and the bumpers come in iteration 3.
+**Status, 2026-12-29:** version 0.5.0 builds with ESP-IDF v6.1.1 and passes its host tests, but it hasn't run on an ESP32 yet. Every pin, gain and count in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h) is proposed. Run the bench checks below before the wheels touch the ground. The ToF imagers and the bumpers come in iteration 3.
 
 ## Layout (ESP-IDF)
 
@@ -19,7 +19,8 @@ firmware/
     imu_bno085/            SH-2 reports (shtp.c) and the BNO085 on I2C (bno085.c)
     battery_ina219/        Register math (ina219_math.c) and the INA219 on I2C (ina219.c)
     bumper/                Debouncing (debounce.c) and the microswitch pins (bumper.c)
-    rc_receiver/           CRSF from the ExpressLRS receiver (crsf.c) on a UART (rc_receiver.c)
+    rc_receiver/           SBUS from a RadioLink receiver (sbus.c) or CRSF from an ExpressLRS one (crsf.c) on a UART
+                           (rc_receiver.c), and what the channels mean (rc_channels.c)
   boards/
     twinrover_v1_rA.h      Pin map and hardware options for one electronics revision
     board_config.h         Rates, timeouts and the control tick's settings from the board header
@@ -35,7 +36,7 @@ Each component splits into a pure C file, with no ESP-IDF, and a thin driver. Th
 | `control`, core 1, highest priority but one | 100 Hz | Reads the encoders, the e-stop sense pin, the bumpers and the RC e-stop. `rover_tick` decides with `safety.c` whether the wheels may turn, runs each wheel's PID, and sends `WHEEL_STATE` at 50 Hz, `STATUS` at 20 Hz and on every change, `HEALTH` at 1 Hz and on every change, and `FIRMWARE` at startup and every 5 s. Then it sets the motors |
 | `sensors`, core 1 | 500 Hz poll | Reads the BNO085 and sends an `IMU` frame with each game rotation vector, 100 Hz. Reads the INA219 and sends `BATTERY` at 2 Hz. Starts either one again if it didn't start or goes quiet |
 | `pi_link_rx` | as frames come | Decodes `WHEEL_CMD` frames and hands them to the control tick |
-| `rc_receiver` | as bytes come | Parses CRSF channels from the receiver, for the e-stop and the sticks |
+| `rc_receiver` | as bytes come | Parses SBUS or CRSF channels from the receiver, for the e-stop and the sticks |
 
 ### Driving from the RC sticks
 
@@ -47,7 +48,11 @@ The wheels brake (both motor inputs high, a short brake) and each PID starts ove
 
 - **No good `WHEEL_CMD` for 0.5 s**, or none since startup. This is the profile's `drive.cmd_timeout_s`, proposed. The firmware can't read the profile, so `test_board.py` checks that `CMD_TIMEOUT_US` matches it. A command that isn't finite doesn't count.
 - **The e-stop button is pressed.** It acts on the next tick, within 10 ms, and a release must hold 50 ms. The button also cuts the drivers' STBY line in hardware, see the wiring below.
-- **The RC e-stop is on:** the e-stop channel, channel 5 by default, is at or below 1700 us, or the receiver has sent no channels for 250 ms. ExpressLRS stops sending channels when it loses the transmitter, so a lost link stops the rover.
+- **The RC e-stop is on:** the e-stop channel, channel 5 by default, is at or below 1700 us.
+- **The RC link is lost.** Any of these counts, and each one is an e-stop too:
+  - The receiver has sent no channels for 250 ms. An ExpressLRS receiver goes silent when it loses the transmitter.
+  - An SBUS frame has the failsafe flag, or every frame for 250 ms has the frame-lost flag. We haven't confirmed that the R9DS sets these.
+  - The drive switch is on, a stick is off center, and no channel has changed at all for 2 s (`CONFIG_TWINROVER_RC_FROZEN_MS`, proposed, SBUS only). A RadioLink receiver [holds the last positions](https://www.radiolink.com/pixhawk_manual) when it loses the transmitter, unless you set its fail-safe. This is only the backup: at 0.4 m/s the rover goes 0.8 m in 2 s. It also can't see a lost link while Nav2 drives and the sticks are centered, so **the fail-safe on channel 5 has to be set and tested**, see [Setting up the RadioLink AT9](#setting-up-the-radiolink-at9-and-r9ds).
 - **An e-stop has cleared, but the commands haven't paused.** The wheels stay stopped until no `WHEEL_CMD` has come for 1 s (proposed), counted from the release at the earliest. So a held stick, a stuck teleop client or an old Nav2 goal can't drive the rover off the moment you let the button up. To drive again, let go of the controls for a second, or send Nav2 a new goal: `goal_guard` on the Pi cancels the old one. A command of 0 doesn't count as the pause, because the collision monitor sends 0 for a source that still wants to move while you stand in front of the rover. This has a limit: the ESP32 only sees that no command arrived, so if Wi-Fi drops for 1 s or more after the release while a stick is still held, it takes that as the pause. Use the USB link on a rover that drives. A lost RC link is an e-stop too, so the same holds after a dropout.
 - **The control loop stops.** After 200 ms without a tick, the task watchdog's interrupt drops STBY, which turns every motor off, and then the chip resets. During the reset the STBY pin floats and the pull-down keeps STBY low.
 - **A wheel doesn't follow.** If a wheel's duty stays at 0.9 or more for 0.5 s while it turns at under a quarter of its setpoint, or backward, all four wheels brake for 2 s and then try again, and the console logs which wheel stalled. Braking only that one would drag it and pull the rover to one side. That catches an unplugged or reversed encoder, which would otherwise run the wheel at full duty, and a blocked wheel. After three stalls in a row the wheels stay braked until the commands stop for 0.5 s, so a stuck rover doesn't cook its motors. Following the setpoint for 1 s ends the row. All of these are proposed.
@@ -65,7 +70,7 @@ You need ESP-IDF v6.1 ([install guide](https://docs.espressif.com/projects/esp-i
 
 ```bash
 idf.py set-target esp32s3          # once
-idf.py menuconfig                  # TwinRover: the link, Wi-Fi, the Pi's address, the RC channel
+idf.py menuconfig                  # TwinRover: the link, Wi-Fi, the Pi's address, the RC receiver and channels
 idf.py build
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
@@ -88,9 +93,31 @@ The pin map is in [boards/twinrover_v1_rA.h](boards/twinrover_v1_rA.h). It's pro
 - **Encoders:** power them from 3.3 V, not 5 V, because the ESP32-S3's pins aren't 5 V tolerant. The PCNT counts all four edges of both channels.
 - **I2C:** the BNO085 (0x4A) and the INA219 (0x40) share SDA GPIO 13 and SCL GPIO 47. Mount the BNO085 with its x axis forward and z up, as the profile's IMU pose has no rotation. Put the INA219's shunt in the pack's positive lead, VIN+ on the pack side.
 - **Bumpers:** each KW12-3 wired normally closed to ground on GPIO 3 and 46. A press, or a broken wire, reads high.
-- **RC receiver:** the RP1's TX to GPIO 38, 5 V and ground from the power board. Bind it to an ExpressLRS 2.4 GHz transmitter and put two-position switches on channel 5, the e-stop, and channel 6, driving from the sticks. The transmitter isn't optional: without one the wheels never turn, unless you turn off `CONFIG_TWINROVER_RC_REQUIRED` for the bench.
+- **RC receiver:** the RadioLink R9DS's SBUS signal to GPIO 38, 5 V and ground from the power board. Measure the signal's voltage before you connect it, and set up the transmitter, both as in the next section. Put two-position switches on channel 5, the e-stop, and channel 6, driving from the sticks. The transmitter isn't optional: without one the wheels never turn, unless you turn off `CONFIG_TWINROVER_RC_REQUIRED` for the bench. An ExpressLRS receiver, such as the RP1, works too: its TX goes to the same pin, and you pick CRSF under "RC receiver" in `idf.py menuconfig`.
 
 The INA219 boards we listed carry a 0.1 Ohm shunt, which reads only up to 3.2 A. Four motors near stall draw more, so swap it for a 0.01 Ohm one (2512 size, 2 W or more, 1 %) before the rover drives, and set `BOARD_INA219_SHUNT_OHMS` to 0.01. The whole rover's current then goes through the board's terminals and copper, so feel them for heat after the first loaded run. At 9 A the stock shunt would also turn 8 W into heat and take 0.9 V from the motors. Until then, use the board as it is only for bench checks with the wheels off the ground.
+
+## Setting up the RadioLink AT9 and R9DS
+
+Do these in order, with the rover on a stand, wheels off the ground. Menu names are from the [AT9 manual](https://manualmachine.com/radiolink/at9/19559216-instruction-manual). None of this has been tried on our R9DS yet.
+
+If the AT9 also flies a drone, **take the drone's battery out first**, and never power both at once. Both receivers listen to the same AT9, so the drone's motors could start.
+
+1. **A model of its own.** Hold MODE for 1 s, then PARAMETER, MODEL SEL, and pick an empty memory. The rover's settings then stay apart from the drone's. Check the model's name on the home screen each time you drive. Use a plain airplane model with no mixes, and set the channel count to 10, which [the R9DS needs](https://radiolink.com/r9ds_faq).
+2. **Bind.** Give the R9DS 5 V and ground only, with the signal wire off, about 50 cm from the AT9. Turn on the AT9, then the receiver. Press ID SET for 1 s and let go. The LED flashes and then stays on.
+3. **SBUS mode.** The LED must be blue or purple. If it's red, press ID SET twice within 1 s. SBUS comes out of the channel 9 connector, according to the AT9S Pro manual.
+4. **Measure the signal before it touches the ESP32.** RadioLink doesn't state the level, and GPIO 38 takes 3.3 V at most. A meter straight on the signal shows only an average, far below the real level, because the line is low most of the time. Use an oscilloscope. Without one, put a small diode such as a 1N4148 in line with the signal, stripe away from the receiver, and a 100 nF capacitor from the stripe end to ground, and measure DC volts across the capacitor. It shows the level less about 0.5 V.
+   - **Up to about 3 V on the meter, 3.3 V or less on a scope:** wire the signal straight to GPIO 38.
+   - **More than that:** put 10 kOhm between the signal and GPIO 38, and 20 kOhm from GPIO 38 to ground. That turns 5 V into 3.3 V. Don't fit them to a 3.3 V signal, which they'd make too weak to read reliably.
+5. **Switches.** In AUX-CH, give channel 5 and channel 6 a two-position switch each. Turn on `CONFIG_TWINROVER_LOG_RC`, flash, and watch the console. With a switch on, its channel must read above 1700, and off, well below. Channel 1 must go up with the right stick to the right, and channel 2 up with the stick forward. If one goes the wrong way, flip it under REVERSE. "Bad frames" shouldn't keep climbing.
+6. **Fail-safe.** Under F/S, pick channel 5, put its switch in the stop position and press PUSH to store it. Do the same for channel 6, with the switch off. The default, NOR, holds the last position, which is what we can't have. The AT9 sends these to the receiver only about every 2 minutes, so leave both on for 3 minutes.
+7. **Switch-off test.** Start bringup as in bench check 6. Turn on both switches, hold the right stick half forward so that the wheels turn, and have someone switch the AT9 off while you hold it. **The wheels must stop within 1 s.** The log shows what stopped them: channel 5 low, flag 0x08, or no channels. If it takes about 2 s, only the backup worked: the fail-safe isn't set, so go back to step 6.
+8. **Again, right after power-up.** Switch the rover off and on, and repeat step 7 within a minute. This shows whether the receiver remembers the fail-safe. If it fails, wait 3 minutes after every power-up before you drive.
+9. **Again with the sticks centered.** Turn on channel 5 only, drive the wheels with the command from bench check 2, and switch the AT9 off. The wheels must stop within 1 s here too. The backup can't help in this one, so it's the real test of the fail-safe.
+
+Don't put the wheels on the ground until steps 7 to 9 have passed. Repeat them after you change the model's settings, bind again, or swap the receiver. If you can't get them to pass, use an ExpressLRS transmitter with the RP1, which goes silent by itself.
+
+If the rover stops while you hold a stick perfectly still, the backup is too eager. Raise `CONFIG_TWINROVER_RC_FROZEN_MS`, or set it to 0 once steps 7 to 9 pass without it.
 
 ## Bench checks
 
@@ -101,7 +128,7 @@ Do these with the rover on a stand, wheels off the ground, before it drives.
 3. **Stop.** Stop publishing. The wheels should brake within about 0.5 s, and the console logs `wheels: wheel commands stopped`. Then start again and press the e-stop while they turn: they should stop at once. Leave the publisher running and release the button: the wheels must stay still, and the console logs `wheels: e-stop cleared, waiting for the wheel commands to stop`. Stop the publisher for 2 s and start it again, and they turn.
 4. **Counts per turn.** Turn on `CONFIG_TWINROVER_LOG_WHEELS`, mark a wheel, and turn it 10 times by hand. Put a tenth of the count change in `BOARD_ENCODER_COUNTS_PER_REV` and in the profile's `drive.encoder_counts_per_wheel_rev`.
 5. **IMU and battery.** `imu/data` should show about +9.8 m/s² on z with the rover level, and `battery` the pack voltage within 0.1 V of a meter. Unplug each sensor's cable for a few seconds and plug it in again: `diagnostics` names it, and its topic comes back.
-6. **Sticks.** Stop the bridge and start the whole bringup, since the bridge alone doesn't turn the sticks into wheel commands: `ros2 launch twinrover_bringup bringup.launch.py profile:=variants/chassis.yaml base:=serial`. Turn on channel 6. Pushing the right stick forward turns every wheel forward, and pushing it right turns the left wheels forward and the right ones back. Hold the stick forward, press the e-stop and release it: the wheels stay still until you've let the stick go for a second.
+6. **Sticks.** Set up the transmitter first, as in the section above. Stop the bridge and start the whole bringup, since the bridge alone doesn't turn the sticks into wheel commands: `ros2 launch twinrover_bringup bringup.launch.py profile:=variants/chassis.yaml base:=serial`. Turn on channel 6. Pushing the right stick forward turns every wheel forward, and pushing it right turns the left wheels forward and the right ones back. Hold the stick forward, press the e-stop and release it: the wheels stay still until you've let the stick go for a second.
 7. **A blocked wheel.** Hold one wheel with a gloved hand at a slow command. All four should brake, try again twice, and then stay stopped until you stop the command. Do this once, briefly, because it runs the motor at its stall current.
 8. **Low voltage.** Run the rover from a bench supply at 11 V instead of the pack, with a slow command. Turn it down to 8.8 V: after 5 s the wheels stop and `diagnostics` says `battery nearly empty`, also after you stop the command. Back at 11 V, the message clears after 5 s. Start the command again, and they turn.
 

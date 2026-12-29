@@ -20,7 +20,9 @@ add_library(firmware_core STATIC
     ${COMPONENTS}/imu_bno085/src/shtp.c
     ${COMPONENTS}/battery_ina219/src/ina219_math.c
     ${COMPONENTS}/bumper/src/debounce.c
+    ${COMPONENTS}/rc_receiver/src/rc_channels.c
     ${COMPONENTS}/rc_receiver/src/crsf.c
+    ${COMPONENTS}/rc_receiver/src/sbus.c
     ${COMPONENTS}/rover/src/rover.c
     ${COMPONENTS}/rover/src/battery_cutoff.c
     ${COMPONENTS}/rover/src/sensor_watch.c

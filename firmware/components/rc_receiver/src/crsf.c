@@ -26,22 +26,6 @@ void crsf_init(crsf_t *crsf)
     memset(crsf, 0, sizeof *crsf);
 }
 
-static void unpack_channels(crsf_t *crsf, const uint8_t *payload)
-{
-    uint32_t bits = 0;
-    int held = 0;
-    int channel = 0;
-    for (int i = 0; i < 22 && channel < CRSF_CHANNELS; i++) {
-        bits |= (uint32_t)payload[i] << held;
-        held += 8;
-        while (held >= 11 && channel < CRSF_CHANNELS) {
-            crsf->channels[channel++] = (uint16_t)(bits & 0x7FF);
-            bits >>= 11;
-            held -= 11;
-        }
-    }
-}
-
 bool crsf_push(crsf_t *crsf, uint8_t byte, int64_t now_us)
 {
     if (crsf->len == 0 && !is_address(byte)) {
@@ -65,50 +49,6 @@ bool crsf_push(crsf_t *crsf, uint8_t byte, int64_t now_us)
     if (crsf->buffer[2] != CRSF_RC_CHANNELS_PACKED || length != 24) {
         return false;   // link statistics and the rest: not used
     }
-    unpack_channels(crsf, crsf->buffer + 3);
-    crsf->have_channels = true;
-    crsf->channels_us = now_us;
+    rc_channels_unpack(&crsf->rc, crsf->buffer + 3, now_us);
     return true;
-}
-
-float crsf_channel_us(const crsf_t *crsf, int channel)
-{
-    if (channel < 1 || channel > CRSF_CHANNELS) {
-        return 0.0f;
-    }
-    return 1500.0f + ((float)crsf->channels[channel - 1] - 992.0f) * 5.0f / 8.0f;
-}
-
-bool crsf_e_stop(const crsf_t *crsf, int64_t now_us, int channel, uint32_t timeout_us, float run_above_us)
-{
-    if (!crsf->have_channels || now_us - crsf->channels_us > timeout_us) {
-        return true;
-    }
-    return crsf_channel_us(crsf, channel) <= run_above_us;
-}
-
-// -1 to 1 from a stick, 0 inside the deadband, and no jump at its edge.
-static float stick(const crsf_t *crsf, int channel, float deadband)
-{
-    float value = (crsf_channel_us(crsf, channel) - 1500.0f) / 512.0f;
-    float size = value < 0.0f ? -value : value;
-    if (size <= deadband) {
-        return 0.0f;
-    }
-    size = (size - deadband) / (1.0f - deadband);
-    size = size > 1.0f ? 1.0f : size;
-    return value < 0.0f ? -size : size;
-}
-
-crsf_sticks_t crsf_sticks(const crsf_t *crsf, int64_t now_us, const crsf_sticks_config_t *config)
-{
-    crsf_sticks_t sticks = {0};
-    if (!crsf->have_channels || now_us - crsf->channels_us > config->timeout_us ||
-        crsf_channel_us(crsf, config->drive_channel) <= config->on_above_us) {
-        return sticks;
-    }
-    sticks.on = true;
-    sticks.forward = stick(crsf, config->forward_channel, config->deadband);
-    sticks.turn = -stick(crsf, config->turn_channel, config->deadband);
-    return sticks;
 }

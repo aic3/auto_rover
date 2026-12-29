@@ -51,6 +51,33 @@ menu "TwinRover"
             on the bench, with the wheels off the ground, when no transmitter
             is bound. STATUS then never sets E_STOP_RC.
 
+    choice TWINROVER_RC_RECEIVER
+        prompt "RC receiver"
+        depends on TWINROVER_RC_REQUIRED
+        default TWINROVER_RC_RECEIVER_SBUS
+        help
+            Both use the same pin. The wrong choice reads no channels, so the
+            wheels stay stopped.
+
+        config TWINROVER_RC_RECEIVER_SBUS
+            bool "SBUS: RadioLink R9DS, for an AT9 transmitter"
+        config TWINROVER_RC_RECEIVER_CRSF
+            bool "CRSF: ExpressLRS, such as the RadioMaster RP1"
+    endchoice
+
+    config TWINROVER_RC_FROZEN_MS
+        int "Stop when the sticks drive and don't change at all for this long (ms)"
+        depends on TWINROVER_RC_RECEIVER_SBUS
+        range 0 10000
+        default 2000
+        help
+            A RadioLink receiver holds the last stick positions when it loses
+            the transmitter, unless its fail-safe is set. This is the backup
+            for that. A hand on a stick should tremble enough to change a
+            channel, but we haven't measured it. If the rover stops while you
+            hold a stick still, raise this. Use 0, which turns it off, only
+            once the switch-off test in firmware/README.md has passed.
+
     config TWINROVER_RC_E_STOP_CHANNEL
         int "RC e-stop channel"
         depends on TWINROVER_RC_REQUIRED
@@ -93,6 +120,15 @@ menu "TwinRover"
             The bumpers come in iteration 3. They're wired so that a broken
             wire reads as pressed, and so does a pin with nothing on it, which
             would keep Nav2 locked out. Turn this on when you wire them.
+
+    config TWINROVER_LOG_RC
+        bool "Log the RC channels once a second"
+        depends on TWINROVER_RC_REQUIRED
+        default n
+        help
+            On the UART console: channels 1 to 8 in microseconds, the SBUS
+            flags (0x04 a lost frame, 0x08 failsafe) and whether the rover
+            may drive. For setting up the transmitter.
 
     config TWINROVER_LOG_WHEELS
         bool "Log encoder counts and wheel speeds once a second"

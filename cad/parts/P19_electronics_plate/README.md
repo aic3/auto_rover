@@ -16,7 +16,7 @@ Room below the plate, down to what's under it:
 | Over the pack, x from -39 to 39 mm | 14 mm, down to the straps. 11 mm under the screw tips at (-30, ±50) |
 | Over the front motors, x from 49 to 82 mm | 24 mm, down to the motors' tops |
 
-The ESP32 board on its headers with jumper wires is about 22 mm tall, so put it over the front motors, along y. Lower boards, such as the TB6612 drivers, the INA219 and the receiver, fit over the pack.
+The ESP32 board on its headers with jumper wires is about 22 mm tall, so put it over the front motors, along y. Lower boards, such as the TB6612 drivers and the INA219, fit over the pack. The R9DS receiver is 15 mm tall, 1 mm too much for that, so tie it beside the ESP32, over the front motors.
 
 Fit it in this order:
 

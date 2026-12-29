@@ -39,7 +39,7 @@
 #include "board_config.h"
 
 #define CONTROL_WATCHDOG_MS 200
-#define RC_RUN_ABOVE_US 1700.0f
+#define RC_ON_ABOVE_US 1700.0f
 
 static const char *TAG = "twinrover";
 
@@ -73,7 +73,7 @@ static void on_frame(uint8_t type, const uint8_t *body, size_t len, void *contex
     }
 }
 
-static bool rc_e_stop(int64_t now_us)
+static bool read_rc_e_stop(int64_t now_us)
 {
 #if CONFIG_TWINROVER_RC_REQUIRED
     return rc_receiver_e_stop(now_us);
@@ -82,12 +82,12 @@ static bool rc_e_stop(int64_t now_us)
 #endif
 }
 
-static crsf_sticks_t rc_sticks(int64_t now_us)
+static rc_sticks_t read_rc_sticks(int64_t now_us)
 {
 #if CONFIG_TWINROVER_RC_REQUIRED
     return rc_receiver_sticks(now_us);
 #else
-    return (crsf_sticks_t){0};
+    return (rc_sticks_t){0};
 #endif
 }
 
@@ -117,8 +117,8 @@ static void control_task(void *arg)
             .missing = missing_sensors,
             .sensor_restarts = sensor_restarts,
         };
-        in.rc_stop = rc_e_stop(in.now_us);
-        crsf_sticks_t sticks = rc_sticks(in.now_us);
+        in.rc_stop = read_rc_e_stop(in.now_us);
+        rc_sticks_t sticks = read_rc_sticks(in.now_us);
         in.rc_drive = sticks.on;
         in.rc_forward = sticks.forward;
         in.rc_turn = sticks.turn;
@@ -261,18 +261,27 @@ void app_main(void)
 #endif
 #if CONFIG_TWINROVER_RC_REQUIRED
     const rc_receiver_config_t rc = {
+#if CONFIG_TWINROVER_RC_RECEIVER_SBUS
+        .protocol = RC_RECEIVER_SBUS,
+#else
+        .protocol = RC_RECEIVER_CRSF,
+#endif
         .uart = BOARD_RC_UART,
         .rx_pin = BOARD_RC_RX_PIN,
-        .e_stop_channel = CONFIG_TWINROVER_RC_E_STOP_CHANNEL,
-        .run_above_us = RC_RUN_ABOVE_US,
-        .timeout_us = RC_TIMEOUT_US,
-        .sticks = {
+#if CONFIG_TWINROVER_LOG_RC
+        .log = true,
+#endif
+        .rc = {
+            .e_stop_channel = CONFIG_TWINROVER_RC_E_STOP_CHANNEL,
             .drive_channel = CONFIG_TWINROVER_RC_DRIVE_CHANNEL,
             .forward_channel = CONFIG_TWINROVER_RC_FORWARD_CHANNEL,
             .turn_channel = CONFIG_TWINROVER_RC_TURN_CHANNEL,
-            .on_above_us = RC_RUN_ABOVE_US,
+            .on_above_us = RC_ON_ABOVE_US,
             .deadband = RC_STICK_DEADBAND,
             .timeout_us = RC_TIMEOUT_US,
+#if CONFIG_TWINROVER_RC_RECEIVER_SBUS
+            .frozen_us = CONFIG_TWINROVER_RC_FROZEN_MS * 1000,
+#endif
         },
     };
     ESP_ERROR_CHECK(rc_receiver_start(&rc));

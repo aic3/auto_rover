@@ -120,7 +120,7 @@ jobs:
 
   firmware:
     # The ESP32-S3 firmware. Its pure C code (the protocol, safety, wheel PID,
-    # encoders, BNO085 and CRSF parsing, and the control tick) is built with
+    # encoders, BNO085, SBUS and CRSF parsing, and the control tick) is built with
     # gcc and unit-tested, then checked against twinrover_base's Python end
     # of the link. Then the whole firmware is built with ESP-IDF v6.1.1,
     # once as it ships and once with the Wi-Fi link and the RC e-stop off, so
