@@ -15,7 +15,7 @@ Fit it in this order:
 
 1. On tub rB, push out the thin skin above each of the four pockets at x = 0 with an M3 screw, from above. The nuts go in from below as you screw the plate down in step 3.
 2. Thread the straps through their slots and under the plate.
-3. Screw the plate down with four countersunk screws: M3 × 10 on tub rB, M3 × 8 on rA. On rB, tip the tub onto its side and hold each nut in its pocket from below with a fingertip until its screw catches. An M3 × 8 barely reaches rB's nuts.
+3. Screw the plate down with four countersunk screws: M3 × 10 on tub rB, M3 × 8 on rA. On rB, tip the tub onto its side and hold each nut in its pocket on the tub's underside with a fingertip until its screw catches. An M3 × 8 barely reaches rB's nuts.
 4. Put the pack in with its leads through a gap, and tighten the straps over it.
 5. Tie the fuse holder to the ledge on the leads' side.
 

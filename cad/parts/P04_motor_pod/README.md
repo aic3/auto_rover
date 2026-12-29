@@ -34,9 +34,9 @@ openscad --hardwarnings -o P04_motor_pod_rC_PLA.stl P04_motor_pod.scad
 ## Assembly
 
 1. Open the membrane in the front plate's three holes. Push the center one through from the nose side, with a screwdriver's tip, and run the tip around the rim so no torn edge is left. Push out the two screw holes' skins with an M3 screw. Then look into the bore and check that the face the gearbox sits on is flat and clean.
-2. Push out the thin skin above each of the four nut pockets in the flange with an M3 screw, before the nuts go in. The nuts go in at step 4: hold each one in its pocket with a fingertip while you start its screw from outside the tub. A printed rB takes four heat-set inserts in its outboard face instead, set with a soldering iron.
+2. Push out the thin skin above each of the four nut pockets in the flange with an M3 screw, before the nuts go in. A printed rB takes four heat-set inserts in its outboard face instead, set with a soldering iron.
 3. Slide the gearbox into the bore from the flange end until its face meets the front plate, and turn it until its two holes line up with the plate's. Fasten it with the two M3 × 6 screws. If the gearbox won't go in, sand the bore lightly.
-4. Lift the pod and motor into the tub's slot from below, through the floor notch, until the flange meets the wall. Fasten it with the four M3 × 8 screws from outside the tub. The tire covers these screws later, so do this first.
+4. Lay the tub on its side, on the wall you're fitting, raised on two blocks so you can reach under that wall. Slide the pod and motor into the slot through the floor notch, so the flange lies flat against the wall's inside and the nut pockets face up. Drop an M3 nut into each pocket, where it stays without help. Fasten the pod with the four M3 × 8 screws from below, outside the tub. The tire covers these screws later, so do this first.
 5. Put the tire on the hub and screw on the side ring with three M3 × 8 button head screws. The ring's screws face the tub wall, so you can't reach them once the wheel is on.
 6. Slide the wheel onto the shaft. The side ring's 66 mm bore passes over the pod. Turn the wheel until the tire's access hole shows the set screw, and tighten it on the shaft's flat with a hex key.
 

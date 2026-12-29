@@ -14,7 +14,7 @@ Fasten add-ons with the lid off the tub, so you can reach its underside. Put a n
 | --- | --- |
 | Size | 190 × 160 × 4 mm |
 | Print | Top face down, so the nut pockets open upward. No supports. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
-| Slicer estimate | rA: 11 h 21 min and 98.5 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer. Most of the time goes to the perimeters of the grid holes. rB isn't sliced yet |
+| Slicer estimate | rA: 11 h 21 min and 98.5 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer. Most of the time goes to the perimeters of the grid holes. rB: 10 h 11 min and 90.2 g, the same way |
 | Hardware | 10 × M3 × 12 for joint A. M3 nuts for the grid points you use |
 
 ## Export

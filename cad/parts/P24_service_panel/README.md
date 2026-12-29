@@ -29,7 +29,7 @@ The first printed lid is rA, which has a 30 × 10 mm cable slot there instead. I
 2. Lay the template on the lid's top, with its four small holes over the grid holes at x = -80 and -50 mm and y = -70 and 50 mm. The template has an F cut into its long end. Turn the template until the F reads the right way round and its top points to the rover's front. The long end is then on the rover's right. Upside down the holes line up too, but the window is 2 mm off. The lid's cable slot shows inside the window. Mark the window.
 3. Cut along the line with a coping saw or a fine hobby saw, starting from the cable slot. Go slowly, because PLA melts and grabs a fast blade. The panel covers a rough edge.
 
-Then push M3 nuts into the lid's pockets under those four grid holes, and fasten the panel with four M3 × 8 screws.
+Then fasten the panel with four M3 × 8 screws into M3 nuts in the lid's pockets under those four grid holes. Do it with the lid off the tub, holding each nut from below with a fingertip while you start its screw.
 
 | | |
 | --- | --- |
