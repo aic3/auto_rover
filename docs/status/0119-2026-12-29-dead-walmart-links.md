@@ -7,13 +7,13 @@
 ## Accomplished
 
 - **The BOM records the last three small parts, bought on Amazon on 2026-12-29.** The Walmart listings for the 100 nF capacitor and the heat shrink were gone. The 1N4148 row links the BOJACK 125-pack ($6.35 with tax), the capacitor row the 30-pack of 104 ceramics ($9.41), and the heat shrink row describes the 130-piece kit we bought ($13.24). We didn't record that kit's listing, so a similar MILAPEAK kit is linked and marked not checked.
-- **The purchase tracker in [#148](https://github.com/aic3/auto_rover/issues/148) has the three orders.** The 10 kΩ resistors are marked on hand from the owner's photo, so the resistor kit isn't needed. The e-stop that came apart on 2026-12-26 is repaired and in hand. The only iteration 1 part still to get is the lead wire.
+- **The purchase tracker in [#148](https://github.com/aic3/auto_rover/issues/148) has the three orders.** The 10 kΩ resistors are marked on hand from the owner's photo, so the resistor kit isn't needed. The e-stop that came apart on 2026-12-26 is repaired and in hand. With the lead wire ordered, every iteration 1 part is ordered or in hand.
 
 ## Changes since the previous review
 
-- **A new row covers 16 AWG silicone lead wire**, about $12, not checked, for the pack's power path.
+- **A new row covers 16 AWG silicone lead wire** for the pack's power path. We bought a red and black 10 ft set for $10.58 with tax.
 - The e-stop row gives a 20-press continuity test for the repaired switch.
-- The three rows' costs come from the orders, with tax, so the small-parts figure left out of the v1 total goes from about $76 to about $91, with the wire.
+- The three rows' costs come from the orders, with tax, so the small-parts figure left out of the v1 total goes from about $76 to about $90, with the wire.
 - The reviewer ran `tools` on the reviewed commit, 210 passed and 60 skipped. The prose and profile checks passed.
 
 Reviews: [6552045578](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552045578) and [6552158051](https://github.com/aic3/auto_rover/pull/185#pullrequestreview-6552158051), both approved pending CI.
@@ -141,7 +141,7 @@ Still open in Iteration 0 — Sim first:
 ## Next up
 
 1. Check the Amazon parts due 2026-12-31 as they arrive, and measure the M4 washers.
-2. Order the lead wire, and run the e-stop's 20-press test.
+2. Run the e-stop's 20-press test.
 3. Check the 10 kΩ resistors with a multimeter, then measure the R9DS signal as in `firmware/README.md`.
 
 ## Risks and open questions
