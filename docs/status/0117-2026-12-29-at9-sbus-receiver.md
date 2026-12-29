@@ -18,7 +18,7 @@
 - CI builds the firmware a third time, with an ExpressLRS receiver.
 - Locally the firmware's host tests gave 9492 checks with 0 failures, and its pytest files 26 passed. The reviewer ran `ros2_ws`, 762 passed and 6 skipped, and `tools`, 210 passed and 60 skipped, on the first commit. CI's `firmware` job, with all three ESP-IDF builds, passed on f7f159b, which only adds this review to 8bfa96a, the last commit reviewed before we merged main.
 
-Reviews: [6550526489](https://github.com/aic3/auto_rover/pull/183#pullrequestreview-6550526489) approved pending CI with F1 to F3, and [6550543812](https://github.com/aic3/auto_rover/pull/183#pullrequestreview-6550543812) approved pending CI with nothing open. After we merged main, [6550715818](https://github.com/aic3/auto_rover/pull/183#pullrequestreview-6550715818) approved pending CI with F4.
+Reviews: [6550526489](https://github.com/aic3/auto_rover/pull/183#pullrequestreview-6550526489) approved pending CI with F1 to F3, and [6550543812](https://github.com/aic3/auto_rover/pull/183#pullrequestreview-6550543812) approved pending CI with nothing open. After we merged main, [6550715818](https://github.com/aic3/auto_rover/pull/183#pullrequestreview-6550715818) approved pending CI with F4, and [6550737164](https://github.com/aic3/auto_rover/pull/183#pullrequestreview-6550737164) with F5.
 
 | Finding | What it was | How it was handled |
 | --- | --- | --- |
@@ -26,6 +26,7 @@ Reviews: [6550526489](https://github.com/aic3/auto_rover/pull/183#pullrequestrev
 | F2 | CI didn't compile the ExpressLRS choice | A third build, `sdkconfig.ci_crsf` |
 | F3 | A byte with a parity error still counted | The UART drops it, so the frame comes up short |
 | F4 | The text didn't say how the R9DS and the ESP32 share the space over the front motors, and they don't both fit flat between the mounts | P19's README gives a layout, not tried yet |
+| F5 | Only the left end of P19 has two tie rows that fit the R9DS | The README names the end, the rows and the holes |
 
 ## Roadmap
 
