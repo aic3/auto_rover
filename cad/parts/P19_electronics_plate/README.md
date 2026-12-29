@@ -22,7 +22,7 @@ Fit it in this order:
 
 1. Fit any add-on's nuts in the lid's pockets first, since the plate covers them.
 2. Tie or screw the boards to the plate, and tie the IMU onto its posts.
-3. Push M3 nuts into the four bosses' pockets. A piece of tape holds them while you start the screws.
+3. Push M3 nuts into the four bosses' pockets. Hold each one with a fingertip while you start its screw.
 4. Hold the plate under the lid and screw it on from the top with four M3 × 12 screws, each with a 9 mm washer under its head.
 
 | | |
