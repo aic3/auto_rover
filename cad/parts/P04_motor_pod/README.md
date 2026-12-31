@@ -42,8 +42,8 @@ openscad --hardwarnings -o P04_motor_pod_rC_PLA.stl P04_motor_pod.scad
 
 ## Not measured yet
 
-- The gearmotor's sizes come from the seller's drawing for the 12 V, 128 RPM version, not from our motors (`cad/lib/jga25.scad`). Measure one when they arrive, especially the shaft length and the face screws' spacing.
-- With that drawing's 12.1 mm shaft, about 8.6 mm of the shaft goes into the hub's boss, not the 12 mm that `SHAFT_ENGAGE` in `joint_D.scad` assumes. The shaft's tip still reaches 1.1 mm past the hub's set screw, and the file checks that. If our shafts are shorter, the next hub revision needs a shallower boss.
+- The gearmotor's sizes come from the seller's drawing for the 12 V, 128 RPM version, not from our motors (`cad/lib/jga25.scad`). The motors arrived on 2026-12-23. The owner has measured the shaft, but not yet the face screws' spacing.
+- The owner measured 9.37 mm of shaft past the pod's front with a caliper, about 0.2 mm less than the seller's 12.1 mm shaft gives. So about 8.4 mm goes into the hub's boss, not the 12 mm that `SHAFT_ENGAGE` in `joint_D.scad` assumes, and the tip reaches 0.9 mm past the hub's set screw. The P05 README has the details. That should be enough, so no new hub revision is planned unless the set screw misses the flat.
 - The bore is the gearbox's 25 mm plus `hole_offset` and `latch_clearance`, 0.10 mm in all for PLA. We expect a snug fit, but nobody has tried one.
 - The floor notches leave the tub open below the pods. That's fine indoors, but iteration 7's sealing needs a cover or a gasket there.
 - The pod is 34 mm wide and 15 mm below the axle, fixed numbers. The file checks that at least 2 mm of wall stays around the gearbox, so a larger measured gearbox fails the render rather than thinning the wall.
