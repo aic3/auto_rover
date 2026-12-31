@@ -21,9 +21,9 @@ On 2026-12-26 the owner tried the XB2-BS542 and the kill switch in the printed g
 
 ## Fit it to the lid you have
 
-Lid rB has the service window, so nothing needs cutting. Print it (10 h 11 min, 90 g) and go straight to fastening the panel below. We recommend that, since it keeps the build free of cuts.
+Lid rB has the service window, so nothing needs cutting. The rB lid printed on 2026-12-30 is the one to use, so go straight to fastening the panel below.
 
-The first printed lid is rA, which has a 30 × 10 mm cable slot there instead. If you'd rather not print a new lid, you can cut the window in rA:
+The first printed lid, rA, has a 30 × 10 mm cable slot there instead. These steps cut the window into an rA lid, if you ever need to:
 
 1. Print **`template`**, a 1.2 mm frame. Take the lid off, with P19 off it.
 2. Lay the template on the lid's top, with its four small holes over the grid holes at x = -80 and -50 mm and y = -70 and 50 mm. The template has an F cut into its long end. Turn the template until the F reads the right way round and its top points to the rover's front. The long end is then on the rover's right. Upside down the holes line up too, but the window is 2 mm off. The lid's cable slot shows inside the window. Mark the window.

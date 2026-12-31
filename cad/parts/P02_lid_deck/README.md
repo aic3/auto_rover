@@ -6,7 +6,7 @@ A flat plate the size of the tub's top, 190 × 160 mm with 4 mm corner radii, an
 
 - **Lid screws (joint A).** Ten M3 clearance holes line up with the tub's ten bosses. Fasten the lid with M3 × 12 screws. Indoors four are enough, at (±88, ±30) mm, so the lid comes off faster. Use all ten once the gasket is in.
 - **M3 grid (joint J).** 211 M3 holes on a 10 mm grid, each with a hex pocket for a captive M3 nut underneath. Add-ons such as the P24 service panel screw down into the nuts. The grid leaves out points within 8 mm of the lid's edge or a lid screw, and around the service window.
-- **Service window.** A 34 × 86 mm opening, 64 mm behind center, for the switches in the [P24 service panel](../P24_service_panel/README.md), which covers it. The first printed lid is rA, with a 30 × 10 mm cable slot there. Print rB so nothing needs cutting. P24's template can mark the window on rA if you'd rather cut it.
+- **Service window.** A 34 × 86 mm opening, 64 mm behind center, for the switches in the [P24 service panel](../P24_service_panel/README.md), which covers it. The first printed lid was rA, with a 30 × 10 mm cable slot there. The rB lid, printed on 2026-12-30, has the window, so nothing needs cutting.
 
 Fasten add-ons with the lid off the tub, so you can reach its underside. Put a nut in each pocket you'll use and hold it with a fingertip while you start the screw. Once the screw catches, it holds the nut, so you don't need glue. An add-on's screw may stand at most 3 mm below the lid's underside. The pods' flanges stop 4 mm under the lid, below the 16 grid points at |x| = 50 to 80 mm and y = ±70 mm. `joint_J.scad` checks that 3 mm still clears them.
 
@@ -42,5 +42,5 @@ These come in later revisions, with the parts that use them:
 
 ## Revisions
 
-- **rB** (2026-12-26): the service window for P24 replaces the cable slot. Not printed.
+- **rB** (2026-12-26): the service window for P24 replaces the cable slot. Printed on 2026-12-30 on the MK3S, finishing at 7:33 PM Eastern. The camera showed one corner possibly lifted slightly. Asked to set it on the rB tub and check that it sits flat and that the window is clean, the owner answered "its good" on 2026-12-30. Nothing is measured.
 - **rA** (2026-12-14): first version, for iteration 1.

@@ -9,7 +9,7 @@ The pod holds one JGA25-370 gearmotor on the wheel's axle. It's a sleeve around 
 | Size | 41.8 × 51 × 34 mm as printed |
 | Print | Flange down, nose up. No supports. The front plate bridges the 25 mm bore, and its first 0.3 mm is a membrane with no holes. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
 | Slicer estimate | rB: 2 h 1 min and 20.6 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer |
-| Hardware per pod | 2 × M3 × 6 countersunk into the gearbox, 4 × M3 × 8 countersunk and 4 M3 nuts for joint C. The printed rB takes 4 heat-set inserts instead of the nuts |
+| Hardware per pod | 2 × M3 × 6 countersunk into the gearbox, 4 × M3 × 8 countersunk and 4 M3 nuts for joint C. An rB pod takes 4 heat-set inserts instead of the nuts |
 
 ## Where it sits
 
@@ -34,7 +34,7 @@ openscad --hardwarnings -o P04_motor_pod_rC_PLA.stl P04_motor_pod.scad
 ## Assembly
 
 1. Open the membrane in the front plate's three holes. Push the center one through from the nose side, with a screwdriver's tip, and run the tip around the rim so no torn edge is left. Push out the two screw holes' skins with an M3 screw. Then look into the bore and check that the face the gearbox sits on is flat and clean.
-2. Push out the thin skin above each of the four nut pockets in the flange with an M3 screw, before the nuts go in. A printed rB takes four heat-set inserts in its outboard face instead, set with a soldering iron.
+2. Push out the thin skin above each of the four nut pockets in the flange with an M3 screw, before the nuts go in. An rB pod takes four heat-set inserts in its outboard face instead, set with a soldering iron.
 3. Slide the gearbox into the bore from the flange end until its face meets the front plate, and turn it until its two holes line up with the plate's. Fasten it with the two M3 × 6 screws. If the gearbox won't go in, sand the bore lightly.
 4. Lay the tub on its side, on the wall you're fitting, raised on two blocks at least 50 mm tall so you can reach under that wall. Put the blocks between the two pod slots, clear of the noses, which stand 23 mm out from the wall, and of their screws. Fit both pods on a wall before either wheel on that side, since a tire leaves no room for a block. Slide the pod and motor into the slot through the floor notch, so the flange lies flat against the wall's inside and the nut pockets face up. Drop an M3 nut into each pocket, where it stays without help. Fasten the pod with the four M3 × 8 screws from below, outside the tub. The tire covers these screws later, so do this first.
 5. Put the tire on the hub and screw on the side ring with three M3 × 8 button head screws. The ring's screws face the tub wall, so you can't reach them once the wheel is on.
@@ -42,18 +42,18 @@ openscad --hardwarnings -o P04_motor_pod_rC_PLA.stl P04_motor_pod.scad
 
 ## Not measured yet
 
-- The gearmotor's sizes come from the seller's drawing for the 12 V, 128 RPM version, not from our motors (`cad/lib/jga25.scad`). Measure one when they arrive, especially the shaft length and the face screws' spacing.
-- With that drawing's 12.1 mm shaft, about 8.6 mm of the shaft goes into the hub's boss, not the 12 mm that `SHAFT_ENGAGE` in `joint_D.scad` assumes. The shaft's tip still reaches 1.1 mm past the hub's set screw, and the file checks that. If our shafts are shorter, the next hub revision needs a shallower boss.
+- The gearmotor's sizes come from the seller's drawing for the 12 V, 128 RPM version, not from our motors (`cad/lib/jga25.scad`). The motors arrived on 2026-12-23. The owner has measured the shaft, but not yet the face screws' spacing.
+- The owner measured 9.37 mm of shaft past the pod's front with a caliper, about 0.2 mm less than the seller's 12.1 mm shaft gives. So about 8.4 mm goes into the hub's boss, not the 12 mm that `SHAFT_ENGAGE` in `joint_D.scad` assumes, and the tip reaches 0.9 mm past the hub's set screw. The P05 README has the details. That should be enough, so no new hub revision is planned unless the set screw misses the flat.
 - The bore is the gearbox's 25 mm plus `hole_offset` and `latch_clearance`, 0.10 mm in all for PLA. We expect a snug fit, but nobody has tried one.
 - The floor notches leave the tub open below the pods. That's fine indoors, but iteration 7's sealing needs a cover or a gasket there.
 - The pod is 34 mm wide and 15 mm below the axle, fixed numbers. The file checks that at least 2 mm of wall stays around the gearbox, so a larger measured gearbox fails the render rather than thinning the wall.
 - Joint K, the fender's snap slot, isn't drawn yet. The P08 fender comes in iteration 4.
 - PLA can soften near a warm motor. Iteration 1 logs pod temperature, and we reprint in PETG if it creeps ([docs/design.md](../../../docs/design.md)).
 - Not weighed yet.
-- The first rB pod printed clean, with no strands in the bore. Nobody has recorded the bores of the later rB pods, so check all four before you fit the motors. We haven't checked how the membrane opens or how the gearbox face seats, because the motors haven't arrived.
+- The first rB pod printed clean, with no strands in the bore. Nobody has looked into the bores of the four rC pods yet, so check all four before you fit the motors. The motors arrived on 2026-12-23, but we haven't checked how the membrane opens or how the gearbox face seats.
 
 ## Revisions
 
 - **rA** (2026-12-14): first version.
 - **rB** (2026-12-15): the front plate's first 0.3 mm is a solid membrane, and its holes start above it. The first rA print left loose strands in the bore and the screw holes, because the holes broke up the bridge over the 25 mm bore. In PrusaSlicer the membrane's layer is now one bridge with only the outer perimeter, and the holes start on the layer above. The print time and weight don't change.
-- **rC** (2026-12-26): captive M3 nuts in the flange's inner face replace the four heat-set inserts. The screws and the outside don't change. Not printed, and there's no need to replace a good rB.
+- **rC** (2026-12-26): captive M3 nuts in the flange's inner face replace the four heat-set inserts. The screws and the outside don't change. Four printed together on 2026-12-29 on the MK3S, in 8 h 16 min with a 4 mm brim. Nobody has fitted a motor or a nut to them yet.

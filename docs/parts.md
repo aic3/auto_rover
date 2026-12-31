@@ -14,11 +14,11 @@ The registry of printed part IDs and the joints between them. CAD lives in `cad/
 
 | ID | Part | Material | Qty | Joints | Rev | Since | Print note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| P01 | Electronics tub, 190 × 160 × 50 mm | ASA | 1 | A B C H | rB | It 1 | Open side up; no supports. rB has the pod slots and captive nuts for the lid and the floor screws. The printed one is rA, with heat-set inserts. Gland bosses, P12 pockets and bumper slots come with those parts |
-| P02 | Lid deck with M3 grid | ASA | 1 | A E F J | rB | It 1 | Top face down; no supports. rB has joint A's holes, the grid and the service window for P24. The first printed one is rA, with a cable slot. Print rB rather than cutting the window into rA. Mast socket, latch bosses and gasket groove come with those parts |
+| P01 | Electronics tub, 190 × 160 × 50 mm | ASA | 1 | A B C H | rB | It 1 | Open side up; no supports. rB has the pod slots and captive nuts for the lid and the floor screws. rB is printed, accepted on 2026-12-30. Gland bosses, P12 pockets and bumper slots come with those parts |
+| P02 | Lid deck with M3 grid | ASA | 1 | A E F J | rB | It 1 | Top face down; no supports. rB has joint A's holes, the grid and the service window for P24. rB is printed, accepted on 2026-12-30, so the window needs no cutting. Mast socket, latch bosses and gasket groove come with those parts |
 | P03 | Lid gasket | TPU 95A | 1 | A | rA | It 7 | Flat, 100% infill |
-| P04 | Motor pod, nests in hub | ASA | 4 | C K | rC | It 1 | Flange down, nose up; no supports. A membrane over the bore's holes, pushed out after printing. Captive M3 nuts in the flange. The printed ones are rB, with heat-set inserts. Fender slot not drawn yet |
-| P05 | Dished wheel hub + side ring | ASA | 4 | D | rC | It 1 | Dish up; no supports. Captured M3 nuts for the set screw and the ring's screws, no heat-set inserts. The printed hubs are rB, with inserts |
+| P04 | Motor pod, nests in hub | ASA | 4 | C K | rC | It 1 | Flange down, nose up; no supports. A membrane over the bore's holes, pushed out after printing. Captive M3 nuts in the flange. Four rC printed on 2026-12-29. Fender slot not drawn yet |
+| P05 | Dished wheel hub + side ring | ASA | 4 | D | rC | It 1 | Dish up; no supports. Captured M3 nuts for the set screw and the ring's screws, no heat-set inserts. Four rC hubs printed on 2026-12-26 and 27, one per plate |
 | P06 | Tire, Ø 100 × 36 lug tread | TPU 95A | 4 | D | rA | It 1 | No supports; drive keys inside. In PLA: a rigid ring, keys at `latch_clearance`, two grooves for O-rings if it slips |
 | P07 | Shell, 205 × 176 × 32 mm | ASA | 1 | E F | rA | It 4 | Top face on a textured plate |
 | P08 | Fender | ASA, charcoal | 4 | K | rA | It 4 | Arc flat; snap arm in plane |
