@@ -41,12 +41,12 @@ The e-stop, the kill switch, the charging socket and the cables go through the l
 
 ## Not measured yet
 
-- Nobody has printed a nut pocket yet. Print one floor boss with its pocket on its own before the 15 h tub.
+- The rB tub is printed, but nobody has fitted a nut in its pockets yet.
 - The floor notches leave the tub open below the pods. That's fine indoors, but iteration 7's sealing needs a cover or a gasket there.
 - The 3 mm walls and floor aren't tested for stiffness. If the tub flexes when you lift the rover by it, the next revision adds ribs.
 - Not weighed yet.
 
 ## Revisions
 
-- **rB** (2026-12-26): captive M3 nuts replace the 22 heat-set inserts. The outside doesn't change, so it takes the same lid, pods and tray. Not printed, and there's no need to replace a good rA.
+- **rB** (2026-12-26): captive M3 nuts replace the 22 heat-set inserts. The outside doesn't change, so it takes the same lid, pods and tray. Printed on 2026-12-29 and 30 on the MK3S, in 15 h 30 min. Its bottom edge curled up slightly between the wheel arches. The owner checked it on a flat table with lid rB on it and accepted it on 2026-12-30. The curl isn't measured.
 - **rA** (2026-12-14): first version, for iteration 1.

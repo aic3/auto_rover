@@ -50,10 +50,10 @@ openscad --hardwarnings -o P04_motor_pod_rC_PLA.stl P04_motor_pod.scad
 - Joint K, the fender's snap slot, isn't drawn yet. The P08 fender comes in iteration 4.
 - PLA can soften near a warm motor. Iteration 1 logs pod temperature, and we reprint in PETG if it creeps ([docs/design.md](../../../docs/design.md)).
 - Not weighed yet.
-- The first rB pod printed clean, with no strands in the bore. Nobody has recorded the bores of the later rB pods, so check all four before you fit the motors. We haven't checked how the membrane opens or how the gearbox face seats, because the motors haven't arrived.
+- The first rB pod printed clean, with no strands in the bore. Nobody has looked into the bores of the four rC pods yet, so check all four before you fit the motors. The motors arrived on 2026-12-23, but we haven't checked how the membrane opens or how the gearbox face seats.
 
 ## Revisions
 
 - **rA** (2026-12-14): first version.
 - **rB** (2026-12-15): the front plate's first 0.3 mm is a solid membrane, and its holes start above it. The first rA print left loose strands in the bore and the screw holes, because the holes broke up the bridge over the 25 mm bore. In PrusaSlicer the membrane's layer is now one bridge with only the outer perimeter, and the holes start on the layer above. The print time and weight don't change.
-- **rC** (2026-12-26): captive M3 nuts in the flange's inner face replace the four heat-set inserts. The screws and the outside don't change. Not printed, and there's no need to replace a good rB.
+- **rC** (2026-12-26): captive M3 nuts in the flange's inner face replace the four heat-set inserts. The screws and the outside don't change. Four printed together on 2026-12-29 on the MK3S, in 8 h 16 min with a 4 mm brim. Nobody has fitted a motor or a nut to them yet.
