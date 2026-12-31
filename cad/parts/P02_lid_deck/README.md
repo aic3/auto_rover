@@ -42,5 +42,5 @@ These come in later revisions, with the parts that use them:
 
 ## Revisions
 
-- **rB** (2026-12-26): the service window for P24 replaces the cable slot. Printed on 2026-12-30 on the MK3S, finishing at 7:33 PM Eastern. The camera showed one corner possibly lifted slightly. The owner fitted it to the rB tub, checked that it sits flat and that the window is clean, and accepted it on 2026-12-30.
+- **rB** (2026-12-26): the service window for P24 replaces the cable slot. Printed on 2026-12-30 on the MK3S, finishing at 7:33 PM Eastern. The camera showed one corner possibly lifted slightly. Asked to set it on the rB tub and check that it sits flat and that the window is clean, the owner answered "its good" on 2026-12-30. Nothing is measured.
 - **rA** (2026-12-14): first version, for iteration 1.

@@ -48,5 +48,5 @@ The e-stop, the kill switch, the charging socket and the cables go through the l
 
 ## Revisions
 
-- **rB** (2026-12-26): captive M3 nuts replace the 22 heat-set inserts. The outside doesn't change, so it takes the same lid, pods and tray. Printed on 2026-12-29 and 30 on the MK3S, in 15 h 30 min. Its bottom edge curled up slightly between the wheel arches. The owner checked it on a flat table with lid rB on it and accepted it on 2026-12-30. The curl isn't measured.
+- **rB** (2026-12-26): captive M3 nuts replace the 22 heat-set inserts. The outside doesn't change, so it takes the same lid, pods and tray. Printed on 2026-12-29 and 30 on the MK3S, in 15 h 30 min. Its bottom edge curled up slightly between the wheel arches. The owner checked it with lid rB on it and accepted it on 2026-12-30. The curl isn't measured.
 - **rA** (2026-12-14): first version, for iteration 1.

@@ -9,7 +9,7 @@ The pod holds one JGA25-370 gearmotor on the wheel's axle. It's a sleeve around 
 | Size | 41.8 × 51 × 34 mm as printed |
 | Print | Flange down, nose up. No supports. The front plate bridges the 25 mm bore, and its first 0.3 mm is a membrane with no holes. 0.2 mm layers, 3 perimeters, 25 % infill, PLA |
 | Slicer estimate | rB: 2 h 1 min and 20.6 g in PrusaSlicer 2.7.2, with the MK3S profile at 205 °C after a 215 °C first layer |
-| Hardware per pod | 2 × M3 × 6 countersunk into the gearbox, 4 × M3 × 8 countersunk and 4 M3 nuts for joint C. The printed rB takes 4 heat-set inserts instead of the nuts |
+| Hardware per pod | 2 × M3 × 6 countersunk into the gearbox, 4 × M3 × 8 countersunk and 4 M3 nuts for joint C. An rB pod takes 4 heat-set inserts instead of the nuts |
 
 ## Where it sits
 
@@ -34,7 +34,7 @@ openscad --hardwarnings -o P04_motor_pod_rC_PLA.stl P04_motor_pod.scad
 ## Assembly
 
 1. Open the membrane in the front plate's three holes. Push the center one through from the nose side, with a screwdriver's tip, and run the tip around the rim so no torn edge is left. Push out the two screw holes' skins with an M3 screw. Then look into the bore and check that the face the gearbox sits on is flat and clean.
-2. Push out the thin skin above each of the four nut pockets in the flange with an M3 screw, before the nuts go in. A printed rB takes four heat-set inserts in its outboard face instead, set with a soldering iron.
+2. Push out the thin skin above each of the four nut pockets in the flange with an M3 screw, before the nuts go in. An rB pod takes four heat-set inserts in its outboard face instead, set with a soldering iron.
 3. Slide the gearbox into the bore from the flange end until its face meets the front plate, and turn it until its two holes line up with the plate's. Fasten it with the two M3 × 6 screws. If the gearbox won't go in, sand the bore lightly.
 4. Lay the tub on its side, on the wall you're fitting, raised on two blocks at least 50 mm tall so you can reach under that wall. Put the blocks between the two pod slots, clear of the noses, which stand 23 mm out from the wall, and of their screws. Fit both pods on a wall before either wheel on that side, since a tire leaves no room for a block. Slide the pod and motor into the slot through the floor notch, so the flange lies flat against the wall's inside and the nut pockets face up. Drop an M3 nut into each pocket, where it stays without help. Fasten the pod with the four M3 × 8 screws from below, outside the tub. The tire covers these screws later, so do this first.
 5. Put the tire on the hub and screw on the side ring with three M3 × 8 button head screws. The ring's screws face the tub wall, so you can't reach them once the wheel is on.
