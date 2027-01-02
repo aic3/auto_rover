@@ -1,13 +1,13 @@
 # Status review 0121: Record the wheel corners and add the P27 nut holder
 
 - **Date:** 2027-01-02
-- **Stage:** [PR 187](https://github.com/aic3/auto_rover/pull/187), 3 commits before this review, 8 files
+- **Stage:** [PR 187](https://github.com/aic3/auto_rover/pull/187), 3 commits before this review, 8 files, +165 / -27 lines
 - **Previous review:** [0120](0120-2026-12-31-printed-tub-lid-pods-hubs.md)
 
 ## Accomplished
 
 - The four wheel corners are recorded as assembled. On 2026-12-31 the owner fitted the four rC pods, with their motors, into tub rB and put the rC hubs and tires on, and reported that the wheels turn and the fit is right. The P04 and P05 READMEs, `docs/parts.md` and the iteration checklist now say so, and say what we didn't hear: how the membranes and bores went, whether the flange nuts and screws are in, and whether the set screws hold on the shafts' flats. The wheels haven't been driven yet.
-- New part: **P27 pod nut holder, rA**, a workshop tool that holds the four M3 nuts in a pod's flange while joint C's screws go in. It's 39.8 × 33.5 × 5.3 mm, with 5.7 mm pins in the 5.8 mm pockets that stop 0.1 mm short of the nuts. Two were printed on 2026-12-30, in 33 min 48 s and 5.95 g for the pair. Its fit on a real pod isn't confirmed.
+- New part: **P27 pod nut holder, rA**, a workshop tool that holds the four M3 nuts in a pod's flange while joint C's screws go in. It's 39.8 × 33.5 × 5.3 mm, with 5.7 mm pins in the 5.8 mm pockets that stop 0.1 mm short of the nuts. Two were printed on 2026-12-30. PrusaSlicer estimated 33 min 48 s and 5.95 g for the pair, and OctoPrint logged 36 min 49 s. Its fit on a real pod isn't confirmed.
 - `docs/parts.md` now says P18 was printed on 2026-12-17, and P28 is the next free ID.
 - `tools/test_parts.py` renders P27 and has 5 new probes against the pod: the pins fit the pockets, a holder 0.3 mm off center won't go on, the pins stop short of the nuts but within 0.2 mm, and the plate clears the gearbox and motor can. The joint D, P26 and P27 probes now share one runner, `probe_is_empty()`, which also fails on OpenSCAD's warning for an unknown variable, module or function.
 - Verified by CI on 8f26f26, the last commit the re-review read in full: all 7 jobs passed (prose, profiles-and-urdf, python-tests, cad, unity-core, firmware, ros2-build). Locally, `PYTHONPATH=tools pytest -q tools` passed with 276 tests on 1537cf9, and the 24 joint D, P26 and P27 probe tests passed on 8f26f26. A probe with an unknown variable fails, as it should.
@@ -23,11 +23,6 @@
   - F5: three copies of the probe runner became one, with the warning check.
   - F6: P05 read the ring nuts from the photos. Now it says they're likely in, since a ring can sit in the tire without its screws.
 - `docs/iterations.md`'s print item now says the parts were printed by 2026-12-29, not 2026-12-21.
-
-## Risks and what isn't verified
-
-- Nothing in this stage ran on hardware beyond the owner's hand check. The set screws, the pods' flange screws and P27's fit on a pod are unconfirmed.
-- P24's service panel still waits for the charging socket's length and height.
 
 ## Roadmap
 
@@ -144,3 +139,15 @@ Still open in Iteration 0 — Sim first:
 - [ ] Unity GNSS twin
 
 </details>
+
+## Next up
+
+1. Screw the P18 battery tray to the tub floor and strap the pack in once the straps arrive, then tie the boards onto P19. The R9DS receiver and the washers for P19's screws haven't arrived yet.
+2. Measure the charging socket's length and height, then slice and print the P24 service panel. It assumes about 38 × 12 mm and needs a change if the socket is over about 40 mm long or 13 mm tall.
+3. Ask the owner whether P27 fit and whether the pods' flange screws are in.
+
+## Risks and open questions
+
+- Nothing in this stage ran on hardware beyond the owner's hand check. The set screws, the pods' flange screws and P27's fit on a pod are unconfirmed. The wheels won't carry the motors' torque until the boards are in.
+- The tub's bottom edge curled slightly between the wheel arches. It isn't measured, and the owner accepted it.
+- `docs/parts.md` still lists ASA or PETG as the material for most parts, while ADR 0009 and the part READMEs say PLA for now. That predates this PR.
