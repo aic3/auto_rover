@@ -44,16 +44,16 @@ openscad --hardwarnings -o P04_motor_pod_rC_PLA.stl P04_motor_pod.scad
 
 - The gearmotor's sizes come from the seller's drawing for the 12 V, 128 RPM version, not from our motors (`cad/lib/jga25.scad`). The motors arrived on 2026-12-23. The owner has measured the shaft, but not yet the face screws' spacing.
 - The owner measured 9.37 mm of shaft past the pod's front with a caliper, about 0.2 mm less than the seller's 12.1 mm shaft gives. So about 8.4 mm goes into the hub's boss, not the 12 mm that `SHAFT_ENGAGE` in `joint_D.scad` assumes, and the tip reaches 0.9 mm past the hub's set screw. The P05 README has the details. That should be enough, so no new hub revision is planned unless the set screw misses the flat.
-- The bore is the gearbox's 25 mm plus `hole_offset` and `latch_clearance`, 0.10 mm in all for PLA. We expect a snug fit, but nobody has tried one.
+- The bore is the gearbox's 25 mm plus `hole_offset` and `latch_clearance`, 0.10 mm in all for PLA. All four gearboxes went into their rC pods on 2026-12-31. We didn't hear how tight they were or whether any bore needed sanding.
 - The floor notches leave the tub open below the pods. That's fine indoors, but iteration 7's sealing needs a cover or a gasket there.
 - The pod is 34 mm wide and 15 mm below the axle, fixed numbers. The file checks that at least 2 mm of wall stays around the gearbox, so a larger measured gearbox fails the render rather than thinning the wall.
 - Joint K, the fender's snap slot, isn't drawn yet. The P08 fender comes in iteration 4.
 - PLA can soften near a warm motor. Iteration 1 logs pod temperature, and we reprint in PETG if it creeps ([docs/design.md](../../../docs/design.md)).
 - Not weighed yet.
-- The first rB pod printed clean, with no strands in the bore. Nobody has looked into the bores of the four rC pods yet, so check all four before you fit the motors. The motors arrived on 2026-12-23, but we haven't checked how the membrane opens or how the gearbox face seats.
+- The first rB pod printed clean, with no strands in the bore. On 2026-12-31 the owner fitted all four rC pods, with their motors, into tub rB and put the four wheels on, and reported that the wheels turn and the fit is right. The membranes opened and the flange nuts went in, but we didn't hear how either went.
 
 ## Revisions
 
 - **rA** (2026-12-14): first version.
 - **rB** (2026-12-15): the front plate's first 0.3 mm is a solid membrane, and its holes start above it. The first rA print left loose strands in the bore and the screw holes, because the holes broke up the bridge over the 25 mm bore. In PrusaSlicer the membrane's layer is now one bridge with only the outer perimeter, and the holes start on the layer above. The print time and weight don't change.
-- **rC** (2026-12-26): captive M3 nuts in the flange's inner face replace the four heat-set inserts. The screws and the outside don't change. Four printed together on 2026-12-29 on the MK3S, in 8 h 16 min with a 4 mm brim. Nobody has fitted a motor or a nut to them yet.
+- **rC** (2026-12-26): captive M3 nuts in the flange's inner face replace the four heat-set inserts. The screws and the outside don't change. Four printed together on 2026-12-29 on the MK3S, in 8 h 16 min with a 4 mm brim. All four were fitted to the tub with their motors and nuts on 2026-12-31.
