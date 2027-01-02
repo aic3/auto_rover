@@ -32,6 +32,7 @@ PIECES = {
     "P24_service_panel/src/P24_service_panel.scad": ["panel", "gauge", "template"],
     "P25_pi_mount/src/P25_pi_mount.scad": [None],
     "P26_wheel_press/src/P26_wheel_press.scad": ["stand", "pusher"],
+    "P27_nut_holder/src/P27_nut_holder.scad": [None],
 }
 CASES = [(source, piece) for source, pieces in PIECES.items() for piece in pieces]
 
@@ -81,6 +82,25 @@ def test_part_renders_and_fits_the_mk3s(source, piece, tmp_path):
     footprint = sorted((x, y), reverse=True)
     assert footprint[0] <= BED[0] and footprint[1] <= BED[1], f"{x:.1f} x {y:.1f} mm doesn't fit the MK3S's {BED} bed"
     assert z <= MAX_HEIGHT, f"{z:.1f} mm tall, over the MK3S's {MAX_HEIGHT} mm"
+
+
+def probe_is_empty(template, body, tmp_path):
+    """Render one probe and say whether its intersection is empty.
+
+    An empty one either fails to export ("Current top level object is empty")
+    or, where two faces only touch, exports a flat sheet with no volume. Under
+    1 mm^3 counts as empty. An unknown variable, module or function is only a
+    warning in OpenSCAD, and it can leave a part unmoved or undrawn, so that
+    warning fails the probe too. Touching faces warn of a bad 2-manifold, which
+    is fine here.
+    """
+    probe = tmp_path / "probe.scad"
+    probe.write_text(template.format(root=ROOT, body=body))
+    out = tmp_path / "probe.stl"
+    result = subprocess.run(["openscad", "-o", str(out), str(probe)], capture_output=True, text=True, timeout=600)
+    assert "ERROR" not in result.stderr.replace("Current top level object is empty", ""), result.stderr
+    assert not re.search(r"WARNING: .*(unknown|undefined)", result.stderr, re.IGNORECASE), result.stderr
+    return "Current top level object is empty" in result.stderr or volume(out) < 1.0
 
 
 @needs_openscad
@@ -149,14 +169,7 @@ JOINT_D_PROBES = {
 @pytest.mark.parametrize("name", list(JOINT_D_PROBES))
 def test_joint_d(name, tmp_path):
     body, empty = JOINT_D_PROBES[name]
-    probe = tmp_path / "probe.scad"
-    probe.write_text(JOINT_D.format(root=ROOT, body=body))
-    result = subprocess.run(["openscad", "-o", str(tmp_path / "probe.stl"), str(probe)],
-                            capture_output=True, text=True, timeout=600)
-    assert "ERROR" not in result.stderr.replace("Current top level object is empty", ""), result.stderr
-    out = tmp_path / "probe.stl"
-    is_empty = "Current top level object is empty" in result.stderr or volume(out) < 1.0
-    assert is_empty == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
+    assert probe_is_empty(JOINT_D, body, tmp_path) == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
 
 
 # P26, the wheel press, against joint D. The tire's outboard face is at z = 0,
@@ -191,14 +204,47 @@ WHEEL_PRESS_PROBES = {
 @pytest.mark.parametrize("name", list(WHEEL_PRESS_PROBES))
 def test_wheel_press(name, tmp_path):
     body, empty = WHEEL_PRESS_PROBES[name]
-    probe = tmp_path / "probe.scad"
-    probe.write_text(WHEEL_PRESS.format(root=ROOT, body=body))
-    result = subprocess.run(["openscad", "-o", str(tmp_path / "probe.stl"), str(probe)],
-                            capture_output=True, text=True, timeout=600)
-    assert "ERROR" not in result.stderr.replace("Current top level object is empty", ""), result.stderr
-    out = tmp_path / "probe.stl"
-    is_empty = "Current top level object is empty" in result.stderr or volume(out) < 1.0
-    assert is_empty == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
+    assert probe_is_empty(WHEEL_PRESS, body, tmp_path) == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
+
+
+# P27, the nut holder, on a P04 pod's flange. The pod is turned as printed,
+# so the flange's inner face is at z = 0, and its nut pockets open there.
+# Seated, the holder's plate lies on that face, 0.05 mm off it, and its pins
+# point into the pockets. Each nut sits against its pocket's roof.
+NUT_HOLDER = """
+include <{root}/cad/params/twinrover_v1.scad>
+include <{root}/cad/lib/fits.scad>
+include <{root}/cad/joints/joint_C.scad>
+include <{root}/cad/lib/jga25.scad>
+use <{root}/cad/parts/P04_motor_pod/src/P04_motor_pod.scad>
+use <{root}/cad/parts/P27_nut_holder/src/P27_nut_holder.scad>
+$fn = 32;
+module pod_up() {{ translate([0, 0, WALL_OUT_Z + TUB_WALL + FLANGE_T]) mirror([0, 0, 1]) pod(); }}
+module seated(dx = 0, dz = 0) {{ translate([dx, 0, -plate_t() - 0.05 + dz]) holder(); }}
+module nuts() {{
+    for (s = FLANGE_SCREWS)
+        translate([s[0], s[1], FLANGE_T - FLANGE_NUT_ROOF - M3_NUT_T]) cylinder(d = M3_NUT_AF, h = M3_NUT_T);
+}}
+// The gearbox and motor can, behind the flange.
+module can() {{ translate([0, 0, -40]) cylinder(d = max(GEARBOX_D, MOTOR_D), h = 40); }}
+{body}
+"""
+
+NUT_HOLDER_PROBES = {
+    "the pins go into the nut pockets": ("intersection() { pod_up(); seated(); }", True),
+    "a holder 0.3 mm off center won't go on": ("intersection() { pod_up(); seated(dx = 0.3); }", False),
+    "the pins stop short of the nuts": ("intersection() { nuts(); seated(); }", True),
+    "the pins reach within 0.2 mm of the nuts": ("intersection() { nuts(); seated(dz = 0.2); }", False),
+    "the plate clears the motor can": ("intersection() { can(); seated(); }", True),
+}
+
+
+@needs_openscad
+@pytest.mark.parametrize("name", list(NUT_HOLDER_PROBES))
+def test_nut_holder(name, tmp_path):
+    body, empty = NUT_HOLDER_PROBES[name]
+    assert probe_is_empty(NUT_HOLDER, body, tmp_path) == empty, f"{name}: expected {'nothing' if empty else 'something'} in the intersection"
+
 
 P04_MEMBRANE = """
 include <{root}/cad/params/twinrover_v1.scad>
